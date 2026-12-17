@@ -13,6 +13,19 @@ export const original = {
   'D/index.ts': "export function D() { return 7; }\n",
 };
 export const changed = { ...original, 'A/index.ts': forward('A', 'C') };
+export const alternateD = "export function D() { return 8; }\n";
+
+// Keep the extra modules in the patcher's simple TypeScript subset. Their
+// names, paths and contents are deterministic, including the allowed sizes.
+export const growth = [0, 8, 32];
+export function unrelated(count) {
+  if (!growth.includes(count)) throw new RangeError('不支持的样例规模');
+  return Object.fromEntries(Array.from({ length: count }, (_, i) => {
+    const name = 'Extra' + String.fromCharCode(65 + Math.floor(i / 26), 65 + i % 26);
+    return [`${name}/index.ts`, `export function ${name}() { return ${i}; }\n`];
+  }));
+}
+
 export const noise = {
   'vendor/util.ts': forward('util', 'C'),
   'dist/app.ts': forward('app', 'C'),

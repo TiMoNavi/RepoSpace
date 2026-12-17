@@ -1,7 +1,7 @@
 import { analyze } from './graph.mjs';
 import { review } from './ai.mjs';
 
-function drift(ideal, graph) {
+export function drift(ideal, graph) {
   const missingFrom = (a, b) => a.edges.filter(edge => !b.edges.some(other =>
     edge.from === other.from && edge.to === other.to));
   return { added: missingFrom(graph, ideal), missing: missingFrom(ideal, graph) };
@@ -16,9 +16,9 @@ function staticEntry(module, functions) {
   return { id: module.id, category, summary, file, symbol, source: 'static' };
 }
 
-export async function project({ graph, cache, metrics }, sequence, ideal, aiOptions) {
+export async function project({ graph, cache, metrics, changedFiles }, sequence, ideal, aiOptions) {
   const { snapshotId } = graph.repository;
-  const ai = await review(snapshotId, aiOptions, graph.edges);
+  const ai = await review(snapshotId, aiOptions, graph.edges, changedFiles);
   const nodes = graph.modules.map(module => {
     const entry = ai.entries.find(e => e.id === module.id);
     return entry ? { ...entry, source: ai.status } : staticEntry(module, cache.functions);
@@ -72,6 +72,7 @@ export function createReplay(root, { ai, generate = project } = {}) {
         return { outcome: 'unchanged', snapshot: current };
       }
       const result = analyze(root, cache, unknown ? new Set() : dirty);
+      result.changedFiles = [...dirty];
       const candidate = await generate(result, sequence, ideal ?? result.graph, ai);
       if (sequence !== latest) return { outcome: 'stale', snapshot: current };
       if (candidate.sequence !== sequence || candidate.snapshotId !== result.graph.repository.snapshotId)
