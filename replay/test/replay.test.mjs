@@ -154,3 +154,22 @@ test('removing an import drops its edge, dynamic resolution falls back', async t
   assert.equal(dynamic.metrics.fallback, 'resolution');
   assert.deepEqual(dynamic.graph.edges, full(fixture.root).graph.edges);
 });
+
+test('explicit no-op reuses complete views, unknown file list rescans, failed edits carry forward', async t => {
+  const fixture = sample();
+  t.after(fixture.dispose);
+  const replay = createReplay(fixture.root);
+  const baseline = await replay.turnEnded({ sequence: 0 });
+  const next = await replay.turnEnded({ sequence: 1, changedFiles: [] });
+  assert.equal(next.outcome, 'unchanged');
+  assert.equal(next.snapshot.graph, baseline.snapshot.graph);
+  assert.deepEqual(next.snapshot.metrics.analyzed, []);
+  const missing = await replay.turnEnded({ sequence: 2 });
+  assert.equal(missing.snapshot.metrics.fallback, 'inventory');
+  fixture.write('A/index.ts', 'export function broken(');
+  await assert.rejects(replay.turnEnded(event(3)));
+  fixture.edit(true);
+  const recovery = await replay.turnEnded({ sequence: 4, changedFiles: [] });
+  assert.deepEqual(recovery.snapshot.metrics.analyzed, ['A/index.ts']);
+  assert.equal(recovery.snapshot.graph.modules[2].fanIn, 2);
+});

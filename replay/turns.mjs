@@ -51,19 +51,27 @@ export function createReplay(root, { ai, generate = project } = {}) {
   let ideal;
   let current;
   const dirty = new Set();
+  let unknown = false;
 
-  function turnEnded({ sequence, changedFiles = [] }) {
+  function turnEnded(event) {
+    const { sequence, changedFiles = [] } = event;
     if (!Number.isSafeInteger(sequence) || sequence < 0 || !Array.isArray(changedFiles)
         || !changedFiles.every(file => typeof file === 'string')) throw new TypeError('Invalid turn');
     if (sequence < latest) return Promise.resolve({ outcome: 'stale', snapshot: current });
     if (sequence === current?.sequence) return Promise.resolve({ outcome: 'duplicate', snapshot: current });
     if (sequence === latest && pending) return pending;
+    if (current && sequence > latest && event.changedFiles === undefined) unknown = true;
     latest = sequence;
     for (const file of changedFiles) dirty.add(file);
     // Carry uncommitted paths forward across failed or overlapping turns.
     pending = Promise.resolve().then(async () => {
       if (sequence !== latest) return { outcome: 'stale', snapshot: current };
-      const result = analyze(root, cache, dirty);
+      if (current && !unknown && !dirty.size) {
+        const metrics = { mode: 'reused', analyzed: [], fallback: null, attempted: [], elapsedMs: 0 };
+        current = { ...current, sequence, metrics };
+        return { outcome: 'unchanged', snapshot: current };
+      }
+      const result = analyze(root, cache, unknown ? new Set() : dirty);
       const candidate = await generate(result, sequence, ideal ?? result.graph, ai);
       if (sequence !== latest) return { outcome: 'stale', snapshot: current };
       if (candidate.sequence !== sequence || candidate.snapshotId !== result.graph.repository.snapshotId)
@@ -72,6 +80,7 @@ export function createReplay(root, { ai, generate = project } = {}) {
       ideal ??= result.graph;
       cache = result.cache;
       dirty.clear();
+      unknown = false;
       current = candidate;
       return { outcome: 'published', snapshot: current };
     }).finally(() => {
