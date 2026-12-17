@@ -43,7 +43,7 @@ node --test replay/test/*.test.mjs
 ```sh
 for term in incremental cache snapshot invalidation multi-diagram; do
   gh api -X GET search/commits -f "q=repo:tt-a1i/archify $term" -F per_page=30 \
-    --jq '.items[] | [.sha, (.commit.message | split("\\n")[0])] | @tsv'
+    --jq '.items[] | [.sha, (.commit.message | split("\n")[0])] | @tsv'
 done
 for order in STARGAZERS PUSHED_AT; do
   gh api graphql -f query="query { repository(owner: \"tt-a1i\", name: \"archify\") {

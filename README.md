@@ -8,6 +8,12 @@
 - **多窗口**：网页前端是参考实现，PICO 前端（Kotlin）是它的分支；
 - **重新编码**：3D 视觉自己做（星系），Archify 只给数据和依赖分层；偏离画成红色分支、幽灵、黑洞。
 
+## 多图工作台
+
+在仓库根目录运行 `node replay/demo.mjs`，打开[多图工作台](http://127.0.0.1:4173/lab)。选择 A，把代码中的 B 改成 C，点击「保存并分析」。查看同一份源码快照的依赖、功能、耦合和局部调用方，再按「撤销 A」核对计划是否保持不变。
+
+[工作台说明与实测记录](replay/lab.md) · [Archify 复用核查](docs/archify-reuse.md) · [讨论补充任务验收](docs/incremental-graph-checklist.md#讨论补充任务)
+
 ## 运行四模块回放
 
 先读[设计纪要](docs/2026-12-16-design-notes.md)，了解为什么要分别核对代码重算范围、模型上下文和多张图的更新范围。实施进度见[验收清单](docs/incremental-graph-checklist.md)。

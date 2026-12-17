@@ -10,6 +10,8 @@ node replay/demo.mjs
 
 打开 [http://127.0.0.1:4173/](http://127.0.0.1:4173/)，用 Ctrl+C 停止。端口被占用时可用 `PORT=4174 node replay/demo.mjs`。页面只操作本进程新建的临时样例。启动时扫描一次，后续操作直接改写临时文件。所有打开该地址的标签页共用同一个回放进程，演示时使用一个标签页。
 
+同一个服务还提供[多图工作台](http://127.0.0.1:4173/lab)。工作台使用单独的临时工程，可输入新值、调整订阅、查看计划历史和每次操作的用量。参见[工作台文档](lab.md)。
+
 ## 一分钟演示
 
 | 时间 | 操作 | 观察 |
@@ -71,7 +73,7 @@ try {
 
 ## 增量与全量对照
 
-2026-12-17，Node.js 25.6.1。上述测试命令通过 13 项。独立对照在每个状态调用 [Archify check](../archify/archify/modules/code-analysis/bin/check.mjs) 输出到不同临时目录，比较模块、文件归属、完整边及权重。以下四个状态分别在干净样例及含 `vendor/util.ts`、`dist/app.ts`、`code.generated.ts` 的样例中通过。后者的构建产物被排除，另外两个文件按 generated 角色过滤。
+2026-12-17，Node.js 25.6.1。最初的四模块回放通过 13 项测试。后续多图工作台的验证记录见[补充验收](../docs/incremental-graph-checklist.md#讨论补充任务)。独立对照在每个状态调用 [Archify check](../archify/archify/modules/code-analysis/bin/check.mjs) 输出到不同临时目录，比较模块、文件归属、完整边及权重。以下四个状态分别在干净样例及含 `vendor/util.ts`、`dist/app.ts`、`code.generated.ts` 的样例中通过。后者的构建产物被排除，另外两个文件按 generated 角色过滤。
 
 | 事件 | 重析范围 | B、C 入度 | 完整边集 | 全量差异 |
 | --- | --- | --- | --- | --- |
