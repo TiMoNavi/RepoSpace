@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { sample, noise, original, changed } from '../sample.mjs';
 import { createReplay, project } from '../turns.mjs';
 
-const check = fileURLToPath(new URL('../../incremental-graph/vendor/archify/modules/code-analysis/bin/check.mjs', import.meta.url));
+const check = fileURLToPath(new URL('../../vendor/archify/modules/code-analysis/bin/check.mjs', import.meta.url));
 const event = sequence => ({ sequence, changedFiles: ['A/index.ts'] });
 
 function full(root) {

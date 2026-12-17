@@ -1,7 +1,7 @@
 import { posix } from 'node:path';
-import { extractFacts, loadConfig } from '../incremental-graph/vendor/archify/modules/code-analysis/lib/analysis.mjs';
-import { buildModuleGraph } from '../incremental-graph/vendor/archify/modules/code-analysis/graphs/module.mjs';
-import { documentDigest } from '../incremental-graph/vendor/archify/modules/code-analysis/lib/snapshot.mjs';
+import { extractFacts, loadConfig } from '../vendor/archify/modules/code-analysis/lib/analysis.mjs';
+import { buildModuleGraph } from '../vendor/archify/modules/code-analysis/graphs/module.mjs';
+import { documentDigest } from '../vendor/archify/modules/code-analysis/lib/snapshot.mjs';
 
 const defaults = loadConfig();
 const simpleFile = /^[A-Za-z]+\/index\.ts$/;

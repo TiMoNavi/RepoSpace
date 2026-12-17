@@ -7,11 +7,11 @@
 在仓库根目录执行以下命令。只使用仓库自带的分析器与临时合成文件，不需要 GitHub 凭据或网络。
 
 ```sh
-node history-replay/check-upstream.mjs
-node --test history-replay/test/*.test.mjs
+node incremental-graph/history-replay/check-upstream.mjs
+node --test incremental-graph/history-replay/test/*.test.mjs
 ```
 
-[对照实验](../history-replay/check-upstream.mjs)用 A → B → C 和独立的 D 建立基线，随后只改 A。
+[对照实验](../incremental-graph/history-replay/check-upstream.mjs)用 A → B → C 和独立的 D 建立基线，随后只改 A。
 
 | 操作 | 实测现象 | 实现选择 |
 | --- | --- | --- |

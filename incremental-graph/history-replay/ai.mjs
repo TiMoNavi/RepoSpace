@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { documentDigest } from '../incremental-graph/vendor/archify/modules/code-analysis/lib/snapshot.mjs';
+import { documentDigest } from '../vendor/archify/modules/code-analysis/lib/snapshot.mjs';
 import { original, changed, alternateD, growth, unrelated } from './sample.mjs';
 import recording from './agent-review.json' with { type: 'json' };
 

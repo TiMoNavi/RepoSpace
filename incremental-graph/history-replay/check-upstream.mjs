@@ -1,7 +1,7 @@
 // Offline experiment for the Archify reuse decision. Runs only the vendored analyzer.
 import assert from 'node:assert/strict';
-import { buildGraph, extractFacts, loadConfig } from '../incremental-graph/vendor/archify/modules/code-analysis/lib/analysis.mjs';
-import { assertFactsMatch } from '../incremental-graph/vendor/archify/modules/code-analysis/lib/snapshot.mjs';
+import { buildGraph, extractFacts, loadConfig } from '../vendor/archify/modules/code-analysis/lib/analysis.mjs';
+import { assertFactsMatch } from '../vendor/archify/modules/code-analysis/lib/snapshot.mjs';
 import { analyze } from './graph.mjs';
 import { sample } from './sample.mjs';
 

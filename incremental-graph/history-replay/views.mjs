@@ -1,4 +1,4 @@
-import { documentDigest } from '../incremental-graph/vendor/archify/modules/code-analysis/lib/snapshot.mjs';
+import { documentDigest } from '../vendor/archify/modules/code-analysis/lib/snapshot.mjs';
 import { alternateD, original } from './sample.mjs';
 
 export const kinds = ['dependencies', 'features', 'coupling', 'callers'];
