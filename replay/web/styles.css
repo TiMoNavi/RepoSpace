@@ -105,3 +105,7 @@ footer { padding: 14px 0 24px; color: var(--muted); font-size: 13px; }
   #tree span { grid-column: 1 / -1; }
   footer { flex-wrap: wrap; }
 }
+.workspace-link { font-size: 14px; color: var(--mint); text-decoration: none; margin-left: 10px; }
+.workspace-link:hover { text-decoration: underline; }
+@media (max-width: 570px) { .bar .crumb { display:none; } .workspace-link { font-size:13px; margin-left:auto; } }
+@media (max-width: 410px) { .bar .local { display:none; } }
