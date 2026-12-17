@@ -10,23 +10,23 @@
 
 ## 多图工作台
 
-在仓库根目录运行 `node incremental-graph/history-replay/demo.mjs`，打开[多图工作台](http://127.0.0.1:4173/lab)。选择 A，把代码中的 B 改成 C，点击「保存并分析」。查看同一份源码快照的依赖、功能、耦合和局部调用方，再按「撤销 A」核对计划是否保持不变。
+合成样例工作台用于验证多图联动与撤销，不是项目监听服务。在仓库根目录运行 `node incremental-graph/history-replay/demo.mjs`，打开[多图样例](http://127.0.0.1:4173/lab)。
 
 [工作台说明与实测记录](incremental-graph/history-replay/lab.md) · [Archify 复用核查](docs/archify-reuse.md) · [讨论补充任务验收](docs/incremental-graph-checklist.md#讨论补充任务)
 
 ## 本地增量代码图
 
-仓库同时包含独立的文件监听与 VS Code / MCP 原型，位于 [`incremental-graph/`](incremental-graph/README.md)。它以本地静态分析共享代码事实，支持依赖、功能、文件树和已登记局部流程视图，提供图表历史回看。产品范围、运行方式和限制见[产品说明](docs/incremental-graph-product.md)。
+[`incremental-graph/`](incremental-graph/README.md) 是实际文件监听服务和 VS Code / MCP 原型。服务以本地静态分析共享代码事实，支持依赖、功能、文件树、已登记局部流程，并把图表快照、差异和历史回放保存在服务数据目录。主仪表盘和回放页面使用同一后端游标与 SSE 历史流。产品范围、运行方式和限制见[产品说明](docs/incremental-graph-product.md)。
 
-`incremental-graph/history-replay/` 是同一产品目录下的四模块回放与验证工作台。它和实时监听器仍是两个进程，当前不共用运行时索引或持久化数据。
+`incremental-graph/history-replay/` 留存早期的合成样例和验证工作台，供回归测试使用。它模拟小型代码工程，不能代表监听服务的实时数据。实际服务通过 `cd incremental-graph; npm start` 启动，浏览器打开 `http://127.0.0.1:4173/`，再从“图表回放”查看服务记录的真实变化。
 
 ## 运行四模块回放
 
 先读[设计纪要](docs/2026-12-16-design-notes.md)，了解为什么要分别核对代码重算范围、模型上下文和多张图的更新范围。实施进度见[验收清单](docs/incremental-graph-checklist.md)。
 
-从仓库根目录执行 `node incremental-graph/history-replay/demo.mjs`，在 [本地预览](http://127.0.0.1:4173/) 点「改动 A」，再点 C，查看直接依赖方如何从 B 变成 A、B。运行 `node --test incremental-graph/history-replay/test/*.test.mjs` 验证数据和交互逻辑。
+如需运行合成样例，从仓库根目录执行 `node incremental-graph/history-replay/demo.mjs`，在本地预览点「改动 A」，查看样例图的变化。运行 `node --test incremental-graph/history-replay/test/*.test.mjs` 验证这套模拟数据和交互逻辑。实时服务端到端验收使用 `cd incremental-graph; npm run test:e2e`。
 
-[回放说明与一分钟演示](incremental-graph/history-replay/README.md) 包含同进程耗时对照、可选本机 AI、Kotlin 烟测及平台验收范围。实时监听器、历史页和回放验证现在都归档在 `incremental-graph/` 下。下方原项目目录说明中的 Windows Bridge、IDE、Web 和 PICO 应用宿主尚未在本分支入库。
+[合成回放说明](incremental-graph/history-replay/README.md) 包含样例耗时对照和历史平台验收范围。实时监听服务的记录、游标、SSE 与页面由 `incremental-graph/src/` 实现。下方原项目目录说明中的 Windows Bridge、IDE、Web 和 PICO 应用宿主尚未在本分支入库。
 
 ## 从哪读起
 

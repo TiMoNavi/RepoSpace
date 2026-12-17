@@ -4,7 +4,7 @@
 
 `incremental-graph/` 是一个面向本地开发工作区的增量代码图原型。它监听已经写入磁盘的源码变更，把静态代码事实汇入共享索引，再按影响范围更新多个交互视图。开发者可以在 VS Code 中查看项目结构，也可以登记一条关注的局部流程并观察相关代码变化。
 
-该目录是一个独立 Node.js 项目，包含实时监听器和 `history-replay/` 四模块回放验证工作台。回放工作台作为独立进程运行，不与监听器共用运行时索引或历史存储。
+该目录是一个独立 Node.js 项目。实时监听、共享索引、多图刷新和历史回放由同一个服务提供。`history-replay/` 是此前留下的合成样例与验证工作台，它模拟小型工程，不承载产品运行时的数据。
 
 ## 目标用户和主要场景
 
@@ -41,7 +41,7 @@ npm test
 npm run test:e2e
 ```
 
-历史页面读取本地生成的快照，只提供查看和前后对照，不会把源码恢复到过去状态。
+服务将确实变化的图表前后快照和结构差异保存在 `data/history/`。`/api/history?after=<游标>` 可读取增量事件，`/events` 使用 SSE 推送历史记录并在重连后补齐遗漏。仪表盘时间轴和历史回放页共用该服务数据，局部刷新受影响的时间点。回放只读，不会把源码恢复到过去状态。
 
 ## 当前边界
 
@@ -56,6 +56,7 @@ npm run test:e2e
 ## 目录
 
 - [`incremental-graph/README.md`](../incremental-graph/README.md) 介绍监听器、视图、历史、接口和限制。
-- [`history-replay/`](../incremental-graph/history-replay/README.md) 保存四模块回放、增量与全量对照及历史验证代码。
+- [`src/lib/diagram-history.mjs`](../incremental-graph/src/lib/diagram-history.mjs) 和 [`src/history.html`](../incremental-graph/src/history.html) 实现服务端历史快照、差异及回放页面。
+- [`history-replay/`](../incremental-graph/history-replay/README.md) 保存合成工程样例、增量对照和验证代码，不作为实时服务入口。
 - [`history-replay-simulation/`](../incremental-graph/history-replay-simulation/) 是早期独立复制的模拟样例，保留用于对照。
-- [RepoSpace 回放清单](incremental-graph-checklist.md) 记录回放工作台的验收证据。监听器和回放工作台需分别运行和测试。
+- [RepoSpace 回放清单](incremental-graph-checklist.md) 记录合成验证与服务端到端验收证据。

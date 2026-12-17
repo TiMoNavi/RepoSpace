@@ -26,7 +26,11 @@ const publishEvent = (event, payload) => {
   const message = 'event: ' + event + '\ndata: ' + JSON.stringify(payload) + '\n\n';
   for (const client of clients) client.write(message);
 };
-const diagramHistory = new DiagramHistory({ dataRoot });
+const publishHistory = summary => {
+  const message = 'id: ' + summary.cursor + '\nevent: history\ndata: ' + JSON.stringify(summary) + '\n\n';
+  for (const client of clients) client.write(message);
+};
+const diagramHistory = new DiagramHistory({ dataRoot, onRecord: publishHistory });
 const authored = new AuthoredDiagrams({ dataRoot, history: diagramHistory, onChange: change => publishEvent('authored', change) });
 const readRequestBody = req => new Promise((resolve, reject) => {
   let body = '';
@@ -242,9 +246,11 @@ function startServer(onShutdown = () => {}) {
     if (url.pathname === '/api/history') {
       if (req.method !== 'GET') { res.writeHead(405, { Allow: 'GET' }); res.end(); return; }
       const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit') || 50)));
-      const events = diagramHistory.list(limit);
+      const after = url.searchParams.has('after') ? Number(url.searchParams.get('after')) : null;
+      const events = after === null ? diagramHistory.list(limit) : diagramHistory.since(after, limit);
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-      res.end(JSON.stringify({ events, total: events.length, retained: diagramHistory.index().events.length }));
+      const historyIndex = diagramHistory.index();
+      res.end(JSON.stringify({ events, total: events.length, retained: historyIndex.events.length, cursor: historyIndex.cursor }));
       return;
     }
     const historyEventRoute = /^\/api\/history\/(history-[a-z0-9-]{1,64})$/.exec(url.pathname);
@@ -391,7 +397,17 @@ function startServer(onShutdown = () => {}) {
     }
     if (url.pathname === '/events') {
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
-      res.write('retry: 1500\n\n'); clients.add(res); req.on('close', () => clients.delete(res)); return;
+      res.write('retry: 1500\n\n');
+      clients.add(res);
+      const lastEventId = req.headers['last-event-id'];
+      const requestedCursor = lastEventId !== undefined
+        ? Number(lastEventId)
+        : Number(url.searchParams.get('since') || 0);
+      for (const event of diagramHistory.since(requestedCursor)) {
+        res.write('id: ' + event.cursor + '\nevent: history\ndata: ' + JSON.stringify(event) + '\n\n');
+      }
+      res.on('close', () => clients.delete(res));
+      return;
     }
     if (url.pathname === '/' || url.pathname === '/index.html') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(dashboardHtml()); return;

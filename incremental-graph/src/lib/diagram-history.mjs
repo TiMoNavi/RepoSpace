@@ -128,18 +128,19 @@ function changeSummary(change) {
 }
 
 export class DiagramHistory {
-  constructor({ dataRoot, maxEntries = MAX_ENTRIES, maxBlobBytes = MAX_BLOB_BYTES } = {}) {
+  constructor({ dataRoot, maxEntries = MAX_ENTRIES, maxBlobBytes = MAX_BLOB_BYTES, onRecord = () => {} } = {}) {
     this.root = path.join(path.resolve(dataRoot), 'history');
     this.indexFile = path.join(this.root, 'index.json');
     this.eventsRoot = path.join(this.root, 'events');
     this.blobsRoot = path.join(this.root, 'blobs');
     this.maxEntries = Math.max(1, Number(maxEntries) || MAX_ENTRIES);
     this.maxBlobBytes = Math.max(1024, Number(maxBlobBytes) || MAX_BLOB_BYTES);
+    this.onRecord = onRecord;
   }
 
   index() {
     const value = readJson(this.indexFile);
-    return value && Array.isArray(value.events) ? value : { version: 1, events: [] };
+    return value && Array.isArray(value.events) ? { ...value, cursor: Number(value.cursor) || 0 } : { version: 1, cursor: 0, events: [] };
   }
 
   writeSnapshot(value) {
@@ -194,16 +195,20 @@ export class DiagramHistory {
     event.diagrams.sort((a, b) => a.title.localeCompare(b.title));
     event.charts = event.diagrams.map(changeSummary);
     event.diagramCount = event.diagrams.length;
+    event.cursor = index.cursor + 1;
     atomicWrite(eventFile, stable(event));
     const summary = {
-      id: event.id, sequence: event.sequence, changeId: event.changeId, at: event.at,
+      id: event.id, cursor: event.cursor, sequence: event.sequence, changeId: event.changeId, at: event.at,
       source: event.source, files: event.files, diagramCount: event.diagramCount,
       charts: event.charts,
     };
     const events = [...index.events.filter(entry => entry.id !== event.id), summary].sort((a, b) => a.at.localeCompare(b.at));
     index.events = events;
+    index.cursor = event.cursor;
     this.prune(index);
     atomicWrite(this.indexFile, stable(index));
+    try { this.onRecord(summary); }
+    catch (error) { console.error(`Diagram history notification failed: ${error.stack || error}`); }
     return summary;
   }
 
@@ -250,6 +255,15 @@ export class DiagramHistory {
     const index = this.index();
     const safeLimit = Math.max(1, Math.min(this.maxEntries, Number(limit) || 20));
     return index.events.slice(-safeLimit).reverse();
+  }
+
+  since(cursor = 0, limit = this.maxEntries) {
+    const index = this.index();
+    const after = Math.max(0, Number(cursor) || 0);
+    const safeLimit = Math.max(1, Math.min(this.maxEntries, Number(limit) || this.maxEntries));
+    return index.events.filter(event => (Number(event.cursor) || 0) > after)
+      .sort((a, b) => (a.cursor || 0) - (b.cursor || 0))
+      .slice(0, safeLimit);
   }
 
   read(id) {

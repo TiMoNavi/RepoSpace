@@ -155,7 +155,22 @@ try {
   assert.ok(historyPayload.total > 0, 'a rendered chart update should create a history entry');
   const historyEvent = historyPayload.events.find(item => views.every(name => item.charts.some(chart => chart.id === name)));
   assert.ok(historyEvent, JSON.stringify(historyPayload));
+  assert.ok(historyEvent.cursor > 0 && historyPayload.cursor >= historyEvent.cursor, JSON.stringify(historyPayload));
   assert.deepEqual(new Set(historyEvent.charts.map(chart => chart.id)), new Set(views));
+  const incrementalHistory = await fetch(`http://127.0.0.1:${port}/api/history?after=${historyEvent.cursor - 1}&limit=20`).then(response => response.json());
+  assert.ok(incrementalHistory.events.some(item => item.id === historyEvent.id), 'history API can return only changes after a cursor');
+  const eventStream = await fetch(`http://127.0.0.1:${port}/events?since=${historyEvent.cursor - 1}`);
+  assert.equal(eventStream.status, 200);
+  const streamReader = eventStream.body.getReader();
+  let streamText = '';
+  while (!streamText.includes(JSON.stringify(historyEvent.id))) {
+    const chunk = await streamReader.read();
+    if (chunk.done) break;
+    streamText += new TextDecoder().decode(chunk.value);
+  }
+  await streamReader.cancel();
+  assert.match(streamText, /event: history/);
+  assert.match(streamText, new RegExp('id: ' + historyEvent.cursor + '\\b'));
   const historyDetail = await fetch(`http://127.0.0.1:${port}/api/history/${historyEvent.id}`).then(response => response.json());
   const treeHistory = historyDetail.diagrams.find(item => item.id === 'file-tree');
   assert.ok(treeHistory.diff.some(change => change.collection === '节点' && change.modifiedCount > 0));
@@ -166,9 +181,15 @@ try {
   assert.equal(historyPage.status, 200);
   const historyPageHtml = await historyPage.text();
   assert.match(historyPageHtml, /打开变化前的交互图/);
+  assert.match(historyPageHtml, /EventSource\("\/events\?since=/, 'the replay page subscribes to the live history stream');
+  assert.doesNotMatch(historyPageHtml, /api\/replay-report/, 'the live replay page does not depend on simulation output');
   const historyPageScript = historyPageHtml.split('<script>')[1]?.split('</script>')[0];
   assert.ok(historyPageScript);
   new vm.Script(historyPageScript);
+  const dashboardHtml = await fetch(`http://127.0.0.1:${port}/`).then(response => response.text());
+  assert.match(dashboardHtml, /EventSource\("\/events\?since=/, 'the live dashboard timeline subscribes to the same persistent history stream');
+  assert.doesNotMatch(dashboardHtml, /api\/replay-report/);
+  new vm.Script(dashboardHtml.split('<script>')[1]?.split('</script>')[0]);
 
   const changedViews = [];
   for (const name of views) {
@@ -177,6 +198,50 @@ try {
     if (sha(before) !== sha(after)) changedViews.push(name);
   }
   assert.deepEqual(new Set(changedViews), new Set(views));
+
+  const liveStream = await fetch(`http://127.0.0.1:${port}/events?since=${historyPayload.cursor}`);
+  assert.equal(liveStream.status, 200);
+  const liveReader = liveStream.body.getReader();
+  const decoder = new TextDecoder();
+  let liveText = decoder.decode((await liveReader.read()).value);
+  assert.match(liveText, /retry: 1500/);
+  const currentProbe = await fs.readFile(probePath, 'utf8');
+  await fs.writeFile(probePath, currentProbe.replace(
+    "export function normalizeDiagram(value) {\n  return { ...value, meta: { ...value.meta, quality_profile: value.meta?.quality_profile || 'standard' } };\n}\n",
+    "export function normalizeDiagram(value) {\n  return decorate(value);\n}\nfunction decorate(value) {\n  return { ...value, meta: { ...value.meta, quality_profile: value.meta?.quality_profile || 'verified' } };\n}\n",
+  ));
+  const liveHistoryEvent = await waitFor('a second history event after a live stream is connected', async () => {
+    const payload = await fetch(`http://127.0.0.1:${port}/api/history?after=${historyPayload.cursor}&limit=20`).then(response => response.json());
+    return payload.events[0] || false;
+  });
+  let timeout;
+  try {
+    const readHistoryEvent = (async () => {
+      while (!liveText.includes(JSON.stringify(liveHistoryEvent.id))) {
+        const chunk = await liveReader.read();
+        if (chunk.done) break;
+        liveText += decoder.decode(chunk.value);
+      }
+      return liveText;
+    })();
+    await Promise.race([readHistoryEvent, new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error('Timed out waiting for the live history SSE event')), 15_000); })]);
+  } finally {
+    clearTimeout(timeout);
+    await liveReader.cancel();
+  }
+  assert.match(liveText, /event: history/);
+  assert.match(liveText, new RegExp('id: ' + liveHistoryEvent.cursor + '\\b'));
+  const reconnectedStream = await fetch(`http://127.0.0.1:${port}/events`, { headers: { 'Last-Event-ID': String(historyPayload.cursor) } });
+  const reconnectedReader = reconnectedStream.body.getReader();
+  let reconnectedText = '';
+  while (!reconnectedText.includes(JSON.stringify(liveHistoryEvent.id))) {
+    const chunk = await reconnectedReader.read();
+    if (chunk.done) break;
+    reconnectedText += decoder.decode(chunk.value);
+  }
+  await reconnectedReader.cancel();
+  assert.match(reconnectedText, new RegExp('id: ' + liveHistoryEvent.cursor + '\\b'), 'SSE reconnect resumes from Last-Event-ID');
+
   console.log(JSON.stringify({
     result: 'PASS',
     sourceFilesParsed: updated.counters.parsedFiles - baselineState.counters.parsedFiles,
@@ -184,6 +249,7 @@ try {
     updates: updateEvents,
     renderedViews,
     changedHtmlViews: changedViews,
+    liveHistoryCursor: liveHistoryEvent.cursor,
     tokenCalls: updated.counters.tokenCalls,
   }, null, 2));
 } finally {
