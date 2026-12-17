@@ -1,41 +1,28 @@
 {
-  "name": "archify",
-  "version": "3.3.5",
+  "name": "archify-repository",
   "private": true,
   "type": "module",
-  "description": "JSON-IR diagram renderers (architecture / workflow / sequence / dataflow / lifecycle / erd / class / tree / timeline / waterfall).",
-  "license": "Apache-2.0",
-  "bin": {
-    "archify": "./bin/archify.mjs"
-  },
   "engines": {
     "node": ">=18"
   },
   "scripts": {
-    "start": "node bin/archify.mjs start",
-    "generate:viewer": "node ../scripts/generate-viewer.mjs",
-    "check:viewer": "node ../scripts/generate-viewer.mjs --check",
-    "generate:brand-marks": "node scripts/generate-brand-marks.mjs",
-    "check:brand-marks": "node scripts/generate-brand-marks.mjs --check",
-    "generate:validators": "node scripts/generate-validators.mjs",
-    "check:validators": "node scripts/generate-validators.mjs --check",
-    "check:release-identity": "node ../scripts/check-release-identity.mjs",
-    "build:gallery": "node ../scripts/build-gallery.mjs ../docs",
-    "build:guide": "node ../scripts/build-guide.mjs ../docs/guide.html",
-    "build:start": "node ../scripts/build-start.mjs ../docs/start.html",
-    "build:readme-showcase": "node ../scripts/build-readme-showcase.mjs",
-    "test:webm": "npm --prefix .. run test:webm",
-    "test:browser": "npm --prefix .. run test:browser",
-    "test": "npm --prefix .. test",
-    "code-analysis": "node bin/archify.mjs code-analysis serve",
-    "test:code-analysis": "npm test --prefix modules/code-analysis",
-    "render:examples": "node scripts/render-examples.mjs ../examples"
+    "test": "pnpm run test:core",
+    "test:changed": "node scripts/run-affected-tests.mjs --local",
+    "test:focus": "node scripts/run-tests.mjs --require-files",
+    "test:compat": "pnpm run test:core",
+    "test:browser": "node scripts/run-browser-tests.mjs",
+    "test:webm": "node test/webm-artifact.smoke.mjs && node --test test/site-language-integration.mjs",
+    "test:core": "node scripts/run-tests.mjs test/core-smoke.test.mjs",
+    "test:generated": "pnpm --dir archify run check:viewer && pnpm --dir archify run check:brand-marks && pnpm --dir archify run check:validators && pnpm --dir archify run check:release-identity && node test/golden.mjs",
+    "test:full": "pnpm run test:generated && pnpm --dir archify/modules/code-analysis test && node scripts/run-tests.mjs",
+    "test:affected": "node scripts/run-affected-tests.mjs"
   },
   "devDependencies": {
     "ajv": "^8.17.1",
-    "simple-icons": "16.28.0"
+    "parse5": "7.3.0",
+    "saxes": "6.0.0",
+    "skills": "1.7.0",
+    "yaml": "2.9.1"
   },
-  "overrides": {
-    "fast-uri": "^3.1.7"
-  }
+  "packageManager": "pnpm@12.21.0"
 }
