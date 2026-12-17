@@ -10,6 +10,8 @@
 
 ## 运行四模块回放
 
+先读[设计纪要](docs/2026-12-16-design-notes.md)，了解为什么要分别核对代码重算范围、模型上下文和多张图的更新范围。实施进度见[验收清单](docs/incremental-graph-checklist.md)。
+
 从仓库根目录执行 `node replay/demo.mjs`，在 [本地预览](http://127.0.0.1:4173/) 点「改动 A」，再点 C，查看直接依赖方如何从 B 变成 A、B。运行 `node --test replay/test/*.test.mjs` 验证数据和交互逻辑。
 
 [回放说明与一分钟演示](replay/README.md) 包含同进程耗时对照、可选本机 AI、Kotlin 烟测及平台验收范围。当前分支的可运行代码位于 `replay/` 和 `archify/`。下方原项目目录说明中的 Windows Bridge、IDE、Web 和 PICO 应用宿主尚未在本分支入库。
