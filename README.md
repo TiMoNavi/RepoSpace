@@ -8,6 +8,12 @@
 - **多窗口**：网页前端是参考实现，PICO 前端（Kotlin）是它的分支；
 - **重新编码**：3D 视觉自己做（星系），Archify 只给数据和依赖分层；偏离画成红色分支、幽灵、黑洞。
 
+## 运行四模块回放
+
+从仓库根目录执行 `node replay/demo.mjs`，在 [本地预览](http://127.0.0.1:4173/) 点「改动 A」，再点 C，查看直接依赖方如何从 B 变成 A、B。运行 `node --test replay/test/*.test.mjs` 验证数据和交互逻辑。
+
+[回放说明与一分钟演示](replay/README.md) 包含同进程耗时对照、可选本机 AI、Kotlin 烟测及平台验收范围。当前分支的可运行代码位于 `replay/` 和 `archify/`。下方原项目目录说明中的 Windows Bridge、IDE、Web 和 PICO 应用宿主尚未在本分支入库。
+
 ## 从哪读起
 
 | 你是 | 先读 |
