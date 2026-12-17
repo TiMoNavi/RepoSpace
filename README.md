@@ -13,6 +13,7 @@
 | 你是 | 先读 |
 |---|---|
 | **要写代码的 AI / 人** | **[开工/README.md](开工/README.md)** → 关键事实 → 工作包 → 接口契约 → 实验结论 |
+| 验证增量更新和多图联动 | [执行清单与四模块验收样例](docs/incremental-graph-checklist.md) |
 | 了解 Archify 底座 | [ARCHIFY核心参考.md](ARCHIFY核心参考.md) + [ARCHIFY_SKILL.md](ARCHIFY_SKILL.md) |
 | 想知道为什么这么做 | [任务规划.md](任务规划.md)（核心价值、四层、计划、视频脚本、默认决定） |
 | 做 3D 视觉 | [3D视觉/](3D视觉/README.md)（星系视觉参考、原意图总结、视觉调研） |
