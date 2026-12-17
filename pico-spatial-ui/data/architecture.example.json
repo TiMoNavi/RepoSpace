@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": { "title": "Sample Spatial Architecture", "output": "architecture.html", "viewBox": [1040, 560] },
+  "components": [
+    { "id": "client", "type": "external", "label": "Client", "sublabel": "PICO headset", "pos": [48, 210], "size": [152, 92] },
+    { "id": "gateway", "type": "cloud", "label": "API Gateway", "sublabel": "Routing · Auth", "pos": [310, 210], "size": [176, 92] },
+    { "id": "service", "type": "backend", "label": "Core Service", "sublabel": "Business logic", "pos": [590, 210], "size": [176, 92] },
+    { "id": "store", "type": "database", "label": "Data Store", "sublabel": "Persistent state", "pos": [850, 210], "size": [152, 92] }
+  ],
+  "boundaries": [
+    { "kind": "region", "label": "Application Space", "wraps": ["gateway", "service", "store"] }
+  ],
+  "connections": [
+    { "id": "client-gateway", "from": "client", "to": "gateway", "label": "HTTPS", "variant": "emphasis" },
+    { "id": "gateway-service", "from": "gateway", "to": "service", "label": "Request", "variant": "default" },
+    { "id": "service-store", "from": "service", "to": "store", "label": "Read / Write", "variant": "default" }
+  ]
+}
