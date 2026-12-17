@@ -1,0 +1,26 @@
+{
+  "snapshotId": "e8a3ca48c20f9c7827a01b3e813961f117ac5f04a23c1917a465943c3c24988f",
+  "entries": [
+    {
+      "id": "a",
+      "category": "调用入口",
+      "summary": "A 跳过 B，直接调用 C。返回值仍为 42，今后 B 的改动不再经这条路径影响 A。",
+      "file": "A/index.ts",
+      "symbol": "A"
+    },
+    {
+      "id": "b",
+      "category": "转发函数",
+      "summary": "B 仍将 C 的结果原样返回。A 不再调用 B，样例里已没有模块直接依赖 B。",
+      "file": "B/index.ts",
+      "symbol": "B"
+    },
+    {
+      "id": "c",
+      "category": "共享数据源",
+      "summary": "C 仍返回常量 42。现在 A 和 B 都直接调用它，若返回值变化，两条路径都会受影响。",
+      "file": "C/index.ts",
+      "symbol": "C"
+    }
+  ]
+}
