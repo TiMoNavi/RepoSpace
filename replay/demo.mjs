@@ -4,16 +4,37 @@ import { pathToFileURL } from 'node:url';
 import { sample } from './sample.mjs';
 import { createReplay, project } from './turns.mjs';
 import { reviewOptions } from './ai.mjs';
+import { createLab, LabError } from './lab.mjs';
 
 const assets = new Map([
   ['/', ['index.html', 'text/html']],
+  ['/lab', ['lab.html', 'text/html']],
+  ['/lab.mjs', ['lab.mjs', 'text/javascript']],
+  ['/lab.css', ['lab.css', 'text/css']],
   ['/app.mjs', ['app.mjs', 'text/javascript']],
   ['/scene.mjs', ['scene.mjs', 'text/javascript']],
   ['/styles.css', ['styles.css', 'text/css']],
 ]);
 
-// Development preview only. No repository path, source code, model command,
-// or event payload can be specified by an HTTP client.
+async function readAction(req) {
+  if (req.headers['content-type']?.split(';')[0].trim() !== 'application/json')
+    throw new LabError(415, '请使用 JSON');
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > 1024) throw new LabError(413, '请求过大');
+    chunks.push(chunk);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  } catch {
+    throw new LabError(400, '无效的 JSON');
+  }
+}
+
+// Development preview only. HTTP clients can select fixture variants,
+// never supply repository paths, arbitrary sources or model commands.
 export async function preview(ai) {
   const fixture = sample();
   let failOnce = false;
@@ -29,6 +50,7 @@ export async function preview(ai) {
     throw error;
   }
   let busy = false;
+  let lab;
   const server = createServer(async (req, res) => {
     const origin = `http://127.0.0.1:${server.address().port}`;
     res.setHeader('Cache-Control', 'no-store');
@@ -45,9 +67,25 @@ export async function preview(ai) {
     }
     if (req.method === 'GET' && assets.has(req.url)) {
       const [file, type] = assets.get(req.url);
-      const source = readFileSync(new URL('./web/' + file, import.meta.url));
+      let source;
+      try {
+        source = readFileSync(new URL('./web/' + file, import.meta.url));
+      } catch {
+        return reply(404, { error: '资源不存在' });
+      }
       res.writeHead(200, { 'Content-Type': type + '; charset=utf-8' });
       return res.end(source);
+    }
+    if (req.url === '/api/lab' && ['GET', 'POST'].includes(req.method)) {
+      try {
+        const workspace = await (lab ??= createLab({ ai }));
+        if (req.method === 'GET') return reply(200, workspace.state());
+        const state = await workspace.dispatch(await readAction(req));
+        return reply(state.outcome === 'failed' ? 503 : 200, state);
+      } catch (error) {
+        if (error instanceof LabError) return reply(error.status, { error: error.message });
+        return reply(503, { error: '工作台暂不可用' });
+      }
     }
     if (req.method === 'GET' && req.url === '/api/snapshot')
       return reply(200, { snapshot: replay.current, retry: replay.current.sequence < event.sequence });
@@ -69,6 +107,7 @@ export async function preview(ai) {
     }
   });
   server.once('close', fixture.dispose);
+  server.once('close', () => lab?.then(workspace => workspace.dispose(), () => {}));
   return server;
 }
 
