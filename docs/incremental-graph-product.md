@@ -4,7 +4,7 @@
 
 `incremental-graph/` 是一个面向本地开发工作区的增量代码图原型。它监听已经写入磁盘的源码变更，把静态代码事实汇入共享索引，再按影响范围更新多个交互视图。开发者可以在 VS Code 中查看项目结构，也可以登记一条关注的局部流程并观察相关代码变化。
 
-该目录是一个独立 Node.js 项目，和仓库根目录的 `replay/` 回放工作台并行存在。两者目前没有共用监听进程、索引或历史存储。
+该目录是一个独立 Node.js 项目，和仓库根目录的 `history-replay/` 回放工作台并行存在。两者目前没有共用监听进程、索引或历史存储。
 
 ## 目标用户和主要场景
 
@@ -57,4 +57,4 @@ npm run test:e2e
 
 - [`incremental-graph/README.md`](../incremental-graph/README.md) 介绍监听器、视图、历史、接口和限制。
 - [`incremental-graph/history-replay-simulation/`](../incremental-graph/history-replay-simulation/) 保存独立的历史回放模拟与测试。
-- [RepoSpace 回放清单](incremental-graph-checklist.md) 记录仓库根目录 `replay/` 原型的验收证据。它与本地监听原型需分别运行和测试。
+- [RepoSpace 回放清单](incremental-graph-checklist.md) 记录仓库根目录 `history-replay/` 原型的验收证据。它与本地监听原型需分别运行和测试。

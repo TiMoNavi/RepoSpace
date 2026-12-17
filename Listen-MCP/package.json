@@ -1,0 +1,88 @@
+{
+  "name": "listen-mcp",
+  "displayName": "Listen MCP",
+  "description": "A Three.js 3D identity card for local Codex activity, context, MCP servers and skills.",
+  "version": "0.1.0",
+  "publisher": "local",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onStartupFinished",
+    "onCommand:listenMcp.openDashboard",
+    "onCommand:listenMcp.refresh",
+    "onCommand:listenMcp.togglePause"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "listenMcp.openDashboard",
+        "title": "Listen MCP: Open AI Activity"
+      },
+      {
+        "command": "listenMcp.refresh",
+        "title": "Listen MCP: Refresh"
+      },
+      {
+        "command": "listenMcp.togglePause",
+        "title": "Listen MCP: Pause or Resume Monitoring"
+      }
+    ],
+    "configuration": {
+      "title": "Listen MCP",
+      "properties": {
+        "listenMcp.codexSessionsPath": {
+          "type": "string",
+          "default": "",
+          "description": "Optional Codex session directory. Defaults to ~/.codex/sessions."
+        },
+        "listenMcp.scanWindowMinutes": {
+          "type": "number",
+          "default": 720,
+          "minimum": 5,
+          "description": "How far back to scan Codex JSONL sessions."
+        },
+        "listenMcp.pollIntervalMs": {
+          "type": "number",
+          "default": 5000,
+          "minimum": 500,
+          "description": "Polling interval for local Codex session files."
+        },
+        "listenMcp.maxSessions": {
+          "type": "number",
+          "default": 50,
+          "minimum": 1,
+          "maximum": 200,
+          "description": "Maximum number of recent sessions shown."
+        },
+        "listenMcp.includeOlderSessions": {
+          "type": "boolean",
+          "default": false,
+          "description": "Include sessions older than the scan window."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "npm run build:webview && tsc -p .",
+    "watch": "tsc -p . --watch",
+    "check": "tsc -p . --noEmit",
+    "test": "npm run compile && node scripts/smoke.cjs",
+    "build:webview": "npm run vendor:three && tailwindcss -c tailwind.config.cjs -i scripts/webview.css -o media/tailwind.css --minify",
+    "vendor:three": "node scripts/vendor-three.cjs",
+    "preview:build": "node scripts/build-preview.cjs",
+    "preview": "node scripts/preview-server.cjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/vscode": "^1.90.0",
+    "tailwindcss": "^3.4.17",
+    "three": "^0.169.0",
+    "typescript": "^5.7.2"
+  }
+}

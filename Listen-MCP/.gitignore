@@ -1,0 +1,7 @@
+node_modules/
+dist/
+media/three/
+media/tailwind.css
+preview.html
+preview-screenshot.png
+*.vsix

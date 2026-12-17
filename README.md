@@ -10,23 +10,23 @@
 
 ## 多图工作台
 
-在仓库根目录运行 `node replay/demo.mjs`，打开[多图工作台](http://127.0.0.1:4173/lab)。选择 A，把代码中的 B 改成 C，点击「保存并分析」。查看同一份源码快照的依赖、功能、耦合和局部调用方，再按「撤销 A」核对计划是否保持不变。
+在仓库根目录运行 `node history-replay/demo.mjs`，打开[多图工作台](http://127.0.0.1:4173/lab)。选择 A，把代码中的 B 改成 C，点击「保存并分析」。查看同一份源码快照的依赖、功能、耦合和局部调用方，再按「撤销 A」核对计划是否保持不变。
 
-[工作台说明与实测记录](replay/lab.md) · [Archify 复用核查](docs/archify-reuse.md) · [讨论补充任务验收](docs/incremental-graph-checklist.md#讨论补充任务)
+[工作台说明与实测记录](history-replay/lab.md) · [Archify 复用核查](docs/archify-reuse.md) · [讨论补充任务验收](docs/incremental-graph-checklist.md#讨论补充任务)
 
 ## 本地增量代码图
 
 仓库同时包含独立的文件监听与 VS Code / MCP 原型，位于 [`incremental-graph/`](incremental-graph/README.md)。它以本地静态分析共享代码事实，支持依赖、功能、文件树和已登记局部流程视图，提供图表历史回看。产品范围、运行方式和限制见[产品说明](docs/incremental-graph-product.md)。
 
-`incremental-graph/` 与仓库根目录的 `replay/` 工作台是两个独立原型，目前没有共用监听进程或持久化数据。
+`incremental-graph/` 与仓库根目录的 `history-replay/` 工作台是两个独立原型，目前没有共用监听进程或持久化数据。
 
 ## 运行四模块回放
 
 先读[设计纪要](docs/2026-12-16-design-notes.md)，了解为什么要分别核对代码重算范围、模型上下文和多张图的更新范围。实施进度见[验收清单](docs/incremental-graph-checklist.md)。
 
-从仓库根目录执行 `node replay/demo.mjs`，在 [本地预览](http://127.0.0.1:4173/) 点「改动 A」，再点 C，查看直接依赖方如何从 B 变成 A、B。运行 `node --test replay/test/*.test.mjs` 验证数据和交互逻辑。
+从仓库根目录执行 `node history-replay/demo.mjs`，在 [本地预览](http://127.0.0.1:4173/) 点「改动 A」，再点 C，查看直接依赖方如何从 B 变成 A、B。运行 `node --test history-replay/test/*.test.mjs` 验证数据和交互逻辑。
 
-[回放说明与一分钟演示](replay/README.md) 包含同进程耗时对照、可选本机 AI、Kotlin 烟测及平台验收范围。当前分支的可运行代码位于 `replay/` 和 `archify/`。下方原项目目录说明中的 Windows Bridge、IDE、Web 和 PICO 应用宿主尚未在本分支入库。
+[回放说明与一分钟演示](history-replay/README.md) 包含同进程耗时对照、可选本机 AI、Kotlin 烟测及平台验收范围。当前分支的可运行代码位于 `history-replay/` 和 `incremental-graph/`。下方原项目目录说明中的 Windows Bridge、IDE、Web 和 PICO 应用宿主尚未在本分支入库。
 
 ## 从哪读起
 

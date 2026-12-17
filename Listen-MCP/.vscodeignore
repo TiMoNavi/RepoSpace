@@ -1,0 +1,10 @@
+.gitignore
+.vscode-test/**
+node_modules/**
+src/**
+scripts/**
+preview.html
+preview-screenshot.png
+tsconfig.json
+package-lock.json
+**/*.map

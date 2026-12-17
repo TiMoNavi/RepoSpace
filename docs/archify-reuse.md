@@ -7,11 +7,11 @@
 在仓库根目录执行以下命令。只使用仓库自带的分析器与临时合成文件，不需要 GitHub 凭据或网络。
 
 ```sh
-node replay/check-upstream.mjs
-node --test replay/test/*.test.mjs
+node history-replay/check-upstream.mjs
+node --test history-replay/test/*.test.mjs
 ```
 
-[对照实验](../replay/check-upstream.mjs)用 A → B → C 和独立的 D 建立基线，随后只改 A。
+[对照实验](../history-replay/check-upstream.mjs)用 A → B → C 和独立的 D 建立基线，随后只改 A。
 
 | 操作 | 实测现象 | 实现选择 |
 | --- | --- | --- |
@@ -20,7 +20,7 @@ node --test replay/test/*.test.mjs
 | 局部替换后构图 | 与新一轮全量分析的模块、边和权重一致。 | 让各视图共享这一份图。限制投影视图的范围不需要再次解析源文件。 |
 | 把 `../C/index` 改成 `../C` | 局部解析器报告 `resolution`，回退全量，结果与独立全量对照一致。 | 遇到超出局部解析范围的写法交给完整解析器。 |
 
-基线为 [Archify 694919b](https://github.com/tt-a1i/archify/commit/694919b8b402137380e97b4f65f0f9ae244cf622)。用 Git blob ID 核对了 [分析入口](../archify/archify/modules/code-analysis/lib/analysis.mjs)、[TS 快照](../archify/archify/modules/code-analysis/extract/ts/snapshot-host.mjs)、[模块聚合](../archify/archify/modules/code-analysis/graphs/module.mjs)和[评估器](../archify/archify/modules/code-analysis/evaluate/index.mjs)，四个文件与该基线逐字节一致。上游路径比本仓库少一层 `archify/` 前缀。
+基线为 [Archify 694919b](https://github.com/tt-a1i/archify/commit/694919b8b402137380e97b4f65f0f9ae244cf622)。用 Git blob ID 核对了 [分析入口](../incremental-graph/vendor/archify/modules/code-analysis/lib/analysis.mjs)、[TS 快照](../incremental-graph/vendor/archify/modules/code-analysis/extract/ts/snapshot-host.mjs)、[模块聚合](../incremental-graph/vendor/archify/modules/code-analysis/graphs/module.mjs)和[评估器](../incremental-graph/vendor/archify/modules/code-analysis/evaluate/index.mjs)，四个文件与该基线逐字节一致。上游路径比本仓库少一层 `archify/` 前缀。
 
 ## 候选提交和取舍
 
