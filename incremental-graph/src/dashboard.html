@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Archify 增量代码图</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#09111f;--panel:#101c2e;--line:#25334a;--muted:#91a6c4;--blue:#69a8ff;--green:#55d6a1}
+body{margin:0;background:var(--bg);color:#e8effa;font:14px system-ui,sans-serif}
+header{padding:14px 22px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:auto 1fr;gap:12px 22px;align-items:center}
+h1{font-size:18px;margin:0}.toplinks,.tabs{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.toplinks{justify-content:flex-end}
+.status,.muted{color:var(--muted)}.toplinks a,.tabs button,#live{background:#152239;color:#dbe8fa;border:1px solid #344763;border-radius:9px;padding:8px 12px;text-decoration:none;cursor:pointer}
+.tabs{grid-column:1/-1}.tabs button.active,#live.active{background:#2858a5;border-color:#69a8ff}
+#timeline-panel{margin:10px 18px 0;padding:10px 14px;background:var(--panel);border:1px solid #30415b;border-radius:12px}
+.track-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.track-head h2{font-size:13px;margin:0}.axis-wrap{overflow-x:auto;padding:8px 2px 0}.axis{display:block;height:46px;min-width:100%;overflow:visible}.tick{cursor:pointer}.tick line{stroke:#475a75;stroke-width:1}.tick circle{fill:#172b45;stroke:#79aef7;stroke-width:2}.tick:hover circle,.tick.selected circle{fill:#69a8ff;stroke:#d9e9ff}.tick text{fill:#9db2cd;font:10px system-ui}.tick.selected text{fill:#eff6ff}.empty-track{padding:6px 0 1px;color:var(--muted);font-size:12px}
+main{padding:12px 14px;height:calc(100vh - 224px);min-height:270px}iframe{width:100%;height:100%;border:1px solid var(--line);border-radius:12px;background:#fff}
+@media(max-width:680px){header{grid-template-columns:1fr}.toplinks{justify-content:flex-start}.tabs{grid-column:auto}main{height:calc(100vh - 288px)}}
+</style>
+<header>
+  <h1>Archify 增量代码图</h1>
+  <div class="toplinks"><span class="status" id="status">索引已启动</span><a href="/reviews">业务线复核</a><a href="/history">历史变化</a><a href="/replay">图表回放</a></div>
+  <nav class="tabs" aria-label="选择图表"></nav>
+</header>
+<section id="timeline-panel" aria-label="当前图表时间轴">
+  <div class="track-head"><h2 id="timeline-title">当前图表的变化时间轴</h2><button id="live">回到当前图表</button></div>
+  <div class="axis-wrap"><svg id="timeline" class="axis" role="img" aria-label="当前图表历史版本"></svg></div>
+  <div id="timeline-empty" class="empty-track">这张图还没有历史版本。之后每次变化会单独记录在这条时间轴上。</div>
+</section>
+<main><iframe id="view" title="交互式架构图" src="/view/dependency-3d.html"></iframe></main>
+<script>
+const frame=document.querySelector("#view"),status=document.querySelector("#status"),nav=document.querySelector(".tabs"),axis=document.querySelector("#timeline"),emptyTrack=document.querySelector("#timeline-empty"),live=document.querySelector("#live"),timelineTitle=document.querySelector("#timeline-title");
+const NS="http://www.w3.org/2000/svg";let diagrams=[],events=[],report=null,active="",selectedEvent="";
+const titles={"dependency-3d":"整体代码 3D 依赖图","functional-architecture":"功能架构图","file-tree":"文件递归树","local-sequence":"局部时序图"};
+function chartId(value){return value.startsWith("custom:")?"custom-"+value.slice(7):value}
+function stageFor(id){return report?.stages?.find(item=>item.eventId===id)}
+function shortTime(value){const date=new Date(value);return Number.isNaN(+date)?"":date.toLocaleTimeString("zh-CN",{hour:"2-digit",minute:"2-digit",second:"2-digit"})}
+function select(id){const item=diagrams.find(x=>x.id===id)||diagrams[0];if(!item)return;active=item.id;selectedEvent="";history.replaceState(null,"","?view="+encodeURIComponent(active));nav.querySelector(".active")?.classList.remove("active");nav.querySelector("[data-view=\""+CSS.escape(active)+"\"]")?.classList.add("active");const url=item.id.startsWith("custom:")?"/view/custom/"+item.id.slice(7)+".html":"/view/"+item.id+".html";frame.src=url;live.classList.add("active");drawTimeline()}
+function drawTimeline(){const id=chartId(active),relevant=events.filter(event=>event.charts?.some(chart=>chart.id===id)).reverse();const width=Math.max(560,relevant.length*94),height=44;axis.setAttribute("viewBox","0 0 "+width+" "+height);axis.setAttribute("width",width);axis.replaceChildren();emptyTrack.hidden=Boolean(relevant.length);timelineTitle.textContent=(diagrams.find(item=>item.id===active)?.title||titles[active]||"当前图表")+" · 独立时间轴";if(!relevant.length)return;const rail=document.createElementNS(NS,"line");rail.setAttribute("x1","20");rail.setAttribute("x2",String(width-20));rail.setAttribute("y1","14");rail.setAttribute("y2","14");rail.setAttribute("stroke","#30415b");axis.append(rail);for(let i=0;i<relevant.length;i++){const event=relevant[i],x=relevant.length===1?width/2:24+i*(width-48)/(relevant.length-1),g=document.createElementNS(NS,"g"),dot=document.createElementNS(NS,"circle"),label=document.createElementNS(NS,"text"),stage=stageFor(event.id);g.setAttribute("class","tick"+(selectedEvent===event.id?" selected active":""));g.setAttribute("data-event",event.id);g.setAttribute("role","button");g.setAttribute("tabindex","0");g.setAttribute("aria-label",(stage?.title||shortTime(event.at))+" · "+shortTime(event.at));dot.setAttribute("cx",x);dot.setAttribute("cy","14");dot.setAttribute("r",selectedEvent===event.id?"6":"4");label.setAttribute("x",x);label.setAttribute("y","38");label.setAttribute("text-anchor","middle");label.textContent=(stage?.title||shortTime(event.at)).slice(0,12);g.append(dot,label);g.onclick=()=>openEvent(event);g.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openEvent(event)}};axis.append(g)}}
+async function openEvent(event){selectedEvent=event.id;const params=new URLSearchParams(location.search);params.set("view",active);params.set("event",event.id);history.replaceState(null,"","?"+params);live.classList.remove("active");drawTimeline();const response=await fetch("/api/history/"+encodeURIComponent(event.id),{cache:"no-store"}),full=await response.json(),chart=full.diagrams?.find(item=>item.id===chartId(active));if(selectedEvent===event.id&&chart?.afterUrl)frame.src=chart.afterUrl}
+async function refresh(){const [catalogResponse,historyResponse,reportResponse]=await Promise.all([fetch("/api/catalog",{cache:"no-store"}),fetch("/api/history?limit=100",{cache:"no-store"}),fetch("/api/replay-report",{cache:"no-store"})]);const catalog=await catalogResponse.json(),historyValue=await historyResponse.json();diagrams=catalog.diagrams;events=historyValue.events||[];report=reportResponse.ok?await reportResponse.json():null;const prior=active,wanted=new URLSearchParams(location.search).get("event")||selectedEvent;nav.replaceChildren();for(const item of diagrams){const button=document.createElement("button");button.dataset.view=item.id;button.textContent=item.title;button.onclick=()=>select(item.id);nav.append(button)}select(diagrams.some(x=>x.id===prior)?prior:new URLSearchParams(location.search).get("view")||"dependency-3d");const event=events.find(item=>item.id===wanted&&item.charts?.some(chart=>chart.id===chartId(active)));if(event)openEvent(event)}
+live.onclick=()=>select(active);refresh().catch(error=>status.textContent=error.message);const es=new EventSource("/events");es.addEventListener("update",e=>{const x=JSON.parse(e.data);status.textContent=x.noop?"无变化":"已更新 "+x.changed.length+" 个文件，重绘 "+(x.rendered.join("、")||"无视图")+"，模型调用 "+x.counters.tokenCalls+" 次";if(x.settingsChanged)refresh();if(x.rendered.includes(active))frame.src=frame.src.split("?")[0]+"?v="+Date.now();refresh().catch(()=>{})});es.addEventListener("authored",()=>{refresh().catch(()=>{});if(active.startsWith("custom:"))frame.src=frame.src.split("?")[0]+"?v="+Date.now()});es.onerror=()=>status.textContent="正在重连监听服务";
+</script>
+</html>

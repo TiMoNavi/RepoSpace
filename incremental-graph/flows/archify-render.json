@@ -1,0 +1,124 @@
+{
+  "id": "archify-render",
+  "title": "Archify 渲染架构图",
+  "description": "Archify CLI 到交互式图表 HTML 的代码流程",
+  "sourceFiles": [
+    "bin/archify.mjs",
+    "bin/cli/runtime.mjs",
+    "bin/cli/artifact-commands.mjs",
+    "renderers/architecture/render-architecture.mjs",
+    "renderers/shared/cli.mjs"
+  ],
+  "participants": [
+    {
+      "id": "developer",
+      "type": "external",
+      "label": "开发者"
+    },
+    {
+      "id": "entry",
+      "type": "frontend",
+      "label": "CLI 入口",
+      "sublabel": "bin/archify.mjs"
+    },
+    {
+      "id": "dispatch",
+      "type": "backend",
+      "label": "命令分发",
+      "sublabel": "bin/cli/runtime.mjs"
+    },
+    {
+      "id": "renderer",
+      "type": "backend",
+      "label": "渲染器",
+      "sublabel": "render-arch.mjs",
+      "sourceFile": "renderers/architecture/render-architecture.mjs"
+    },
+    {
+      "id": "output",
+      "type": "external",
+      "label": "交互式 HTML"
+    }
+  ],
+  "steps": [
+    {
+      "from": "developer",
+      "to": "entry",
+      "label": "提交 architecture 渲染命令"
+    },
+    {
+      "from": "entry",
+      "trace": {
+        "file": "bin/archify.mjs",
+        "function": "<module>",
+        "depth": 2
+      }
+    },
+    {
+      "from": "entry",
+      "to": "dispatch",
+      "label": "加载命令模块并解析参数"
+    },
+    {
+      "from": "dispatch",
+      "to": "renderer",
+      "label": "分派到架构图渲染器"
+    },
+    {
+      "from": "renderer",
+      "trace": {
+        "file": "renderers/architecture/render-architecture.mjs",
+        "function": "<module>",
+        "depth": 1
+      }
+    },
+    {
+      "from": "renderer",
+      "to": "output",
+      "label": "校验模型、布局并写出 HTML"
+    },
+    {
+      "from": "output",
+      "to": "developer",
+      "label": "浏览器打开可交互图表",
+      "variant": "return"
+    }
+  ],
+  "features": [
+    {
+      "label": "命令入口",
+      "paths": [
+        "bin"
+      ]
+    },
+    {
+      "label": "代码分析",
+      "paths": [
+        "modules",
+        "pr",
+        "delta"
+      ]
+    },
+    {
+      "label": "图表渲染",
+      "paths": [
+        "renderers"
+      ]
+    },
+    {
+      "label": "解说与演示",
+      "paths": [
+        "explainer",
+        "story"
+      ]
+    },
+    {
+      "label": "工具与迁移",
+      "paths": [
+        "scripts",
+        "recipes",
+        "migrations"
+      ]
+    }
+  ]
+}

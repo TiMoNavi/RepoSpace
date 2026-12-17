@@ -14,6 +14,12 @@
 
 [工作台说明与实测记录](replay/lab.md) · [Archify 复用核查](docs/archify-reuse.md) · [讨论补充任务验收](docs/incremental-graph-checklist.md#讨论补充任务)
 
+## 本地增量代码图
+
+仓库同时包含独立的文件监听与 VS Code / MCP 原型，位于 [`incremental-graph/`](incremental-graph/README.md)。它以本地静态分析共享代码事实，支持依赖、功能、文件树和已登记局部流程视图，提供图表历史回看。产品范围、运行方式和限制见[产品说明](docs/incremental-graph-product.md)。
+
+`incremental-graph/` 与仓库根目录的 `replay/` 工作台是两个独立原型，目前没有共用监听进程或持久化数据。
+
 ## 运行四模块回放
 
 先读[设计纪要](docs/2026-12-16-design-notes.md)，了解为什么要分别核对代码重算范围、模型上下文和多张图的更新范围。实施进度见[验收清单](docs/incremental-graph-checklist.md)。
@@ -27,7 +33,8 @@
 | 你是 | 先读 |
 |---|---|
 | **要写代码的 AI / 人** | **[开工/README.md](开工/README.md)** → 关键事实 → 工作包 → 接口契约 → 实验结论 |
-| 验证增量更新和多图联动 | [执行清单与四模块验收样例](docs/incremental-graph-checklist.md) |
+| 验证 RepoSpace 回放与多图联动 | [执行清单与四模块验收样例](docs/incremental-graph-checklist.md) |
+| 使用本地文件监听原型 | [产品说明](docs/incremental-graph-product.md) · [`incremental-graph/README.md`](incremental-graph/README.md) |
 | 了解 Archify 底座 | [ARCHIFY核心参考.md](ARCHIFY核心参考.md) + [ARCHIFY_SKILL.md](ARCHIFY_SKILL.md) |
 | 想知道为什么这么做 | [任务规划.md](任务规划.md)（核心价值、四层、计划、视频脚本、默认决定） |
 | 做 3D 视觉 | [3D视觉/](3D视觉/README.md)（星系视觉参考、原意图总结、视觉调研） |
@@ -40,6 +47,7 @@
 | `ARCHIFY核心参考.md`、`ARCHIFY_SKILL.md` | 底座能力、边界和工作流 |
 | `开工/` | 开工包 |
 | `3D视觉/` | 3D 视觉依据（我们自己做的部分） |
+| `incremental-graph/` | 本地文件监听、共享静态索引、VS Code / MCP 原型及其模拟测试 |
 | `bridge/`、`skills/`、`ide/`、`web/`、`app/`、`demo-repo/` | 产品代码和演示仓库；Bridge 与网页参考实现已开始，PICO 和 demo 仍在建设 |
 | `experiments/` | 实验（不要改；结论见 `开工/实验结论.md`） |
 | `reference/` | 第三方源码，只读，不进 git |

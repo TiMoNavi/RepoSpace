@@ -1,0 +1,7 @@
+{
+  "archify.projectRoot": "vendor/archify",
+  "archify.flowFile": "flows/archify-render.json",
+  "archify.dataRoot": "data",
+  "archify.port": 4173,
+  "archify.enabledViews": ["dependency-3d", "functional-architecture", "file-tree", "local-sequence"]
+}

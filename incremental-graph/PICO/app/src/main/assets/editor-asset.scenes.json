@@ -1,0 +1,3748 @@
+{
+  "activeScenePath": "Sources/Scenes/WelcomeSpace_VR.usda",
+  "detail": "full",
+  "scenes": [
+    {
+      "bundlePath": "Sources/Scenes/PicoDeskLamp.usda",
+      "container": {
+        "appContainer": "WindowContainer",
+        "bounded": true,
+        "contentHost": "SpatialView",
+        "coordinateSystem": "right-handed, meters",
+        "editorType": "Plane",
+        "isDefault": false,
+        "showUISample": false,
+        "sizeDp": [
+          338,
+          600,
+          640
+        ],
+        "sizeMeters": [
+          0.2703999876976013,
+          0.47999998927116394,
+          0.5119999647140503
+        ],
+        "source": "editor-viewport-container-settings",
+        "spaceRequirement": "SharedSpace",
+        "unit": "DevicePoint",
+        "usageHint": "Use WindowContainer with SpatialView for bounded planar spatial content."
+      },
+      "entities": [
+        {
+          "active": false,
+          "bounds": null,
+          "components": [],
+          "name": "Light",
+          "parentPath": "Root",
+          "path": "Root/Light",
+          "resources": {
+            "materials": []
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": false,
+          "bounds": null,
+          "components": [
+            {
+              "type": "SpotLightComponent"
+            }
+          ],
+          "light": {
+            "attenuationRadius": 2,
+            "castsShadow": false,
+            "color": [
+              1,
+              1,
+              1,
+              1
+            ],
+            "direction": [
+              0,
+              -0.08715524524450302,
+              -0.9961948394775391
+            ],
+            "falloffExponent": 2,
+            "innerAngleDegrees": 10,
+            "intensity": 2000,
+            "intensityUnit": "lumen",
+            "outerAngleDegrees": 30,
+            "shadowClippingPlane": "auto",
+            "shadowDepthBias": 0.009999999776482582,
+            "shadowFaceCulling": "back",
+            "shadowFixedZFar": 10,
+            "shadowFixedZNear": 0.009999999776482582,
+            "type": "SpotLight"
+          },
+          "name": "SpotLight_1",
+          "parentPath": "Root/Light",
+          "path": "Root/Light/SpotLight_1",
+          "resources": {
+            "materials": []
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              1.2000000476837158
+            ],
+            "rotation": [
+              -0.04361912980675697,
+              0,
+              0,
+              0.9990481734275818
+            ],
+            "scale": [
+              1,
+              0.9999998211860657,
+              0.9999998211860657
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": false,
+          "bounds": null,
+          "components": [
+            {
+              "type": "SpotLightComponent"
+            }
+          ],
+          "light": {
+            "attenuationRadius": 2,
+            "castsShadow": false,
+            "color": [
+              1,
+              1,
+              1,
+              1
+            ],
+            "direction": [
+              0,
+              -0.08715590834617615,
+              0.9961947202682495
+            ],
+            "falloffExponent": 2,
+            "innerAngleDegrees": 10,
+            "intensity": 2000,
+            "intensityUnit": "lumen",
+            "outerAngleDegrees": 30,
+            "shadowClippingPlane": "auto",
+            "shadowDepthBias": 0.009999999776482582,
+            "shadowFaceCulling": "back",
+            "shadowFixedZFar": 10,
+            "shadowFixedZNear": 0.009999999776482582,
+            "type": "SpotLight"
+          },
+          "name": "SpotLight_2",
+          "parentPath": "Root/Light",
+          "path": "Root/Light/SpotLight_2",
+          "resources": {
+            "materials": []
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              -1.2000000476837158
+            ],
+            "rotation": [
+              0.9990481734275818,
+              0,
+              0,
+              -0.04361946880817413
+            ],
+            "scale": [
+              1,
+              0.9999998211860657,
+              0.9999998211860657
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "Picodesklamp_001",
+          "parentPath": "Root",
+          "path": "Root/Picodesklamp_001",
+          "resources": {
+            "materials": []
+          },
+          "transform": {
+            "position": [
+              0,
+              -0.23999999463558197,
+              0
+            ],
+            "rotation": [
+              -0.7071067094802856,
+              0,
+              0,
+              0.7071068286895752
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "SM_Picodesklamp_001",
+          "parentPath": "Root/Picodesklamp_001",
+          "path": "Root/Picodesklamp_001/SM_Picodesklamp_001",
+          "resources": {
+            "materials": [
+              {
+                "path": "Scenes/PicoDeskLamp/Root/m_lamp",
+                "type": "PHYSICALLY_BASED"
+              }
+            ]
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "m_lamp",
+          "parentPath": "Root",
+          "path": "Root/m_lamp",
+          "resources": {
+            "materials": [
+              {
+                "path": "Scenes/PicoDeskLamp/Root/m_lamp",
+                "type": "PHYSICALLY_BASED"
+              }
+            ]
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        }
+      ],
+      "entityCount": 6,
+      "guid": "0bd3dbe1-d35d-48de-8a1d-37225614dd0b",
+      "hierarchy": [
+        {
+          "active": false,
+          "children": [
+            {
+              "active": false,
+              "children": [],
+              "name": "SpotLight_1",
+              "path": "Root/Light/SpotLight_1",
+              "transform": {
+                "position": [
+                  0,
+                  0,
+                  1.2000000476837158
+                ],
+                "rotation": [
+                  -0.04361912980675697,
+                  0,
+                  0,
+                  0.9990481734275818
+                ],
+                "scale": [
+                  1,
+                  0.9999998211860657,
+                  0.9999998211860657
+                ]
+              },
+              "type": "Entity"
+            },
+            {
+              "active": false,
+              "children": [],
+              "name": "SpotLight_2",
+              "path": "Root/Light/SpotLight_2",
+              "transform": {
+                "position": [
+                  0,
+                  0,
+                  -1.2000000476837158
+                ],
+                "rotation": [
+                  0.9990481734275818,
+                  0,
+                  0,
+                  -0.04361946880817413
+                ],
+                "scale": [
+                  1,
+                  0.9999998211860657,
+                  0.9999998211860657
+                ]
+              },
+              "type": "Entity"
+            }
+          ],
+          "name": "Light",
+          "path": "Root/Light",
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "children": [
+            {
+              "active": true,
+              "children": [],
+              "name": "SM_Picodesklamp_001",
+              "path": "Root/Picodesklamp_001/SM_Picodesklamp_001",
+              "transform": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "type": "Entity"
+            }
+          ],
+          "name": "Picodesklamp_001",
+          "path": "Root/Picodesklamp_001",
+          "transform": {
+            "position": [
+              0,
+              -0.23999999463558197,
+              0
+            ],
+            "rotation": [
+              -0.7071067094802856,
+              0,
+              0,
+              0.7071068286895752
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "children": [],
+          "name": "m_lamp",
+          "path": "Root/m_lamp",
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        }
+      ],
+      "id": "scene:picodesklamp:9265b761156fe401",
+      "materialParameters": {
+        "Scenes/PicoDeskLamp/Root/m_lamp": {
+          "baseColor": [
+            1.0000001192092896,
+            1,
+            0.9999996423721313
+          ],
+          "metallic": 1,
+          "opacity": 1,
+          "roughness": 1
+        }
+      },
+      "name": "PicoDeskLamp",
+      "rootCount": 3,
+      "sourcePath": "Sources/Scenes/PicoDeskLamp.usda",
+      "warnings": [],
+      "runtimeSceneKey": "Scenes/PicoDeskLamp"
+    },
+    {
+      "bundlePath": "Sources/Scenes/PicoEarphone.usda",
+      "container": {
+        "appContainer": "WindowContainer",
+        "bounded": true,
+        "contentHost": "SpatialView",
+        "coordinateSystem": "right-handed, meters",
+        "editorType": "Plane",
+        "isDefault": false,
+        "showUISample": false,
+        "sizeDp": [
+          534,
+          598,
+          640
+        ],
+        "sizeMeters": [
+          0.42719998955726624,
+          0.47839999198913574,
+          0.5119999647140503
+        ],
+        "source": "editor-viewport-container-settings",
+        "spaceRequirement": "SharedSpace",
+        "unit": "DevicePoint",
+        "usageHint": "Use WindowContainer with SpatialView for bounded planar spatial content."
+      },
+      "entities": [
+        {
+          "active": false,
+          "bounds": null,
+          "components": [
+            {
+              "type": "DirectionalLightComponent"
+            }
+          ],
+          "light": {
+            "castsShadow": false,
+            "color": [
+              1,
+              1,
+              1,
+              1
+            ],
+            "direction": [
+              0,
+              -1,
+              -1.4901162614933128e-7
+            ],
+            "intensity": 2500,
+            "intensityUnit": "lux",
+            "shadowAutoProjectionMaxDistance": 5,
+            "shadowDepthBias": 0.009999999776482582,
+            "shadowFaceCulling": "back",
+            "shadowFixedOrthographicHeight": 10,
+            "shadowFixedOrthographicWidth": 10,
+            "shadowFixedZFar": 10,
+            "shadowFixedZNear": 0.009999999776482582,
+            "shadowProjection": "auto",
+            "type": "DirectionalLight"
+          },
+          "name": "Light",
+          "parentPath": "Root",
+          "path": "Root/Light",
+          "resources": {
+            "materials": []
+          },
+          "transform": {
+            "position": [
+              0,
+              1,
+              0
+            ],
+            "rotation": [
+              -0.7071067094802856,
+              0,
+              0,
+              0.7071068286895752
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "Picoearphone_001",
+          "parentPath": "Root",
+          "path": "Root/Picoearphone_001",
+          "resources": {
+            "materials": []
+          },
+          "transform": {
+            "position": [
+              0,
+              -0.23999999463558197,
+              0.03700000047683716
+            ],
+            "rotation": [
+              0.5,
+              0.5,
+              0.5,
+              -0.4999999701976776
+            ],
+            "scale": [
+              1.5,
+              1.5,
+              1.5
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "SM_Picoearphone_001",
+          "parentPath": "Root/Picoearphone_001",
+          "path": "Root/Picoearphone_001/SM_Picoearphone_001",
+          "resources": {
+            "materials": [
+              {
+                "path": "Scenes/PicoEarphone/Root/m_earphone",
+                "type": "PHYSICALLY_BASED"
+              }
+            ]
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "m_earphone",
+          "parentPath": "Root",
+          "path": "Root/m_earphone",
+          "resources": {
+            "materials": [
+              {
+                "path": "Scenes/PicoEarphone/Root/m_earphone",
+                "type": "PHYSICALLY_BASED"
+              }
+            ]
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        }
+      ],
+      "entityCount": 4,
+      "guid": "f050f9d9-7481-43de-8570-50ed171a9e49",
+      "hierarchy": [
+        {
+          "active": false,
+          "children": [],
+          "name": "Light",
+          "path": "Root/Light",
+          "transform": {
+            "position": [
+              0,
+              1,
+              0
+            ],
+            "rotation": [
+              -0.7071067094802856,
+              0,
+              0,
+              0.7071068286895752
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "children": [
+            {
+              "active": true,
+              "children": [],
+              "name": "SM_Picoearphone_001",
+              "path": "Root/Picoearphone_001/SM_Picoearphone_001",
+              "transform": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "type": "Entity"
+            }
+          ],
+          "name": "Picoearphone_001",
+          "path": "Root/Picoearphone_001",
+          "transform": {
+            "position": [
+              0,
+              -0.23999999463558197,
+              0.03700000047683716
+            ],
+            "rotation": [
+              0.5,
+              0.5,
+              0.5,
+              -0.4999999701976776
+            ],
+            "scale": [
+              1.5,
+              1.5,
+              1.5
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "children": [],
+          "name": "m_earphone",
+          "path": "Root/m_earphone",
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        }
+      ],
+      "id": "scene:picoearphone:0cd81ed85fc8c43b",
+      "materialParameters": {
+        "Scenes/PicoEarphone/Root/m_earphone": {
+          "baseColor": [
+            1.000000238418579,
+            1,
+            0.9999991655349731
+          ],
+          "metallic": 1,
+          "opacity": 1,
+          "roughness": 1
+        }
+      },
+      "name": "PicoEarphone",
+      "rootCount": 3,
+      "sourcePath": "Sources/Scenes/PicoEarphone.usda",
+      "warnings": [],
+      "runtimeSceneKey": "Scenes/PicoEarphone"
+    },
+    {
+      "bundlePath": "Sources/Scenes/PicoEquipment.usda",
+      "container": {
+        "appContainer": "WindowContainer",
+        "bounded": true,
+        "contentHost": "SpatialView",
+        "coordinateSystem": "right-handed, meters",
+        "editorType": "Plane",
+        "isDefault": false,
+        "showUISample": false,
+        "sizeDp": [
+          726,
+          248,
+          640
+        ],
+        "sizeMeters": [
+          0.5807999968528748,
+          0.19839999079704285,
+          0.5119999647140503
+        ],
+        "source": "editor-viewport-container-settings",
+        "spaceRequirement": "SharedSpace",
+        "unit": "DevicePoint",
+        "usageHint": "Use WindowContainer with SpatialView for bounded planar spatial content."
+      },
+      "entities": [
+        {
+          "active": false,
+          "bounds": null,
+          "components": [
+            {
+              "type": "SpotLightComponent"
+            }
+          ],
+          "light": {
+            "attenuationRadius": 1.5,
+            "castsShadow": false,
+            "color": [
+              1,
+              1,
+              1,
+              1
+            ],
+            "direction": [
+              0,
+              -1,
+              -1.4901162614933128e-7
+            ],
+            "falloffExponent": 2,
+            "innerAngleDegrees": 20,
+            "intensity": 1000,
+            "intensityUnit": "lumen",
+            "outerAngleDegrees": 40,
+            "shadowClippingPlane": "auto",
+            "shadowDepthBias": 0.009999999776482582,
+            "shadowFaceCulling": "back",
+            "shadowFixedZFar": 10,
+            "shadowFixedZNear": 0.009999999776482582,
+            "type": "SpotLight"
+          },
+          "name": "Light",
+          "parentPath": "Root",
+          "path": "Root/Light",
+          "resources": {
+            "materials": []
+          },
+          "transform": {
+            "position": [
+              0,
+              1,
+              0
+            ],
+            "rotation": [
+              -0.7071067094802856,
+              0,
+              0,
+              0.7071068286895752
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "Picoequipment_001",
+          "parentPath": "Root",
+          "path": "Root/Picoequipment_001",
+          "resources": {
+            "materials": []
+          },
+          "transform": {
+            "position": [
+              0,
+              -0.10000000149011612,
+              0
+            ],
+            "rotation": [
+              0.9396926164627075,
+              4.107526407892692e-8,
+              0.3420201539993286,
+              1.4950176208117227e-8
+            ],
+            "scale": [
+              1.600000023841858,
+              1.600000023841858,
+              1.600000023841858
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "SM_Picoequipment_001",
+          "parentPath": "Root/Picoequipment_001",
+          "path": "Root/Picoequipment_001/SM_Picoequipment_001",
+          "resources": {
+            "materials": [
+              {
+                "path": "Scenes/PicoEquipment/Root/m_equipment",
+                "type": "PHYSICALLY_BASED"
+              }
+            ]
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "m_equipment",
+          "parentPath": "Root",
+          "path": "Root/m_equipment",
+          "resources": {
+            "materials": [
+              {
+                "path": "Scenes/PicoEquipment/Root/m_equipment",
+                "type": "PHYSICALLY_BASED"
+              }
+            ]
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        }
+      ],
+      "entityCount": 4,
+      "guid": "c0705613-81d7-4542-9a07-86570f9ff6e0",
+      "hierarchy": [
+        {
+          "active": false,
+          "children": [],
+          "name": "Light",
+          "path": "Root/Light",
+          "transform": {
+            "position": [
+              0,
+              1,
+              0
+            ],
+            "rotation": [
+              -0.7071067094802856,
+              0,
+              0,
+              0.7071068286895752
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "children": [
+            {
+              "active": true,
+              "children": [],
+              "name": "SM_Picoequipment_001",
+              "path": "Root/Picoequipment_001/SM_Picoequipment_001",
+              "transform": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "type": "Entity"
+            }
+          ],
+          "name": "Picoequipment_001",
+          "path": "Root/Picoequipment_001",
+          "transform": {
+            "position": [
+              0,
+              -0.10000000149011612,
+              0
+            ],
+            "rotation": [
+              0.9396926164627075,
+              4.107526407892692e-8,
+              0.3420201539993286,
+              1.4950176208117227e-8
+            ],
+            "scale": [
+              1.600000023841858,
+              1.600000023841858,
+              1.600000023841858
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "children": [],
+          "name": "m_equipment",
+          "path": "Root/m_equipment",
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        }
+      ],
+      "id": "scene:picoequipment:5f49f0746bbec934",
+      "materialParameters": {
+        "Scenes/PicoEquipment/Root/m_equipment": {
+          "baseColor": [
+            1.000000238418579,
+            1,
+            0.9999985694885254
+          ],
+          "metallic": 0,
+          "opacity": 1,
+          "roughness": 1
+        }
+      },
+      "name": "PicoEquipment",
+      "rootCount": 3,
+      "sourcePath": "Sources/Scenes/PicoEquipment.usda",
+      "warnings": [
+        {
+          "code": "SCENE_AUTO_FIT_SCALED",
+          "detail": {
+            "scaleFactor": 0.9142857193946838
+          },
+          "message": "Scene was scaled by 0.914286 to fit the container."
+        }
+      ],
+      "runtimeSceneKey": "Scenes/PicoEquipment"
+    },
+    {
+      "bundlePath": "Sources/Scenes/PicoPainting.usda",
+      "container": {
+        "appContainer": "WindowContainer",
+        "bounded": true,
+        "contentHost": "SpatialView",
+        "coordinateSystem": "right-handed, meters",
+        "editorType": "Plane",
+        "isDefault": false,
+        "showUISample": false,
+        "sizeDp": [
+          542,
+          498,
+          640
+        ],
+        "sizeMeters": [
+          0.43359997868537903,
+          0.3983999788761139,
+          0.5119999647140503
+        ],
+        "source": "editor-viewport-container-settings",
+        "spaceRequirement": "SharedSpace",
+        "unit": "DevicePoint",
+        "usageHint": "Use WindowContainer with SpatialView for bounded planar spatial content."
+      },
+      "entities": [],
+      "entityCount": 0,
+      "guid": "e1400766-9c9c-4403-9628-196995fb4705",
+      "hierarchy": [],
+      "id": "scene:picopainting:8a3117ae1791eacf",
+      "name": "PicoPainting",
+      "rootCount": 0,
+      "sourcePath": "Sources/Scenes/PicoPainting.usda",
+      "warnings": [],
+      "runtimeSceneKey": "Scenes/PicoPainting"
+    },
+    {
+      "bundlePath": "Sources/Scenes/PicoVase.usda",
+      "container": {
+        "appContainer": "WindowContainer",
+        "bounded": true,
+        "contentHost": "SpatialView",
+        "coordinateSystem": "right-handed, meters",
+        "editorType": "Plane",
+        "isDefault": false,
+        "showUISample": false,
+        "sizeDp": [
+          422,
+          550,
+          640
+        ],
+        "sizeMeters": [
+          0.3375999927520752,
+          0.4399999976158142,
+          0.5119999647140503
+        ],
+        "source": "editor-viewport-container-settings",
+        "spaceRequirement": "SharedSpace",
+        "unit": "DevicePoint",
+        "usageHint": "Use WindowContainer with SpatialView for bounded planar spatial content."
+      },
+      "entities": [
+        {
+          "active": false,
+          "bounds": null,
+          "components": [
+            {
+              "type": "SpotLightComponent"
+            }
+          ],
+          "light": {
+            "attenuationRadius": 2,
+            "castsShadow": false,
+            "color": [
+              1,
+              1,
+              1,
+              1
+            ],
+            "direction": [
+              0,
+              -1,
+              -1.4901162614933128e-7
+            ],
+            "falloffExponent": 2,
+            "innerAngleDegrees": 15,
+            "intensity": 2000,
+            "intensityUnit": "lumen",
+            "outerAngleDegrees": 40,
+            "shadowClippingPlane": "auto",
+            "shadowDepthBias": 0.009999999776482582,
+            "shadowFaceCulling": "back",
+            "shadowFixedZFar": 10,
+            "shadowFixedZNear": 0.009999999776482582,
+            "type": "SpotLight"
+          },
+          "name": "Light",
+          "parentPath": "Root",
+          "path": "Root/Light",
+          "resources": {
+            "materials": []
+          },
+          "transform": {
+            "position": [
+              0,
+              1.5,
+              0
+            ],
+            "rotation": [
+              -0.7071067094802856,
+              0,
+              0,
+              0.7071068286895752
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "Picovase_001",
+          "parentPath": "Root",
+          "path": "Root/Picovase_001",
+          "resources": {
+            "materials": []
+          },
+          "transform": {
+            "position": [
+              -0.054999999701976776,
+              -0.2199999988079071,
+              0
+            ],
+            "rotation": [
+              -0.49991366267204285,
+              0.5000863075256348,
+              0.49991366267204285,
+              0.5000863075256348
+            ],
+            "scale": [
+              0.800000011920929,
+              0.800000011920929,
+              0.800000011920929
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "SM_Picovase_001",
+          "parentPath": "Root/Picovase_001",
+          "path": "Root/Picovase_001/SM_Picovase_001",
+          "resources": {
+            "materials": [
+              {
+                "path": "Scenes/PicoVase/Root/m_vase",
+                "type": "PHYSICALLY_BASED"
+              }
+            ]
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "m_vase",
+          "parentPath": "Root",
+          "path": "Root/m_vase",
+          "resources": {
+            "materials": [
+              {
+                "path": "Scenes/PicoVase/Root/m_vase",
+                "type": "PHYSICALLY_BASED"
+              }
+            ]
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        }
+      ],
+      "entityCount": 4,
+      "guid": "aff04902-1873-44fc-a363-8f3e129a521e",
+      "hierarchy": [
+        {
+          "active": false,
+          "children": [],
+          "name": "Light",
+          "path": "Root/Light",
+          "transform": {
+            "position": [
+              0,
+              1.5,
+              0
+            ],
+            "rotation": [
+              -0.7071067094802856,
+              0,
+              0,
+              0.7071068286895752
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "children": [
+            {
+              "active": true,
+              "children": [],
+              "name": "SM_Picovase_001",
+              "path": "Root/Picovase_001/SM_Picovase_001",
+              "transform": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "type": "Entity"
+            }
+          ],
+          "name": "Picovase_001",
+          "path": "Root/Picovase_001",
+          "transform": {
+            "position": [
+              -0.054999999701976776,
+              -0.2199999988079071,
+              0
+            ],
+            "rotation": [
+              -0.49991366267204285,
+              0.5000863075256348,
+              0.49991366267204285,
+              0.5000863075256348
+            ],
+            "scale": [
+              0.800000011920929,
+              0.800000011920929,
+              0.800000011920929
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "children": [],
+          "name": "m_vase",
+          "path": "Root/m_vase",
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        }
+      ],
+      "id": "scene:picovase:16be2a796da14c25",
+      "materialParameters": {
+        "Scenes/PicoVase/Root/m_vase": {
+          "baseColor": [
+            1.0000001192092896,
+            1,
+            0.9999988079071045
+          ],
+          "metallic": 0,
+          "opacity": 1,
+          "roughness": 1
+        }
+      },
+      "name": "PicoVase",
+      "rootCount": 3,
+      "sourcePath": "Sources/Scenes/PicoVase.usda",
+      "warnings": [],
+      "runtimeSceneKey": "Scenes/PicoVase"
+    },
+    {
+      "bundlePath": "Sources/Scenes/sg_fresnel.usda",
+      "container": {
+        "appContainer": "WindowContainer",
+        "bounded": true,
+        "contentHost": "SpatialView",
+        "coordinateSystem": "right-handed, meters",
+        "editorType": "Plane",
+        "isDefault": false,
+        "showUISample": false,
+        "sizeDp": [
+          320,
+          250,
+          640
+        ],
+        "sizeMeters": [
+          0.25599998235702515,
+          0.19999998807907104,
+          0.5119999647140503
+        ],
+        "source": "editor-viewport-container-settings",
+        "spaceRequirement": "SharedSpace",
+        "unit": "DevicePoint",
+        "usageHint": "Use WindowContainer with SpatialView for bounded planar spatial content."
+      },
+      "entities": [
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "sg_fresnel",
+          "parentPath": "Root",
+          "path": "Root/sg_fresnel",
+          "resources": {
+            "materials": [
+              {
+                "path": "Scenes/sg_fresnel/Root/sg_fresnel",
+                "type": "SHADER_GRAPH"
+              }
+            ]
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        }
+      ],
+      "entityCount": 1,
+      "guid": "2920ece6-38c2-40c7-aaa3-088d80760a8e",
+      "hierarchy": [
+        {
+          "active": true,
+          "children": [],
+          "name": "sg_fresnel",
+          "path": "Root/sg_fresnel",
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        }
+      ],
+      "id": "scene:sg-fresnel:e3051cd0c60d7cfd",
+      "name": "sg_fresnel",
+      "rootCount": 1,
+      "sourcePath": "Sources/Scenes/sg_fresnel.usda",
+      "warnings": [],
+      "runtimeSceneKey": "Scenes/sg_fresnel"
+    },
+    {
+      "bundlePath": "Sources/Scenes/WelcomeSpace_VR.usda",
+      "container": {
+        "appContainer": "WindowContainer",
+        "bounded": true,
+        "contentHost": "SpatialView",
+        "coordinateSystem": "right-handed, meters",
+        "editorType": "Plane",
+        "isDefault": false,
+        "showUISample": false,
+        "sizeDp": [
+          2700,
+          1800,
+          640
+        ],
+        "sizeMeters": [
+          2.1599998474121094,
+          1.4399999380111694,
+          0.5119999647140503
+        ],
+        "source": "editor-viewport-container-settings",
+        "spaceRequirement": "SharedSpace",
+        "unit": "DevicePoint",
+        "usageHint": "Use WindowContainer with SpatialView for bounded planar spatial content."
+      },
+      "entities": [
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "Dynamic_Group",
+          "parentPath": "Welcomespace_VR",
+          "path": "Welcomespace_VR/Dynamic_Group",
+          "resources": {
+            "materials": []
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "SM_Picovase_001",
+          "parentPath": "Welcomespace_VR/Dynamic_Group",
+          "path": "Welcomespace_VR/Dynamic_Group/SM_Picovase_001",
+          "resources": {
+            "materials": []
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "SM_Picovase_001",
+          "parentPath": "Welcomespace_VR/Dynamic_Group/SM_Picovase_001",
+          "path": "Welcomespace_VR/Dynamic_Group/SM_Picovase_001/SM_Picovase_001",
+          "resources": {
+            "materials": [
+              {
+                "path": "Scenes/WelcomeSpace_VR/Welcomespace_VR/Material/sg_fresnel_vase",
+                "type": "SHADER_GRAPH"
+              }
+            ]
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "SM_PicoPainting_001",
+          "parentPath": "Welcomespace_VR/Dynamic_Group",
+          "path": "Welcomespace_VR/Dynamic_Group/SM_PicoPainting_001",
+          "resources": {
+            "materials": []
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "SM_PicoPainting_001",
+          "parentPath": "Welcomespace_VR/Dynamic_Group/SM_PicoPainting_001",
+          "path": "Welcomespace_VR/Dynamic_Group/SM_PicoPainting_001/SM_PicoPainting_001",
+          "resources": {
+            "materials": [
+              {
+                "path": "Scenes/WelcomeSpace_VR/Welcomespace_VR/Material/sg_fresnel_painting",
+                "type": "SHADER_GRAPH"
+              }
+            ]
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "SM_Picoequipment_001",
+          "parentPath": "Welcomespace_VR/Dynamic_Group",
+          "path": "Welcomespace_VR/Dynamic_Group/SM_Picoequipment_001",
+          "resources": {
+            "materials": []
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "SM_Picoequipment_001",
+          "parentPath": "Welcomespace_VR/Dynamic_Group/SM_Picoequipment_001",
+          "path": "Welcomespace_VR/Dynamic_Group/SM_Picoequipment_001/SM_Picoequipment_001",
+          "resources": {
+            "materials": [
+              {
+                "path": "Scenes/WelcomeSpace_VR/Welcomespace_VR/Material/sg_fresnel_equipment",
+                "type": "SHADER_GRAPH"
+              }
+            ]
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "SM_Picoearphone_001",
+          "parentPath": "Welcomespace_VR/Dynamic_Group",
+          "path": "Welcomespace_VR/Dynamic_Group/SM_Picoearphone_001",
+          "resources": {
+            "materials": []
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "SM_Picoearphone_001",
+          "parentPath": "Welcomespace_VR/Dynamic_Group/SM_Picoearphone_001",
+          "path": "Welcomespace_VR/Dynamic_Group/SM_Picoearphone_001/SM_Picoearphone_001",
+          "resources": {
+            "materials": [
+              {
+                "path": "Scenes/WelcomeSpace_VR/Welcomespace_VR/Material/sg_fresnel_phone",
+                "type": "SHADER_GRAPH"
+              }
+            ]
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "SM_Picodesklamp_001",
+          "parentPath": "Welcomespace_VR/Dynamic_Group",
+          "path": "Welcomespace_VR/Dynamic_Group/SM_Picodesklamp_001",
+          "resources": {
+            "materials": []
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "SM_Picodesklamp_001",
+          "parentPath": "Welcomespace_VR/Dynamic_Group/SM_Picodesklamp_001",
+          "path": "Welcomespace_VR/Dynamic_Group/SM_Picodesklamp_001/SM_Picodesklamp_001",
+          "resources": {
+            "materials": [
+              {
+                "path": "Scenes/WelcomeSpace_VR/Welcomespace_VR/Material/sg_fresnel_lamp",
+                "type": "SHADER_GRAPH"
+              }
+            ]
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "Static_Group",
+          "parentPath": "Welcomespace_VR",
+          "path": "Welcomespace_VR/Static_Group",
+          "resources": {
+            "materials": []
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "SM_PicoRoominterior_Splite_001",
+          "parentPath": "Welcomespace_VR/Static_Group",
+          "path": "Welcomespace_VR/Static_Group/SM_PicoRoominterior_Splite_001",
+          "resources": {
+            "materials": []
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "SM_PicoRoominterior_Splite_001",
+          "parentPath": "Welcomespace_VR/Static_Group/SM_PicoRoominterior_Splite_001",
+          "path": "Welcomespace_VR/Static_Group/SM_PicoRoominterior_Splite_001/SM_PicoRoominterior_Splite_001",
+          "resources": {
+            "materials": [
+              {
+                "path": "Scenes/WelcomeSpace_VR/Welcomespace_VR/Material/Scan_001",
+                "type": "SHADER_GRAPH"
+              }
+            ]
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "SM_PicoRoominterior_Splite_004",
+          "parentPath": "Welcomespace_VR/Static_Group",
+          "path": "Welcomespace_VR/Static_Group/SM_PicoRoominterior_Splite_004",
+          "resources": {
+            "materials": []
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "SM_PicoRoominterior_Splite_004",
+          "parentPath": "Welcomespace_VR/Static_Group/SM_PicoRoominterior_Splite_004",
+          "path": "Welcomespace_VR/Static_Group/SM_PicoRoominterior_Splite_004/SM_PicoRoominterior_Splite_004",
+          "resources": {
+            "materials": [
+              {
+                "path": "Scenes/WelcomeSpace_VR/Welcomespace_VR/Material/Scan_004",
+                "type": "SHADER_GRAPH"
+              }
+            ]
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "SM_PicoRoominterior_Splite_003",
+          "parentPath": "Welcomespace_VR/Static_Group",
+          "path": "Welcomespace_VR/Static_Group/SM_PicoRoominterior_Splite_003",
+          "resources": {
+            "materials": []
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "SM_PicoRoominterior_Splite_003",
+          "parentPath": "Welcomespace_VR/Static_Group/SM_PicoRoominterior_Splite_003",
+          "path": "Welcomespace_VR/Static_Group/SM_PicoRoominterior_Splite_003/SM_PicoRoominterior_Splite_003",
+          "resources": {
+            "materials": [
+              {
+                "path": "Scenes/WelcomeSpace_VR/Welcomespace_VR/Material/Scan_003",
+                "type": "SHADER_GRAPH"
+              }
+            ]
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "SM_PicoRoominterior_Splite_002",
+          "parentPath": "Welcomespace_VR/Static_Group",
+          "path": "Welcomespace_VR/Static_Group/SM_PicoRoominterior_Splite_002",
+          "resources": {
+            "materials": []
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "SM_PicoRoominterior_Splite_002",
+          "parentPath": "Welcomespace_VR/Static_Group/SM_PicoRoominterior_Splite_002",
+          "path": "Welcomespace_VR/Static_Group/SM_PicoRoominterior_Splite_002/SM_PicoRoominterior_Splite_002",
+          "resources": {
+            "materials": [
+              {
+                "path": "Scenes/WelcomeSpace_VR/Welcomespace_VR/Material/Scan_002",
+                "type": "SHADER_GRAPH"
+              }
+            ]
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "Material",
+          "parentPath": "Welcomespace_VR",
+          "path": "Welcomespace_VR/Material",
+          "resources": {
+            "materials": []
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "Scan_001",
+          "parentPath": "Welcomespace_VR/Material",
+          "path": "Welcomespace_VR/Material/Scan_001",
+          "resources": {
+            "materials": [
+              {
+                "path": "Scenes/WelcomeSpace_VR/Welcomespace_VR/Material/Scan_001",
+                "type": "SHADER_GRAPH"
+              }
+            ]
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "Scan_002",
+          "parentPath": "Welcomespace_VR/Material",
+          "path": "Welcomespace_VR/Material/Scan_002",
+          "resources": {
+            "materials": [
+              {
+                "path": "Scenes/WelcomeSpace_VR/Welcomespace_VR/Material/Scan_002",
+                "type": "SHADER_GRAPH"
+              }
+            ]
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "Scan_003",
+          "parentPath": "Welcomespace_VR/Material",
+          "path": "Welcomespace_VR/Material/Scan_003",
+          "resources": {
+            "materials": [
+              {
+                "path": "Scenes/WelcomeSpace_VR/Welcomespace_VR/Material/Scan_003",
+                "type": "SHADER_GRAPH"
+              }
+            ]
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "Scan_004",
+          "parentPath": "Welcomespace_VR/Material",
+          "path": "Welcomespace_VR/Material/Scan_004",
+          "resources": {
+            "materials": [
+              {
+                "path": "Scenes/WelcomeSpace_VR/Welcomespace_VR/Material/Scan_004",
+                "type": "SHADER_GRAPH"
+              }
+            ]
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "sg_fresnel_vase",
+          "parentPath": "Welcomespace_VR/Material",
+          "path": "Welcomespace_VR/Material/sg_fresnel_vase",
+          "resources": {
+            "materials": [
+              {
+                "path": "Scenes/WelcomeSpace_VR/Welcomespace_VR/Material/sg_fresnel_vase",
+                "type": "SHADER_GRAPH"
+              }
+            ]
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "sg_fresnel_equipment",
+          "parentPath": "Welcomespace_VR/Material",
+          "path": "Welcomespace_VR/Material/sg_fresnel_equipment",
+          "resources": {
+            "materials": [
+              {
+                "path": "Scenes/WelcomeSpace_VR/Welcomespace_VR/Material/sg_fresnel_equipment",
+                "type": "SHADER_GRAPH"
+              }
+            ]
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "sg_fresnel_phone",
+          "parentPath": "Welcomespace_VR/Material",
+          "path": "Welcomespace_VR/Material/sg_fresnel_phone",
+          "resources": {
+            "materials": [
+              {
+                "path": "Scenes/WelcomeSpace_VR/Welcomespace_VR/Material/sg_fresnel_phone",
+                "type": "SHADER_GRAPH"
+              }
+            ]
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "sg_fresnel_lamp",
+          "parentPath": "Welcomespace_VR/Material",
+          "path": "Welcomespace_VR/Material/sg_fresnel_lamp",
+          "resources": {
+            "materials": [
+              {
+                "path": "Scenes/WelcomeSpace_VR/Welcomespace_VR/Material/sg_fresnel_lamp",
+                "type": "SHADER_GRAPH"
+              }
+            ]
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "sg_fresnel_painting",
+          "parentPath": "Welcomespace_VR/Material",
+          "path": "Welcomespace_VR/Material/sg_fresnel_painting",
+          "resources": {
+            "materials": [
+              {
+                "path": "Scenes/WelcomeSpace_VR/Welcomespace_VR/Material/sg_fresnel_painting",
+                "type": "SHADER_GRAPH"
+              }
+            ]
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "Group",
+          "parentPath": "Welcomespace_VR/Material",
+          "path": "Welcomespace_VR/Material/Group",
+          "resources": {
+            "materials": [
+              {
+                "path": "Scenes/WelcomeSpace_VR/Welcomespace_VR/Material/Group",
+                "type": "UNLIT"
+              }
+            ]
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "MI_PicoRoominterior_Splite_001",
+          "parentPath": "Welcomespace_VR/Material",
+          "path": "Welcomespace_VR/Material/MI_PicoRoominterior_Splite_001",
+          "resources": {
+            "materials": [
+              {
+                "path": "Scenes/WelcomeSpace_VR/Welcomespace_VR/Material/MI_PicoRoominterior_Splite_001",
+                "type": "UNLIT"
+              }
+            ]
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "MI_PicoRoominterior_Splite_002",
+          "parentPath": "Welcomespace_VR/Material",
+          "path": "Welcomespace_VR/Material/MI_PicoRoominterior_Splite_002",
+          "resources": {
+            "materials": [
+              {
+                "path": "Scenes/WelcomeSpace_VR/Welcomespace_VR/Material/MI_PicoRoominterior_Splite_002",
+                "type": "UNLIT"
+              }
+            ]
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "MI_PicoRoominterior_Splite_003",
+          "parentPath": "Welcomespace_VR/Material",
+          "path": "Welcomespace_VR/Material/MI_PicoRoominterior_Splite_003",
+          "resources": {
+            "materials": [
+              {
+                "path": "Scenes/WelcomeSpace_VR/Welcomespace_VR/Material/MI_PicoRoominterior_Splite_003",
+                "type": "UNLIT"
+              }
+            ]
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "MI_PicoRoominterior_Splite_004",
+          "parentPath": "Welcomespace_VR/Material",
+          "path": "Welcomespace_VR/Material/MI_PicoRoominterior_Splite_004",
+          "resources": {
+            "materials": [
+              {
+                "path": "Scenes/WelcomeSpace_VR/Welcomespace_VR/Material/MI_PicoRoominterior_Splite_004",
+                "type": "UNLIT"
+              }
+            ]
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "Material_1",
+          "parentPath": "Welcomespace_VR",
+          "path": "Welcomespace_VR/Material_1",
+          "resources": {
+            "materials": [
+              {
+                "path": "Scenes/WelcomeSpace_VR/Welcomespace_VR/Material_1",
+                "type": "SHADER_GRAPH"
+              }
+            ]
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        }
+      ],
+      "entityCount": 36,
+      "guid": "ff2503d4-9261-4196-8814-768247c61859",
+      "hierarchy": [
+        {
+          "active": true,
+          "children": [
+            {
+              "active": true,
+              "children": [
+                {
+                  "active": true,
+                  "children": [],
+                  "name": "SM_Picovase_001",
+                  "path": "Welcomespace_VR/Dynamic_Group/SM_Picovase_001/SM_Picovase_001",
+                  "transform": {
+                    "position": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0,
+                      1
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ]
+                  },
+                  "type": "Entity"
+                }
+              ],
+              "name": "SM_Picovase_001",
+              "path": "Welcomespace_VR/Dynamic_Group/SM_Picovase_001",
+              "transform": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "type": "Entity"
+            },
+            {
+              "active": true,
+              "children": [
+                {
+                  "active": true,
+                  "children": [],
+                  "name": "SM_PicoPainting_001",
+                  "path": "Welcomespace_VR/Dynamic_Group/SM_PicoPainting_001/SM_PicoPainting_001",
+                  "transform": {
+                    "position": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0,
+                      1
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ]
+                  },
+                  "type": "Entity"
+                }
+              ],
+              "name": "SM_PicoPainting_001",
+              "path": "Welcomespace_VR/Dynamic_Group/SM_PicoPainting_001",
+              "transform": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "type": "Entity"
+            },
+            {
+              "active": true,
+              "children": [
+                {
+                  "active": true,
+                  "children": [],
+                  "name": "SM_Picoequipment_001",
+                  "path": "Welcomespace_VR/Dynamic_Group/SM_Picoequipment_001/SM_Picoequipment_001",
+                  "transform": {
+                    "position": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0,
+                      1
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ]
+                  },
+                  "type": "Entity"
+                }
+              ],
+              "name": "SM_Picoequipment_001",
+              "path": "Welcomespace_VR/Dynamic_Group/SM_Picoequipment_001",
+              "transform": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "type": "Entity"
+            },
+            {
+              "active": true,
+              "children": [
+                {
+                  "active": true,
+                  "children": [],
+                  "name": "SM_Picoearphone_001",
+                  "path": "Welcomespace_VR/Dynamic_Group/SM_Picoearphone_001/SM_Picoearphone_001",
+                  "transform": {
+                    "position": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0,
+                      1
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ]
+                  },
+                  "type": "Entity"
+                }
+              ],
+              "name": "SM_Picoearphone_001",
+              "path": "Welcomespace_VR/Dynamic_Group/SM_Picoearphone_001",
+              "transform": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "type": "Entity"
+            },
+            {
+              "active": true,
+              "children": [
+                {
+                  "active": true,
+                  "children": [],
+                  "name": "SM_Picodesklamp_001",
+                  "path": "Welcomespace_VR/Dynamic_Group/SM_Picodesklamp_001/SM_Picodesklamp_001",
+                  "transform": {
+                    "position": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0,
+                      1
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ]
+                  },
+                  "type": "Entity"
+                }
+              ],
+              "name": "SM_Picodesklamp_001",
+              "path": "Welcomespace_VR/Dynamic_Group/SM_Picodesklamp_001",
+              "transform": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "type": "Entity"
+            }
+          ],
+          "name": "Dynamic_Group",
+          "path": "Welcomespace_VR/Dynamic_Group",
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "children": [
+            {
+              "active": true,
+              "children": [
+                {
+                  "active": true,
+                  "children": [],
+                  "name": "SM_PicoRoominterior_Splite_001",
+                  "path": "Welcomespace_VR/Static_Group/SM_PicoRoominterior_Splite_001/SM_PicoRoominterior_Splite_001",
+                  "transform": {
+                    "position": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0,
+                      1
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ]
+                  },
+                  "type": "Entity"
+                }
+              ],
+              "name": "SM_PicoRoominterior_Splite_001",
+              "path": "Welcomespace_VR/Static_Group/SM_PicoRoominterior_Splite_001",
+              "transform": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "type": "Entity"
+            },
+            {
+              "active": true,
+              "children": [
+                {
+                  "active": true,
+                  "children": [],
+                  "name": "SM_PicoRoominterior_Splite_004",
+                  "path": "Welcomespace_VR/Static_Group/SM_PicoRoominterior_Splite_004/SM_PicoRoominterior_Splite_004",
+                  "transform": {
+                    "position": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0,
+                      1
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ]
+                  },
+                  "type": "Entity"
+                }
+              ],
+              "name": "SM_PicoRoominterior_Splite_004",
+              "path": "Welcomespace_VR/Static_Group/SM_PicoRoominterior_Splite_004",
+              "transform": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "type": "Entity"
+            },
+            {
+              "active": true,
+              "children": [
+                {
+                  "active": true,
+                  "children": [],
+                  "name": "SM_PicoRoominterior_Splite_003",
+                  "path": "Welcomespace_VR/Static_Group/SM_PicoRoominterior_Splite_003/SM_PicoRoominterior_Splite_003",
+                  "transform": {
+                    "position": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0,
+                      1
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ]
+                  },
+                  "type": "Entity"
+                }
+              ],
+              "name": "SM_PicoRoominterior_Splite_003",
+              "path": "Welcomespace_VR/Static_Group/SM_PicoRoominterior_Splite_003",
+              "transform": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "type": "Entity"
+            },
+            {
+              "active": true,
+              "children": [
+                {
+                  "active": true,
+                  "children": [],
+                  "name": "SM_PicoRoominterior_Splite_002",
+                  "path": "Welcomespace_VR/Static_Group/SM_PicoRoominterior_Splite_002/SM_PicoRoominterior_Splite_002",
+                  "transform": {
+                    "position": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0,
+                      1
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ]
+                  },
+                  "type": "Entity"
+                }
+              ],
+              "name": "SM_PicoRoominterior_Splite_002",
+              "path": "Welcomespace_VR/Static_Group/SM_PicoRoominterior_Splite_002",
+              "transform": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "type": "Entity"
+            }
+          ],
+          "name": "Static_Group",
+          "path": "Welcomespace_VR/Static_Group",
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "children": [
+            {
+              "active": true,
+              "children": [],
+              "name": "Scan_001",
+              "path": "Welcomespace_VR/Material/Scan_001",
+              "transform": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "type": "Entity"
+            },
+            {
+              "active": true,
+              "children": [],
+              "name": "Scan_002",
+              "path": "Welcomespace_VR/Material/Scan_002",
+              "transform": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "type": "Entity"
+            },
+            {
+              "active": true,
+              "children": [],
+              "name": "Scan_003",
+              "path": "Welcomespace_VR/Material/Scan_003",
+              "transform": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "type": "Entity"
+            },
+            {
+              "active": true,
+              "children": [],
+              "name": "Scan_004",
+              "path": "Welcomespace_VR/Material/Scan_004",
+              "transform": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "type": "Entity"
+            },
+            {
+              "active": true,
+              "children": [],
+              "name": "sg_fresnel_vase",
+              "path": "Welcomespace_VR/Material/sg_fresnel_vase",
+              "transform": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "type": "Entity"
+            },
+            {
+              "active": true,
+              "children": [],
+              "name": "sg_fresnel_equipment",
+              "path": "Welcomespace_VR/Material/sg_fresnel_equipment",
+              "transform": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "type": "Entity"
+            },
+            {
+              "active": true,
+              "children": [],
+              "name": "sg_fresnel_phone",
+              "path": "Welcomespace_VR/Material/sg_fresnel_phone",
+              "transform": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "type": "Entity"
+            },
+            {
+              "active": true,
+              "children": [],
+              "name": "sg_fresnel_lamp",
+              "path": "Welcomespace_VR/Material/sg_fresnel_lamp",
+              "transform": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "type": "Entity"
+            },
+            {
+              "active": true,
+              "children": [],
+              "name": "sg_fresnel_painting",
+              "path": "Welcomespace_VR/Material/sg_fresnel_painting",
+              "transform": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "type": "Entity"
+            },
+            {
+              "active": true,
+              "children": [],
+              "name": "Group",
+              "path": "Welcomespace_VR/Material/Group",
+              "transform": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "type": "Entity"
+            },
+            {
+              "active": true,
+              "children": [],
+              "name": "MI_PicoRoominterior_Splite_001",
+              "path": "Welcomespace_VR/Material/MI_PicoRoominterior_Splite_001",
+              "transform": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "type": "Entity"
+            },
+            {
+              "active": true,
+              "children": [],
+              "name": "MI_PicoRoominterior_Splite_002",
+              "path": "Welcomespace_VR/Material/MI_PicoRoominterior_Splite_002",
+              "transform": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "type": "Entity"
+            },
+            {
+              "active": true,
+              "children": [],
+              "name": "MI_PicoRoominterior_Splite_003",
+              "path": "Welcomespace_VR/Material/MI_PicoRoominterior_Splite_003",
+              "transform": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "type": "Entity"
+            },
+            {
+              "active": true,
+              "children": [],
+              "name": "MI_PicoRoominterior_Splite_004",
+              "path": "Welcomespace_VR/Material/MI_PicoRoominterior_Splite_004",
+              "transform": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "type": "Entity"
+            }
+          ],
+          "name": "Material",
+          "path": "Welcomespace_VR/Material",
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "children": [],
+          "name": "Material_1",
+          "path": "Welcomespace_VR/Material_1",
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        }
+      ],
+      "id": "scene:welcomespace-vr:ea10b0113722ea63",
+      "materialParameters": {
+        "Scenes/WelcomeSpace_VR/Welcomespace_VR/Material/Group": {
+          "baseColor": [
+            1.000000238418579,
+            1,
+            0.9999991655349731
+          ],
+          "opacity": 1
+        },
+        "Scenes/WelcomeSpace_VR/Welcomespace_VR/Material/MI_PicoRoominterior_Splite_001": {
+          "baseColor": [
+            1.000000238418579,
+            1,
+            0.9999991655349731
+          ],
+          "opacity": 1
+        },
+        "Scenes/WelcomeSpace_VR/Welcomespace_VR/Material/MI_PicoRoominterior_Splite_002": {
+          "baseColor": [
+            1.000000238418579,
+            1,
+            0.9999991655349731
+          ],
+          "opacity": 1
+        },
+        "Scenes/WelcomeSpace_VR/Welcomespace_VR/Material/MI_PicoRoominterior_Splite_003": {
+          "baseColor": [
+            1.000000238418579,
+            1,
+            0.9999991655349731
+          ],
+          "opacity": 1
+        },
+        "Scenes/WelcomeSpace_VR/Welcomespace_VR/Material/MI_PicoRoominterior_Splite_004": {
+          "baseColor": [
+            1.000000238418579,
+            1,
+            0.9999991655349731
+          ],
+          "opacity": 1
+        },
+        "Scenes/WelcomeSpace_VR/Welcomespace_VR/Material_1": {
+          "baseColor": [
+            0.18000000715255737,
+            0.18000000715255737,
+            0.18000000715255737
+          ],
+          "metallic": 0,
+          "opacity": 1,
+          "roughness": 0.5
+        }
+      },
+      "name": "WelcomeSpace_VR",
+      "rootCount": 4,
+      "sourcePath": "Sources/Scenes/WelcomeSpace_VR.usda",
+      "warnings": [
+        {
+          "code": "SCENE_AUTO_FIT_SCALED",
+          "detail": {
+            "scaleFactor": 0.05069708451628685
+          },
+          "message": "Scene was scaled by 0.0506971 to fit the container."
+        }
+      ],
+      "runtimeSceneKey": "Scenes/WelcomeSpace_VR"
+    }
+  ],
+  "schemaVersion": "0.1",
+  "scope": "bundle_scenes",
+  "source": "pack_editor_bundle",
+  "sourceTool": "export_bundle_scene_manifest",
+  "warnings": [],
+  "runtimeSceneRoot": "Sources"
+}

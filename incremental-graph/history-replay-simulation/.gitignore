@@ -1,0 +1,13 @@
+data/state.json
+data/views/*.html
+data/diagrams/*.json
+*.log
+node_modules/
+.npm-cache/
+test/.case-*/
+data/.stage-*/
+data/facts/
+data/vscode-test/
+data/dashboard-preview.png
+vscode-extension/backend/
+vscode-extension/skills/

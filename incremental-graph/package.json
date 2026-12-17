@@ -1,0 +1,20 @@
+{
+  "name": "archify-incremental-code-graphs",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/cli.mjs watch --source ./vendor/archify --flow ./flows/archify-render.json",
+    "build": "node src/cli.mjs build --source ./vendor/archify --flow ./flows/archify-render.json",
+    "test": "node --test test/*.test.mjs",
+    "test:e2e": "node test/e2e-watch.mjs",
+    "vscode:prepare": "node scripts/prepare-vscode-extension.mjs",
+    "vscode:package": "npm run vscode:prepare && node scripts/package-vscode.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.0"
+  }
+}

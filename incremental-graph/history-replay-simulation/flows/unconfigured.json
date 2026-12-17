@@ -1,0 +1,13 @@
+{
+  "id": "unconfigured-local-flow",
+  "title": "局部用户流程（待配置）",
+  "description": "尚未绑定用户操作源码。请先使用 Archify Skill 阅读源码证据，再用 MCP 创建独立追踪图。",
+  "sourceFiles": [],
+  "participants": [
+    { "id": "user", "type": "external", "label": "用户" },
+    { "id": "application", "type": "backend", "label": "待配置的应用流程" }
+  ],
+  "steps": [
+    { "from": "user", "to": "application", "label": "等待 Archify Skill 配置真实用户流程" }
+  ]
+}
