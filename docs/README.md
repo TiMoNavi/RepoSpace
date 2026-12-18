@@ -9,4 +9,5 @@
 | [incremental-graph-checklist.md](./incremental-graph-checklist.md) | P0–P2 任务清单与讨论补充任务，涵盖早期四模块合成验证归档以及整合至实时服务与 Android/PICO 客户端后的完成情况。 |
 | [archify-reuse.md](./archify-reuse.md) | 对 Archify 上游及 193 个公开 fork 的检索边界、候选提交取舍与跨轮增量复用结论。 |
 | [ai-incremental-understanding.md](./ai-incremental-understanding.md) | 2026-12-18 后端任务：真实模型驱动的 AI 增量代码理解、`功能域 → 模块 → 文件 → 函数` 递归功能架构、Archify 功能解释/源码证据/下钻，以及三个真实仓库的实测与网页验证。 |
+| [ai-agent-repro-prompt.md](./ai-agent-repro-prompt.md) | 给另一个 Agent 的复现任务书：拉取本分支、准备本地模型、三仓库出图、网页验收、排错与汇报模板（分 8 个阶段）。 |
 | [2026-12-16-design-notes.md](./2026-12-16-design-notes.md) | 项目初期围绕“一次改动只重算受影响范围、同一代码事实驱动多张图、计划与实际分离”的设计纪要。 |

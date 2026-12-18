@@ -71,6 +71,12 @@ npm run test:e2e  # 实时监听端到端（$2）
 > 说明：上表为 2026-12-18 本机实测；初始 AI 时间为 36/10/1 次本地 1.5B 模型调用之和（每次约 1–4 s，首次加载更慢），
 > 增量耗时包含索引更新 + 1 次本地模型调用 + 两张视图重渲染。模型不可用/断网场景由单测与降级用例覆盖。
 
+每个仓库的顶层功能架构截图（由 `docs/ai-incremental-understanding.md` 同目录资产保存）：
+
+![Archify 顶层功能架构：9 个 AI 功能域](assets/ai-architecture/archify-top.jpg)
+
+复现同样效果的分步任务书见 [ai-agent-repro-prompt.md](ai-agent-repro-prompt.md)。
+
 ### 2.3 实际运行网页版
 
 本机 watcher 以 `--ai` 启动（数据目录在 `/tmp/repospace-ai-accept/web-data`，与仓库分离）：
