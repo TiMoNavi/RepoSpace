@@ -146,6 +146,33 @@ export class IncrementalIndex {
     this.retryFull = false;
     this.forcedViews = new Set();
     this.settingsDirty = false;
+    this.classifiedFeatures = [];
+  }
+
+  // Module classifications written by the AI (features.json). They name and describe the
+  // functional views, but a feature the user wrote into the flow file always wins.
+  // Returns true when the effective feature list changed.
+  setClassifiedFeatures(list) {
+    const next = (Array.isArray(list) ? list : [])
+      .filter(item => item && item.path && item.label)
+      .map(item => ({
+        id: 'cls-' + hash(String(item.path)).slice(0, 10),
+        label: String(item.label),
+        paths: [String(item.path)],
+        ...(item.domain ? { domain: String(item.domain) } : {}),
+        ...(item.summary ? { summary: String(item.summary) } : {}),
+        source: 'classified',
+      }))
+      .sort((a, b) => a.paths[0].localeCompare(b.paths[0]));
+    const changed = hash(next) !== hash(this.classifiedFeatures);
+    this.classifiedFeatures = next;
+    return changed;
+  }
+
+  effectiveFeatures(flowFeatures = this.flow?.features || []) {
+    const base = Array.isArray(flowFeatures) ? flowFeatures : [];
+    const covered = path => base.some(feature => (feature.paths || []).some(p => path === p || path.startsWith(p + '/')));
+    return [...base, ...this.classifiedFeatures.filter(item => !covered(item.paths[0]))];
   }
 
   factRecord(file, digest) {
@@ -226,7 +253,7 @@ export class IncrementalIndex {
   initialize() { return this.update(null); }
 
   featureCoverage() {
-    const features = this.flow?.features || [];
+    const features = this.effectiveFeatures();
     const modules = [...(this.graph?.modules.keys() || [])].sort();
     const unclassifiedModules = modules.filter(id => !features.some(feature =>
       feature.paths.some(prefix => id === prefix || id.startsWith(prefix + '/'))));
@@ -486,7 +513,8 @@ export class IncrementalIndex {
       };
     } else state.changeSequence = previous.changeSequence || 0;
     const flow = this.flow && !full && paths.length ? this.flow : await readJson(this.flowFile);
-    const { features, ...flowConfig } = flow;
+    const { features: flowFeatures, ...flowConfig } = flow;
+    const features = this.effectiveFeatures(flowFeatures);
     const flowDigest = hash(flowConfig);
     const featureDigest = hash(features || []);
     const flowConfigDirty = initial || previous.flowDigest !== flowDigest;

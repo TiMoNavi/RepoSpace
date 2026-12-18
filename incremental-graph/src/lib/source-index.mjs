@@ -930,28 +930,49 @@ export function buildTreeDiagram(paths, options = {}) {
 
 // Feature rules are explicit, ordered path prefixes. Modules unclaimed by
 // any rule remain visible under their directory name.
+const featureRuleFor = (features, id) => (features || []).find(g => (g.paths || []).some(p => id === p || id.startsWith(p + '/'))) || null;
+export const functionalComponentId = label => 'feature-' + sha256(label).slice(0, 12);
+
+// module id -> the id of the component that represents it in the functional architecture diagram.
+// The tint of 2D views is computed from this, because the diagram's own ids are opaque hashes.
+export function functionalComponentOfModule(features) {
+  return moduleId => functionalComponentId(featureRuleFor(features, moduleId)?.label || '待归类 · ' + moduleId);
+}
+
 export function buildArchitectureDiagram(graph, features = []) {
-  const feature = id => features.find(g => g.paths.some(p => id === p || id.startsWith(p + '/')))?.label || '待归类 · ' + id;
+  const labelOf = id => featureRuleFor(features, id)?.label || '待归类 · ' + id;
   const groups = new Map();
   for (const mod of graph.modules.values()) {
-    const name = feature(mod.id);
-    const group = groups.get(name) || { files: 0, loc: 0 };
+    const name = labelOf(mod.id);
+    const group = groups.get(name) || { files: 0, loc: 0, rule: featureRuleFor(features, mod.id), moduleIds: new Set() };
     group.files += mod.files;
     group.loc += mod.loc;
+    group.moduleIds.add(mod.id);
     groups.set(name, group);
   }
   const edges = new Map();
   for (const [pair, weight] of graph.edges) {
-    const [from, to] = pair.split('\0').map(feature);
+    const [from, to] = pair.split('\0').map(labelOf);
     if (from !== to) adjust(edges, from + '\0' + to, weight);
   }
-  const id = label => 'feature-' + sha256(label).slice(0, 12);
-  const components = [...groups.keys()].sort().map(label => ({
-    id: id(label), type: 'backend', label, sublabel: groups.get(label).files + ' 个文件 · ' + groups.get(label).loc + ' 行',
-  }));
+  const components = [...groups.keys()].sort().map(label => {
+    const group = groups.get(label);
+    const component = {
+      id: functionalComponentId(label), type: 'backend', label,
+      sublabel: group.files + ' 个文件 · ' + group.loc + ' 行',
+    };
+    const summary = String(group.rule?.summary || '').trim();
+    if (summary) {
+      const domain = String(group.rule?.domain || '').trim();
+      component.explanation = (domain ? domain + '：' : '') + summary.slice(0, 1100);
+    }
+    // `sources` (code evidence) is deliberately not set: Archify only accepts it together with pinned
+    // repository metadata (/meta/repository), which a local project does not have.
+    return component;
+  });
   const connections = [...edges.keys()].sort().map(pair => {
     const [from, to] = pair.split('\0');
-    return { id: 'edge-' + sha256(pair).slice(0, 12), from: id(from), to: id(to), label: edges.get(pair) + ' 次导入' };
+    return { id: 'edge-' + sha256(pair).slice(0, 12), from: functionalComponentId(from), to: functionalComponentId(to), label: edges.get(pair) + ' 次导入' };
   });
   return {
     schema_version: 1, diagram_type: 'architecture',

@@ -5,6 +5,7 @@ import { threeJs } from '../../vendor/archify/modules/code-analysis/overlay/atla
 
 const CLIENT_CSS_URL = new URL('../../frontends/web/views/galaxy-3d-client.css', import.meta.url);
 const CLIENT_JS_URL = new URL('../../frontends/web/views/galaxy-3d-client.js', import.meta.url);
+const PANEL_JS_URL = new URL('../../frontends/web/views/galaxy-3d-functional-panel.js', import.meta.url);
 
 let cachedCss = null;
 let cachedJs = null;
@@ -15,6 +16,16 @@ function clientCss() {
 function clientJs() {
   if (cachedJs === null) cachedJs = fs.readFileSync(CLIENT_JS_URL, 'utf8');
   return cachedJs;
+}
+
+// The drift / functional-layer side panel is a separate script: it only reads the page's payload
+// and drives the page's own search box, so it never touches the 3D client.
+let cachedPanelJs = null;
+function panelJs() {
+  if (cachedPanelJs === null) {
+    try { cachedPanelJs = fs.readFileSync(PANEL_JS_URL, 'utf8'); } catch { cachedPanelJs = ''; }
+  }
+  return cachedPanelJs;
 }
 
 function seededFloat(seed) {
@@ -1001,11 +1012,17 @@ export function enrichGalaxyWithFunctionalLayer(diagram, {
   const byFile = driftOverlays?.byFile || {};
   const byModule = driftOverlays?.byModule || {};
 
+  // A star is red because of the files a violation names, not because it sits in the same module.
+  // Only a module whose drift names no files at all (e.g. a missing planned dependency) falls back
+  // to tinting the whole module.
+  const modulesWithFileEvidence = new Set(
+    Object.keys(byModule).filter(mod => Object.keys(byFile).some(file => file === mod || file.startsWith(mod + '/'))),
+  );
   const driftForFile = file => {
     if (!file) return null;
     if (byFile[file]?.visualState) return byFile[file].visualState;
     for (const [mod, info] of Object.entries(byModule)) {
-      if (file === mod || file.startsWith(mod + '/')) return info.visualState;
+      if ((file === mod || file.startsWith(mod + '/')) && !modulesWithFileEvidence.has(mod)) return info.visualState;
     }
     return null;
   };
@@ -1188,6 +1205,7 @@ export async function buildGalaxy3dHtml(diagram) {
 
   const safeThree = threeJs().replace(/<\/script/gi, '<\\/script');
   const safeClient = clientJs().replace(/<\/script/gi, '<\\/script');
+  const safePanel = panelJs().replace(/<\/script/gi, '<\\/script');
   const safePayload = safeJsonForHtml(payload);
 
   return `<!DOCTYPE html>
@@ -1308,6 +1326,7 @@ export async function buildGalaxy3dHtml(diagram) {
   <script id="galaxy-payload" type="application/json">${safePayload}</script>
   <script>${safeThree}</script>
   <script>${safeClient}</script>
+  ${safePanel ? `<script>${safePanel}</script>` : ''}
 </body>
 </html>
 `;

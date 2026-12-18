@@ -19,6 +19,7 @@ import { explainArchitecture } from './lib/archify-explainer.mjs';
 import { buildDriftRemediationTask, buildEntryQuestion } from './lib/remediation-task.mjs';
 import { buildIncrementalScope, buildWatchFocusDiagram } from './lib/incremental-scope.mjs';
 import { enrichGalaxyWithFunctionalLayer } from './lib/galaxy-3d.mjs';
+import { tintForDiagram, tintForFunctionalArchitecture, emptyTint } from './lib/view-tint.mjs';
 import { SessionActivityStore } from './lib/session-activity.mjs';
 import { AiWindowsMonitor } from './lib/ai-windows-monitor.mjs';
 import { TurnCoordinator, SYNC_MODES } from './lib/turn-coordinator.mjs';
@@ -89,6 +90,45 @@ async function refreshExplanation() {
   } catch (error) {
     console.error(`Architecture explanation failed: ${error.stack || error}`);
     return latestExplanation;
+  }
+}
+// The stored diagram JSON plus everything the web client needs to show drift: red / light red state
+// on every level, and for the galaxy the functional (blueprint / branch / watch) layer.
+async function decoratedDiagram(name) {
+  const raw = await fs.promises.readFile(path.join(dataRoot, 'diagrams', name + '.json'), 'utf8');
+  const overlays = driftEngine.getOverlays();
+  let decorated = applyDriftOverlayToDiagram(JSON.parse(raw), overlays);
+  if (name === 'galaxy-3d') {
+    const blueprintReports = await authored.compareAllPlans(index.graph, index.state?.treeFiles || [], { extraRules: workspaceStore.readRules() });
+    decorated = enrichGalaxyWithFunctionalLayer(decorated, {
+      branchSpec: workspaceStore.readBranchSpec(),
+      blueprintReports,
+      watches: watchlistStore.list(),
+      driftOverlays: overlays,
+    });
+  }
+  return decorated;
+}
+
+// Which nodes / edges of a 2D view are red, by the ids that view's DOM carries.
+async function tintForView(name) {
+  const overlays = driftEngine.getOverlays();
+  if (name === 'functional-architecture') {
+    return tintForFunctionalArchitecture({ graph: index.graph, features: index.effectiveFeatures(), overlays });
+  }
+  if (name === 'file-tree' || name === 'local-sequence') {
+    try { return tintForDiagram(JSON.parse(await fs.promises.readFile(path.join(dataRoot, 'diagrams', name + '.json'), 'utf8')), overlays); }
+    catch { return emptyTint(); }
+  }
+  return emptyTint();
+}
+
+// AI module classifications (features.json) feed every functional view. Re-render only when they changed.
+async function syncClassifiedFeatures() {
+  try {
+    if (index.setClassifiedFeatures(workspaceStore.readFeatures())) await index.update([], {});
+  } catch (error) {
+    console.error(`Classified feature sync failed: ${error.stack || error}`);
   }
 }
 async function evaluateDrift({ turn = null, touchedFiles = [] } = {}) {
@@ -984,6 +1024,7 @@ function startServer(onShutdown = () => {}) {
       try {
         const payload = JSON.parse(await readRequestBody(req) || '{}');
         const saved = workspaceStore.upsertFeature(payload);
+        await syncClassifiedFeatures();
         publishEvent('workspace', workspaceStore.summary());
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
         res.end(JSON.stringify(saved));
@@ -1039,7 +1080,7 @@ function startServer(onShutdown = () => {}) {
           });
           const html = await fs.promises.readFile(output, 'utf8');
           res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
-          res.end(injectDriftOverlayIntoHtml(html, overlays));
+          res.end(injectDriftOverlayIntoHtml(html, overlays, tintForDiagram(diagram, overlays)));
         } finally {
           await fs.promises.rm(stage, { recursive: true, force: true });
         }
@@ -1397,20 +1438,7 @@ function startServer(onShutdown = () => {}) {
     const diagramMatch = /^\/api\/diagrams\/(dependency-3d|galaxy-3d|celesketch-3d|functional-architecture|file-tree|local-sequence)\.json$/.exec(url.pathname);
     if (diagramMatch) {
       try {
-        const raw = await fs.promises.readFile(path.join(dataRoot, 'diagrams', diagramMatch[1] + '.json'), 'utf8');
-        const parsed = JSON.parse(raw);
-        const overlays = driftEngine.getOverlays();
-        let decorated = applyDriftOverlayToDiagram(parsed, overlays);
-        if (diagramMatch[1] === 'galaxy-3d') {
-          const extraRules = workspaceStore.readRules();
-          const blueprintReports = await authored.compareAllPlans(index.graph, index.state?.treeFiles || [], { extraRules });
-          decorated = enrichGalaxyWithFunctionalLayer(decorated, {
-            branchSpec: workspaceStore.readBranchSpec(),
-            blueprintReports,
-            watches: watchlistStore.list(),
-            driftOverlays: overlays,
-          });
-        }
+        const decorated = await decoratedDiagram(diagramMatch[1]);
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
         res.end(JSON.stringify(decorated));
       } catch {
@@ -1448,92 +1476,65 @@ function startServer(onShutdown = () => {}) {
       res.end(aiWindows3dHtml());
       return;
     }
-function injectDriftOverlayIntoHtml(html, overlays) {
+function injectDriftOverlayIntoHtml(html, overlays, tint = null) {
   if (!html || !overlays) return html;
-  const alertCount = overlays.summary?.alert || 0;
-  const deferredCount = overlays.summary?.deferred || 0;
   const payload = JSON.stringify({
     branch: overlays.branch,
     summary: overlays.summary,
     byModule: overlays.byModule || {},
     byFile: overlays.byFile || {},
     byEdge: overlays.byEdge || {},
+    // Compact detail for side panels: where it is, why, and whether the user deferred it.
+    entries: (overlays.entries || []).map(e => ({
+      id: e.id, status: e.status, visualState: e.visualState, severity: e.severity, kind: e.kind,
+      title: e.title, reason: String(e.reason || '').slice(0, 200),
+      files: (e.affectedFiles || []).slice(0, 4), modules: (e.affectedModules || []).slice(0, 4),
+      ...(e.deferReason ? { deferReason: String(e.deferReason).slice(0, 120) } : {}),
+    })),
+    tint: tint || { nodes: {}, edges: {} },
   }).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
   const script = `<script>(function(){
     var o=${payload};
     window.__REPOSPACE_DRIFT_OVERLAY=o;
-    var mods=Object.keys(o.byModule||{});
-    var files=Object.keys(o.byFile||{});
     var alerts=(o.summary&&o.summary.alert)||0;
     var deferred=(o.summary&&o.summary.deferred)||0;
-    if(!alerts&&!deferred&&!mods.length&&!files.length)return;
-    var badge=document.createElement('div');
+    if(!alerts&&!deferred)return;
+    var badge=document.createElement('a');
     badge.id='repospace-drift-badge';
-    badge.style.cssText='position:fixed;z-index:2147483647;top:10px;right:12px;padding:6px 11px;border-radius:999px;font:600 12px/1.3 system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.45);display:flex;gap:8px;align-items:center;'+(alerts>0?'background:#4c1118;color:#ffd6d6;border:1px solid #ef4444;':'background:#2e191e;color:#fecaca;border:1px solid #fca5a5;');
+    badge.href='/reviews';
+    badge.target='_top';
+    badge.style.cssText='position:fixed;z-index:2147483647;top:10px;right:12px;padding:6px 11px;border-radius:999px;text-decoration:none;font:600 12px/1.3 system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.45);display:flex;gap:8px;align-items:center;'+(alerts>0?'background:#4c1118;color:#ffd6d6;border:1px solid #ef4444;':'background:#2e191e;color:#fecaca;border:1px solid #fca5a5;');
     badge.textContent=(alerts>0?'深红偏离 '+alerts+' 处':'')+(alerts&&deferred?' · ':'')+(deferred>0?'浅红暂缓 '+deferred+' 处':'');
     document.body.appendChild(badge);
-    function matchState(txt){
-      if(!txt)return null;
-      var s=String(txt).replace(/\\\\/g,'/').trim();
-      var state=null;
-      for(var i=0;i<files.length;i++){
-        var f=files[i];
-        var base=f.split('/').pop();
-        if(s===f||s.indexOf(f)>=0||(base&&base.length>3&&s===base)){
-          var st=o.byFile[f].visualState;
-          if(st==='red')return 'red';
-          if(st==='light_red')state='light_red';
-        }
-      }
-      for(var j=0;j<mods.length;j++){
-        var m=mods[j];
-        var mBase=m.split('/').pop();
-        if(s===m||s.indexOf(m)>=0||(mBase&&mBase.length>2&&s===mBase)){
-          var ms=o.byModule[m].visualState;
-          if(ms==='red')return 'red';
-          if(ms==='light_red')state='light_red';
-        }
-      }
-      return state;
+    var COLOR={red:'#ef4444',light_red:'#fca5a5'};
+    function paint(el,state){
+      var c=COLOR[state];
+      if(!el||!c)return;
+      el.style.setProperty('stroke',c,'important');
+      el.style.setProperty('stroke-width',state==='red'?'3px':'2px','important');
+      if(state==='light_red')el.style.setProperty('stroke-dasharray','5 3','important');
+      if(state==='red')el.style.setProperty('filter','drop-shadow(0 0 6px rgba(239,68,68,.85))','important');
+      el.setAttribute('data-drift-state',state);
     }
-    function applySvgTint(){
-      var nodes=document.querySelectorAll('svg g[data-node-id], svg g.node, svg g.tree-node, svg g.participant, svg g');
-      for(var i=0;i<nodes.length;i++){
-        var g=nodes[i];
-        if(g.children.length>12)continue;
-        var label=g.getAttribute('data-node-id')||g.getAttribute('data-path')||g.textContent||'';
-        var st=matchState(label);
+    // Exact matching on the ids the server computed; nothing is guessed from label text.
+    function applyTint(){
+      var nodes=(o.tint&&o.tint.nodes)||{};
+      var edges=(o.tint&&o.tint.edges)||{};
+      var els=document.querySelectorAll('svg [data-node-id]');
+      for(var i=0;i<els.length;i++){
+        var st=nodes[els[i].getAttribute('data-node-id')];
         if(!st)continue;
-        var rect=g.querySelector('rect, circle, ellipse, polygon');
-        if(rect){
-          rect.style.stroke=st==='red'?'#ef4444':'#fca5a5';
-          rect.style.strokeWidth=st==='red'?'3px':'2px';
-          if(st==='light_red')rect.style.strokeDasharray='5 3';
-          rect.style.filter=st==='red'?'drop-shadow(0 0 6px rgba(239,68,68,.85))':'none';
-        }
+        paint(els[i].querySelector('rect:not(.c-mask), circle, ellipse, polygon')||els[i],st);
       }
-      var edges=document.querySelectorAll('svg path[data-edge-id], svg g[data-edge-id] path, svg path.edge');
-      var edgeKeys=Object.keys(o.byEdge||{});
-      for(var e=0;e<edges.length;e++){
-        var p=edges[e];
-        var eid=p.getAttribute('data-edge-id')||p.getAttribute('data-from')||p.parentElement&&p.parentElement.textContent||'';
-        var est=matchState(eid);
-        if(!est&&edgeKeys.length){
-          for(var ek=0;ek<edgeKeys.length;ek++){
-            var parts=edgeKeys[ek].split('\\u0000');
-            if(eid.indexOf(parts[0])>=0&&eid.indexOf(parts[1])>=0){ est=o.byEdge[edgeKeys[ek]].visualState; break; }
-          }
-        }
-        if(est==='red'||est==='light_red'){
-          p.style.stroke=est==='red'?'#ef4444':'#fca5a5';
-          p.style.strokeWidth=est==='red'?'3px':'2px';
-          if(est==='light_red')p.style.strokeDasharray='5 3';
-        }
+      var paths=document.querySelectorAll('svg path[data-edge-from][data-edge-to]');
+      for(var j=0;j<paths.length;j++){
+        var est=edges[paths[j].getAttribute('data-edge-from')+'\\u0000'+paths[j].getAttribute('data-edge-to')];
+        if(est)paint(paths[j],est);
       }
     }
-    if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',applySvgTint);
-    else applySvgTint();
-    setTimeout(applySvgTint,450);
+    if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',applyTint);
+    else applyTint();
+    setTimeout(applyTint,450);
   })();</script>`;
   if (/<\/body>/i.test(html)) return html.replace(/<\/body>/i, script + '</body>');
   return html + script;
@@ -1543,9 +1544,14 @@ const match = /^\/view\/(dependency-3d|galaxy-3d|celesketch-3d|functional-archit
     if (match) {
       const file = path.join(dataRoot, 'views', `${match[1]}.html`);
       try {
-        const body = await fs.promises.readFile(file, 'utf8');
+        let body = await fs.promises.readFile(file, 'utf8');
+        // The stored galaxy page was rendered before any drift existed; rebuild it from the decorated data.
+        if (match[1] === 'galaxy-3d') {
+          try { body = await buildGalaxy3dHtml(await decoratedDiagram('galaxy-3d')); }
+          catch (error) { console.error(`Galaxy drift render failed, serving stored page: ${error.stack || error}`); }
+        }
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
-        res.end(injectDriftOverlayIntoHtml(body, driftEngine.getOverlays()));
+        res.end(injectDriftOverlayIntoHtml(body, driftEngine.getOverlays(), await tintForView(match[1])));
       }
       catch { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('视图尚未生成'); }
       return;
@@ -1554,8 +1560,10 @@ const match = /^\/view\/(dependency-3d|galaxy-3d|celesketch-3d|functional-archit
     if (customView) {
       try {
         const body = await fs.promises.readFile(authored.htmlPath(customView[1]), 'utf8');
+        let tint = emptyTint();
+        try { tint = tintForDiagram(await authored.read(customView[1]), driftEngine.getOverlays()); } catch { /* unreadable diagram: no tint */ }
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
-        res.end(injectDriftOverlayIntoHtml(body, driftEngine.getOverlays()));
+        res.end(injectDriftOverlayIntoHtml(body, driftEngine.getOverlays(), tint));
       } catch { res.writeHead(404); res.end('图表尚未生成'); }
       return;
     }
@@ -1669,6 +1677,7 @@ async function watchSource() {
     repospaceSyncTimer = setTimeout(async () => {
       repospaceSyncTimer = null;
       watchRepospaceDirs();
+      await syncClassifiedFeatures();
       await evaluateDrift();
       const explanation = await refreshExplanation();
       publishEvent('workspace', workspaceStore.summary());
@@ -1733,6 +1742,7 @@ async function watchSource() {
   };
   stopWatcher = close;
   process.on('SIGINT', close); process.on('SIGTERM', close);
+  index.setClassifiedFeatures(workspaceStore.readFeatures());
   await index.initialize();
   await evaluateDrift();
   await refreshExplanation();
@@ -1742,6 +1752,7 @@ async function watchSource() {
 
 if (command === 'build') {
   turnCoordinator.close();
+  index.setClassifiedFeatures(workspaceStore.readFeatures());
   const result = await index.initialize();
   console.log(JSON.stringify({ changedCount: result.changed.length, treeAddedCount: result.treeAdded?.length || 0, treeDeletedCount: result.treeDeleted?.length || 0, rendered: result.rendered, counters: result.counters, files: result.files, projectFiles: result.projectFiles, indexMode: result.indexMode, sourceCandidates: result.sourceCandidates, pathCandidates: result.pathCandidates, noop: result.noop }, null, 2));
   console.log(`Generated views in ${path.join(dataRoot, 'views')}`);
