@@ -28,11 +28,29 @@ data class ArchitectureDiagram(
     val connections: List<ArchitectureConnection>,
 ) : PlanarDiagram
 
+/** A verified source citation attached to an architecture node by the AI understanding pass. */
+data class ArchitectureSource(
+    val path: String,
+    val line: Int? = null,
+    val endLine: Int? = null,
+    val label: String? = null,
+)
+
+/** Link to the next Archify drill-down artifact (domain -> module -> files -> functions). */
+data class ArchitectureDrilldown(
+    val href: String,
+    val label: String,
+)
+
 data class ArchitectureComponent(
     val id: String,
     val type: String,
     val label: String,
     val sublabel: String,
+    val tag: String = "",
+    val explanation: String = "",
+    val sources: List<ArchitectureSource> = emptyList(),
+    val drilldown: ArchitectureDrilldown? = null,
 )
 
 data class ArchitectureConnection(
@@ -107,6 +125,10 @@ object DiagramJsonDecoder {
                         type = item.string("type"),
                         label = item.string("label"),
                         sublabel = item.string("sublabel"),
+                        tag = item.string("tag"),
+                        explanation = item.string("explanation"),
+                        sources = sourceList(item),
+                        drilldown = drilldown(item),
                     )
                 },
                 connections = root.array("connections").map { item ->
@@ -192,6 +214,34 @@ private fun JSONObject.string(key: String) = optString(key)
 
 private fun JSONObject.array(key: String): List<JSONObject> =
     optJSONArray(key).orEmptyJsonArray().objects()
+
+private fun sourceList(component: JSONObject): List<ArchitectureSource> {
+    val array = component.optJSONArray("sources") ?: return emptyList()
+    return buildList {
+        for (index in 0 until array.length()) {
+            val source = array.optJSONObject(index) ?: continue
+            val path = source.optString("path").takeIf(String::isNotBlank) ?: continue
+            add(
+                ArchitectureSource(
+                    path = path,
+                    line = source.takeInt("line"),
+                    endLine = source.takeInt("end_line"),
+                    label = source.optString("label").takeIf(String::isNotBlank),
+                ),
+            )
+        }
+    }
+}
+
+private fun drilldown(component: JSONObject): ArchitectureDrilldown? {
+    val array = component.optJSONArray("drilldowns") ?: return null
+    val first = array.optJSONObject(0) ?: return null
+    val href = first.optString("href").takeIf(String::isNotBlank) ?: return null
+    return ArchitectureDrilldown(href = href, label = first.optString("label"))
+}
+
+private fun JSONObject.takeInt(key: String): Int? =
+    if (has(key) && !isNull(key)) optInt(key).takeIf { it > 0 } else null
 
 private fun JSONArray?.orEmptyJsonArray() = this ?: JSONArray()
 

@@ -9,6 +9,8 @@ import com.example.codegraphvolumetric.p4c71ae29.visualization.dependency3d.comp
 import com.example.codegraphvolumetric.p4c71ae29.visualization.galaxy3d.GALAXY_STAGE_PIVOT_Y
 import com.example.codegraphvolumetric.p4c71ae29.visualization.galaxy3d.GalaxyNebulaDecoder
 import com.example.codegraphvolumetric.p4c71ae29.visualization.galaxy3d.GalaxyNebulaSceneBuilder
+import com.example.codegraphvolumetric.p4c71ae29.visualization.planar2d.ArchitectureDiagram
+import com.example.codegraphvolumetric.p4c71ae29.visualization.planar2d.DiagramJsonDecoder
 import com.example.codegraphvolumetric.p4c71ae29.visualization.stage.SHARED_WORKBENCH_TABLETOP_Y
 import java.io.File
 import org.junit.Assert.assertEquals
@@ -57,6 +59,19 @@ class ExampleUnitTest {
         val (plyBuf, splatCount) = GalaxyNebulaSceneBuilder.buildGalaxyGaussianPlyBuffer(built)
         assertTrue("Expected sparse 3DGS galaxy splats", splatCount > 100)
         assertTrue("Direct PLY buffer must be readable", plyBuf.remaining() > splatCount * 68)
+    }
+
+    @Test
+    fun functionalArchitectureAsset_carriesAiUnderstandingPassport() {
+        val raw = readAssetFile("functional-architecture.json")
+        val diagram = DiagramJsonDecoder.decode(raw)
+        assertTrue("Expected an architecture diagram", diagram is ArchitectureDiagram)
+        val arch = diagram as ArchitectureDiagram
+        assertTrue("Expected AI-tagged domains", arch.components.any { it.tag == "AI" })
+        assertTrue("Every domain carries an explanation", arch.components.all { it.explanation.isNotBlank() })
+        assertTrue("Verified source citations survive decoding", arch.components.any { it.sources.isNotEmpty() })
+        assertTrue("Drill-down links survive decoding", arch.components.any { it.drilldown != null })
+        assertTrue("Subtitle reports AI understanding", arch.envelope.subtitle.contains("AI 增量理解"))
     }
 
     @Test

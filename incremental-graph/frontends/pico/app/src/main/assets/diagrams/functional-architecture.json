@@ -2,119 +2,194 @@
   "schema_version": 1,
   "diagram_type": "architecture",
   "meta": {
-    "title": "功能架构与依赖",
+    "title": "功能架构 · RepoSpace",
+    "subtitle": "AI 增量理解 10/10 个模块 · ollama · qwen2.5:1.5b",
     "output": "functional-architecture.html",
     "locale": "zh-CN",
     "animation": "trace",
-    "quality_profile": "standard"
+    "quality_profile": "standard",
+    "repository": {
+      "url": "https://github.com/TiMoNavi/RepoSpace.git",
+      "revision": "1bf97ed7c1581ce53435c1b32d0168fcb1c95513"
+    }
   },
   "layout": {
     "mode": "auto"
   },
   "components": [
     {
-      "id": "feature-c29939d99d54",
+      "id": "domain-db8d75eae9",
+      "type": "backend",
+      "label": "测试",
+      "sublabel": "2 个模块 · 13 个文件 · 2048 行",
+      "explanation": "AI 归纳（2 个模块）：AI架构验证、AI架构和编辑测试。验证AI架构在实际Web仪表板上的浏览器验证。需要playwright-core（开发依赖）和本地Chrome（channel: 'chrome'）。",
+      "tag": "AI",
+      "drilldowns": [
+        {
+          "href": "functional-architecture.d-c5f05a100a.html",
+          "label": "测试 · 模块",
+          "diagram_type": "architecture"
+        }
+      ],
+      "sources": [
+        {
+          "path": "incremental-graph/scripts/web-check.mjs",
+          "line": 19,
+          "end_line": 24,
+          "label": "option()"
+        },
+        {
+          "path": "incremental-graph/test/ai-architecture.test.mjs",
+          "line": 57,
+          "end_line": 74,
+          "label": "createFixture()"
+        }
+      ]
+    },
+    {
+      "id": "domain-593c0ca931",
       "type": "backend",
       "label": "代码分析",
-      "sublabel": "260 个文件 · 79011 行"
+      "sublabel": "1 个模块 · 438 个文件 · 165138 行",
+      "explanation": "AI 归纳（1 个模块）：Python代码分析。该模块负责解析Python代码并生成抽象语法树（AST），用于代码分析和错误检测。",
+      "tag": "AI",
+      "drilldowns": [
+        {
+          "href": "functional-architecture.d-f3e5e0dc57.html",
+          "label": "代码分析 · 模块",
+          "diagram_type": "architecture"
+        }
+      ],
+      "sources": [
+        {
+          "path": "incremental-graph/.agents/skills/archify/modules/code-analysis/extract/py/analyze.mjs",
+          "line": 4,
+          "end_line": 12,
+          "label": "appendArray()"
+        }
+      ]
     },
     {
-      "id": "feature-9005c8dcfe85",
+      "id": "domain-1d92cf6d0a",
       "type": "backend",
-      "label": "命令入口",
-      "sublabel": "33 个文件 · 14580 行"
+      "label": "核心引擎",
+      "sublabel": "4 个模块 · 25 个文件 · 9816 行",
+      "explanation": "AI 归纳（4 个模块）：3D图形引擎、增量图VSCode扩展、3D预览服务器、代码收集器。该模块负责3D图形的加载、渲染和管理，包括客户端CSS和JS文件的加载，颜色配置，以及3D视图的构建和展示。",
+      "tag": "AI",
+      "drilldowns": [
+        {
+          "href": "functional-architecture.d-9983bafafa.html",
+          "label": "核心引擎 · 模块",
+          "diagram_type": "architecture"
+        }
+      ],
+      "sources": [
+        {
+          "path": "incremental-graph/src/lib/galaxy-3d.mjs",
+          "line": 11,
+          "end_line": 14,
+          "label": "clientCss()"
+        },
+        {
+          "path": "incremental-graph/vscode-extension/extension.js",
+          "line": 15,
+          "end_line": 17,
+          "label": "setting()"
+        },
+        {
+          "path": "Listen-MCP/scripts/build-preview.cjs",
+          "line": 1,
+          "label": "70 行"
+        }
+      ]
     },
     {
-      "id": "feature-47301e8ef731",
+      "id": "domain-ae49ad84ec",
       "type": "backend",
-      "label": "图表渲染",
-      "sublabel": "100 个文件 · 51817 行"
+      "label": "界面视图",
+      "sublabel": "1 个模块 · 1 个文件 · 7 行",
+      "explanation": "AI 归纳（1 个模块）：Tailwind配置。配置Tailwind CSS的配置文件，用于管理HTML文件内容、核心插件设置和主题扩展。",
+      "tag": "AI",
+      "drilldowns": [
+        {
+          "href": "functional-architecture.d-72415dc2cd.html",
+          "label": "界面视图 · 模块",
+          "diagram_type": "architecture"
+        }
+      ],
+      "sources": [
+        {
+          "path": "Listen-MCP/tailwind.config.cjs",
+          "line": 1,
+          "label": "7 行"
+        }
+      ]
     },
     {
-      "id": "feature-cc3d0e22cd41",
+      "id": "domain-2ae9375cfa",
       "type": "backend",
-      "label": "工具与迁移",
-      "sublabel": "9 个文件 · 5089 行"
+      "label": "前端",
+      "sublabel": "1 个模块 · 15 个文件 · 10343 行",
+      "explanation": "AI 归纳（1 个模块）：星系知识图谱前端。星系知识图谱前端模块，负责星系知识图谱的可视化展示，包括星系、星团、恒星系、行星和卫星的显示，以及与宇宙航行相关的功能。",
+      "tag": "AI",
+      "drilldowns": [
+        {
+          "href": "functional-architecture.d-46b136d024.html",
+          "label": "前端 · 模块",
+          "diagram_type": "architecture"
+        }
+      ],
+      "sources": [
+        {
+          "path": "incremental-graph/frontends/web/views/galaxy-3d-client.js",
+          "line": 16,
+          "end_line": 3724,
+          "label": "anonymous1()"
+        }
+      ]
     },
     {
-      "id": "feature-3110003a15f1",
+      "id": "domain-79f5245391",
       "type": "backend",
-      "label": "解说与演示",
-      "sublabel": "36 个文件 · 14641 行"
+      "label": "checkout",
+      "sublabel": "1 个模块 · 3 个文件 · 19 行",
+      "explanation": "AI 归纳（1 个模块）：订单生成与提交。该模块负责生成订单和提交订单。通过调用 createOrder 函数生成订单，并通过 submitCheckout 函数提交订单。",
+      "tag": "AI",
+      "drilldowns": [
+        {
+          "href": "functional-architecture.d-066a5e1031.html",
+          "label": "checkout · 模块",
+          "diagram_type": "architecture"
+        }
+      ],
+      "sources": [
+        {
+          "path": "incremental-graph/fixtures/checkout-app/src/service/order-service.ts",
+          "line": 3,
+          "end_line": 7,
+          "label": "createOrder()"
+        }
+      ]
     }
   ],
   "connections": [
     {
-      "id": "edge-7f868e1f124a",
-      "from": "feature-c29939d99d54",
-      "to": "feature-47301e8ef731",
-      "label": "20 次导入"
-    },
-    {
-      "id": "edge-f9c6670598bd",
-      "from": "feature-9005c8dcfe85",
-      "to": "feature-c29939d99d54",
-      "label": "5 次导入"
-    },
-    {
-      "id": "edge-d1840e2ef9a8",
-      "from": "feature-9005c8dcfe85",
-      "to": "feature-47301e8ef731",
-      "label": "46 次导入"
-    },
-    {
-      "id": "edge-74147483985d",
-      "from": "feature-9005c8dcfe85",
-      "to": "feature-cc3d0e22cd41",
-      "label": "3 次导入"
-    },
-    {
-      "id": "edge-f400d5d0e767",
-      "from": "feature-9005c8dcfe85",
-      "to": "feature-3110003a15f1",
-      "label": "18 次导入"
-    },
-    {
-      "id": "edge-b12581f0ea20",
-      "from": "feature-47301e8ef731",
-      "to": "feature-cc3d0e22cd41",
-      "label": "5 次导入"
-    },
-    {
-      "id": "edge-d030d985bfd0",
-      "from": "feature-47301e8ef731",
-      "to": "feature-3110003a15f1",
-      "label": "3 次导入"
-    },
-    {
-      "id": "edge-bcb5c6aeacf8",
-      "from": "feature-cc3d0e22cd41",
-      "to": "feature-47301e8ef731",
+      "id": "edge-75e9918ce3",
+      "from": "domain-db8d75eae9",
+      "to": "domain-1d92cf6d0a",
       "label": "13 次导入"
-    },
+    }
+  ],
+  "cards": [
     {
-      "id": "edge-ef3d590f5011",
-      "from": "feature-cc3d0e22cd41",
-      "to": "feature-3110003a15f1",
-      "label": "1 次导入"
-    },
-    {
-      "id": "edge-dbd5b1545d2b",
-      "from": "feature-3110003a15f1",
-      "to": "feature-9005c8dcfe85",
-      "label": "2 次导入"
-    },
-    {
-      "id": "edge-a75ca76632c8",
-      "from": "feature-3110003a15f1",
-      "to": "feature-47301e8ef731",
-      "label": "34 次导入"
-    },
-    {
-      "id": "edge-7ed378312ca2",
-      "from": "feature-3110003a15f1",
-      "to": "feature-cc3d0e22cd41",
-      "label": "1 次导入"
+      "dot": "cyan",
+      "title": "AI 增量理解 + 递归下钻",
+      "items": [
+        "模型：ollama · qwen2.5:1.5b",
+        "AI 覆盖 10/10 个模块；其余节点标记为「静态」或「待 AI 理解」",
+        "功能解释与分组来自模型；依赖边、函数行号与源码证据来自静态分析",
+        "Passport 查看解释与源码证据；Ctrl/双击节点逐层下钻：功能域 → 模块 → 文件 → 函数"
+      ]
     }
   ]
 }
