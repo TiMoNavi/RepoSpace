@@ -479,6 +479,7 @@ export function buildGalaxyDiagram(atlasModel, options = {}) {
       planets,
       planetLinks,
       companionCount: companionFiles.length,
+      companionFiles: companionFiles.map(cf => cf.path),
       skills: [
         `${fEntry.loc} 行代码`,
         `入度 ${inDegree.get(fEntry.path) || 0} / 出度 ${outDegree.get(fEntry.path) || 0}`,
@@ -816,6 +817,20 @@ export function buildGalaxyDiagram(atlasModel, options = {}) {
     const key = `${ga}>${gb}`;
     galaxyDir.set(key, (galaxyDir.get(key) || 0) + 1);
   }
+  // 恒星级关系（聚焦模式按依赖方向展开用）：文件 import 经“文件 → 所属恒星”（含伴星文件）聚合，[from, to, 权重]，from 依赖 to
+  const starDir = new Map();
+  for (const edge of fileImports) {
+    const sa = fileToSystemId.get(edge.from);
+    const sb = fileToSystemId.get(edge.to);
+    if (!sa || !sb || sa === sb) continue;
+    const key = `${sa}>${sb}`;
+    starDir.set(key, (starDir.get(key) || 0) + 1);
+  }
+  const starLinks = [...starDir.entries()]
+    .map(([key, w]) => { const [a, b] = key.split('>'); return [a, b, w]; })
+    .sort((x, y) => (y[2] - x[2]) || x[0].localeCompare(y[0]) || x[1].localeCompare(y[1]))
+    .slice(0, 1500);
+
   applyComplexityScale(clustersDef);
   const galaxyLinks = pickWeightedLinks(galaxyDir, clustersDef.map(c => c.id), 8).filter(([, , w]) => w >= 2);
 
@@ -940,6 +955,7 @@ export function buildGalaxyDiagram(atlasModel, options = {}) {
       initialAgents,
       clustersDef,
       galaxyLinks,
+      starLinks,
       redViolations,
       queryPresets,
       aiFleetDefs,

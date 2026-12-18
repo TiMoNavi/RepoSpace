@@ -2395,6 +2395,8 @@
             queryLabel: '',
             focus: null,        // 聚焦模式：{ label, sysSet, subSet, galSet, C, R, U }
             focusMode: true,    // 预设链路与检索走聚焦模式（关闭则回到旧的“弧列重排”）
+            focusExpand: true,  // 聚焦时补上一跳依赖邻居
+            focusContext: true, // 聚焦时显示星团 / 星系容器
             activeAgentCount: 2,
             writeConflict: false,
             ghostTurns: 2,
@@ -2435,9 +2437,9 @@
             if (state.focus) {
               // 聚焦：相关的星团与恒星为主体，相关星系只留暗背景，其余全部压暗
               const f = state.focus;
-              if (kind === 'g') return f.galSet.has(ref) ? 0.30 : 0.035;
-              if (kind === 's') return f.subSet.has(ref) ? 1.0 : 0.03;
-              return f.sysSet.has(ref) ? 1.0 : 0.03;
+              if (kind === 'g') return f.galSet.has(ref) && f.context ? f.wG : 0.03;
+              if (kind === 's') return f.subSet.has(ref) && f.context ? f.wS : 0.03;
+              return f.sysSet.has(ref) ? (f.core.has(ref) ? 1.0 : 0.70) : 0.03;
             }
             if (state.level === 'system' || state.level === 'planet') return kind === 'y' ? (ref === state.activeSystem ? 0.8 : 0.08) : 0.10;
             const ti = tierInfo(kind, ref);
@@ -2644,26 +2646,24 @@
           }
 
           // =====================================================================
-          // 聚焦模式：把与当前代码图相关的星系 / 星团 / 恒星搬到镜头正前方球面上的一块长方形区域，
-          // 按星系分列、星团成网格排布，其余全部压暗。只改节点目标位（每帧写节点纹理），点云不重建。
+          // 聚焦模式（类 Archify 搜索 / 查询）
+          // 区域：从球心看，是镜头正前方一个 60° 视场角的圆锥与球面相交的那块；区域内用“球心视角”的切平面坐标
+          //       (x, y) 排布（gnomonic 投影：切平面上的直线在球面上是大圆），镜头自动拉远/拉近到区域刚好铺满可见屏幕。
+          // 展开：
+          //   · relation（给了文件 / 恒星）：命中恒星为主体，补一跳依赖邻居；横向按依赖层（左 = 调用方，右 = 被依赖），
+          //     纵向按星系分泳道，泳道头是缩小的星系；星团是恒星身后的淡容器；连线全部来自真实 import（starLinks）
+          //   · structure（给了星团 / 星系）：星系分列 → 星团嵌套成框 → 恒星在框内成网格
+          // 其余全部压暗。只改节点目标位与旋转（每帧写节点纹理），点云不重建。
           // =====================================================================
-          const FOCUS = { lift: 0.7, camDist: 32.0 };
-          // 屏幕坐标（ndc）→ 球面：从聚焦后的镜头位置沿该像素发射射线，与半径 R0+lift 的球求交。
-          // 布局在屏幕空间里排，结果在屏幕上就是横平竖直的长方形网格。
-          function focusDirAtNdc(f, x, y, out) {
-            const D = FOCUS.camDist, R = R0 + FOCUS.lift;
-            const o = f.C.clone().multiplyScalar(D);
-            const d = f.C.clone().negate()
-              .addScaledVector(f.R, x * f.tanH)
-              .addScaledVector(f.U, y * f.tanV)
-              .normalize();
-            const bq = o.dot(d), cq = D * D - R * R;
-            const disc = bq * bq - cq;
-            const t = disc > 0 ? -bq - Math.sqrt(disc) : -bq;      // 射线擦过球外时取最近点
-            return out.copy(o).addScaledVector(d, t).normalize();
-          }
-          // 聚焦区域 = 屏幕上没被面板/抽屉挡住的那块（ndc 范围）
-          function focusBounds(drawerOpen) {
+          const FOCUS = { lift: 0.7, halfCone: Math.PI / 6, maxCore: 28, maxNear: 14, maxEdges: 70 };
+          const STAR_LINKS = activeDatasetMode === 'live' && PAYLOAD && PAYLOAD.liveDataset && Array.isArray(PAYLOAD.liveDataset.starLinks)
+            ? PAYLOAD.liveDataset.starLinks : [];
+          const focusDir = (f, x, y, out) => (out || new THREE.Vector3()).copy(f.C).addScaledVector(f.R, x).addScaledVector(f.U, y).normalize();
+          const focusPos = (f, x, y, out, dr) => focusDir(f, x, y, out).multiplyScalar(R0 + FOCUS.lift + (dr || 0));
+          const escHtml = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+          // 屏幕上没被面板 / 抽屉挡住的那块（ndc）
+          function focusScreenRect(drawerOpen) {
             const W = window.innerWidth, H = window.innerHeight;
             const boxOf = (id) => {
               const el = document.getElementById(id);
@@ -2674,191 +2674,407 @@
             let xL = 24, xR = W - 24;
             ['top-left-panel', 'bottom-left-panel'].forEach((id) => {
               const r = boxOf(id);
-              if (r && r.left < W * 0.4) xL = Math.max(xL, r.right + 28);
+              if (r && r.left < W * 0.4) xL = Math.max(xL, r.right + 24);
             });
-            if (drawerOpen) xR = Math.min(xR, W - Math.min(354, W - 24) - 44);
-            if (xR - xL < W * 0.35) { xL = 24; xR = W - 24; }     // 窄屏：面板盖住大半，干脆用整屏
-            const yT = 70, yB = H - 70;
-            return { x0: xL / W * 2 - 1, x1: xR / W * 2 - 1, y0: 1 - yB / H * 2, y1: 1 - yT / H * 2, W, H };
+            if (drawerOpen) xR = Math.min(xR, W - Math.min(354, W - 24) - 40);
+            if (xR - xL < W * 0.35) { xL = 24; xR = W - 24; }
+            const yT = 58, yB = H - 50;
+            return { x0: xL / W * 2 - 1, x1: xR / W * 2 - 1, y0: 1 - yB / H * 2, y1: 1 - yT / H * 2, aspect: (xR - xL) / (yB - yT) };
           }
+
+          // 环绕相机（world-up = Y）在给定方向上的最终朝向
+          function orbitBasis(dir) {
+            const phi = THREE.MathUtils.clamp(Math.acos(THREE.MathUtils.clamp(dir.y, -0.97, 0.97)), 0.22, Math.PI - 0.22);
+            const theta = Math.atan2(dir.x, dir.z);
+            const Ccam = new THREE.Vector3(Math.sin(phi) * Math.sin(theta), Math.cos(phi), Math.sin(phi) * Math.cos(theta));
+            const fwd = Ccam.clone().negate();
+            const right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize();
+            const up = new THREE.Vector3().crossVectors(right, fwd).normalize();
+            return { Ccam, fwd, right, up };
+          }
+
+          // 找最近的相机距离，使 60° 区域（含边中点，球面会鼓出来）整体落进可见屏幕；区域中心对准可见屏幕中心
+          function fitFocusView(f, rect) {
+            const { Ccam, fwd, right, up } = orbitBasis(f.camDir);
+            const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
+            const tanH = tanV * camera.aspect;
+            const Rs = R0 + FOCUS.lift;
+            const cx = (rect.x0 + rect.x1) / 2, cy = (rect.y0 + rect.y1) / 2;
+            const probe = [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1], [0, 1], [-1, 0], [1, 0]];
+            let last = null;
+            for (let D = Math.max(orbit.minRadius, Rs + 3); D <= orbit.maxRadius; D += 0.5) {
+              const O = Ccam.clone().multiplyScalar(D);
+              const d = fwd.clone().addScaledVector(right, cx * tanH).addScaledVector(up, cy * tanV).normalize();
+              const bq = O.dot(d), disc = bq * bq - (D * D - Rs * Rs);
+              if (disc <= 0) continue;
+              const C = O.clone().addScaledVector(d, -bq - Math.sqrt(disc)).normalize();
+              const R = right.clone().projectOnPlane(C).normalize();
+              const U = new THREE.Vector3().crossVectors(C, R).normalize();
+              last = { D, C, R, U, Ccam };
+              const ok = probe.every(([sx, sy]) => {
+                const v = focusPos(last, sx * f.halfW, sy * f.halfH).sub(O);
+                const z = v.dot(fwd);
+                if (z < 0.5) return false;
+                const px = v.dot(right) / (z * tanH), py = v.dot(up) / (z * tanV);
+                return px >= rect.x0 && px <= rect.x1 && py >= rect.y0 && py <= rect.y1;
+              });
+              if (ok) return last;
+            }
+            return last;
+          }
+
           function resolveFocusSpec(spec) {
             const norm = (x) => String(x || '').trim().toLowerCase();
-            const sysSet = new Set();
-            const subSet = new Set();
+            const core = new Set(), subs = new Set(), gals = new Set();
             const keys = [].concat(spec.systems || [], spec.files || [], spec.ids || []);
             keys.forEach((key) => {
+              if (key && typeof key === 'object') { if (systems.includes(key)) core.add(key); return; }
               const k = norm(key);
               if (!k) return;
+              const direct = systemById.get(key);
+              if (direct) { core.add(direct); return; }
+              const pathHit = (p) => { const x = norm(p); return x && (x === k || x.endsWith('/' + k) || k.endsWith('/' + x)); };
               systems.forEach((s) => {
-                const star = norm(s.star);
-                if (s.id === key || norm(s.name) === k || star === k || (star && (star.endsWith('/' + k) || k.endsWith('/' + star)))
-                  || (Array.isArray(s.companions) && s.companions.some((c) => norm(c) === k || norm(c).endsWith('/' + k)))) sysSet.add(s);
+                if (norm(s.name) === k || pathHit(s.star) || (Array.isArray(s.companionFiles) && s.companionFiles.some(pathHit))) core.add(s);
               });
             });
             [].concat(spec.clusters || []).forEach((key) => {
               const sc = subClusterById.get(key) || subClusters.find((x) => norm(x.name) === norm(key));
-              if (!sc) return;
-              subSet.add(sc);
-              sc.directSystems.forEach((s) => sysSet.add(s));
+              if (sc) subs.add(sc);
             });
             [].concat(spec.galaxies || []).forEach((key) => {
               const c = clusters.find((x) => x.id === key || norm(x.name) === norm(key));
-              if (!c) return;
-              c.topSubs.forEach((sc) => { subSet.add(sc); sc.directSystems.forEach((s) => sysSet.add(s)); });
+              if (c) gals.add(c);
             });
-            sysSet.forEach((s) => subSet.add(s.subCluster));
-            const galSet = new Set([...subSet].map((sc) => sc.cluster));
-            return { sysSet, subSet, galSet };
+            return { core, subs, gals };
           }
 
+          const sysOrder = new Map();
+          systems.forEach((s, i) => sysOrder.set(s, i));
+          const subOrder = new Map();
+          subClusters.forEach((sc, i) => subOrder.set(sc, i));
+
+          // ---------- relation：泳道（星系）× 依赖层 ----------
+          function buildRelationFocus(f, spec, sel) {
+            const core = [...sel.core].sort((a, b) => sysOrder.get(a) - sysOrder.get(b)).slice(0, FOCUS.maxCore);
+            const coreSet = new Set(core);
+            const nearScore = new Map();
+            if (f.expand) STAR_LINKS.forEach(([a, b, w]) => {
+              const A = systemById.get(a), B = systemById.get(b);
+              if (!A || !B) return;
+              if (coreSet.has(A) && !coreSet.has(B)) nearScore.set(B, (nearScore.get(B) || 0) + (w || 1));
+              else if (coreSet.has(B) && !coreSet.has(A)) nearScore.set(A, (nearScore.get(A) || 0) + (w || 1));
+            });
+            const near = [...nearScore.entries()].sort((x, y) => y[1] - x[1])
+              .slice(0, Math.max(4, Math.min(FOCUS.maxNear, 32 - core.length))).map((e) => e[0]);
+            const nodes = [...core, ...near];
+            const set = new Set(nodes);
+            nodes.forEach((s) => { s.focusRole = coreSet.has(s) ? 'core' : 'near'; });
+
+            const edges = [];
+            const seen = new Set();
+            const addE = (A, B, w, kind) => {
+              if (!A || !B || A === B || !set.has(A) || !set.has(B)) return;
+              const k = A.id + '>' + B.id;
+              if (seen.has(k)) return;
+              seen.add(k);
+              edges.push({ a: A, b: B, w: w || 1, kind: kind || 'import' });
+            };
+            STAR_LINKS.forEach(([a, b, w]) => addE(systemById.get(a), systemById.get(b), w));
+            (spec.links || []).forEach(([a, b, w]) => addE(systemById.get(a), systemById.get(b), w || 1, 'given'));
+            // 预设链路：按给定顺序补成链（两颗星之间已有真实关系的不重复画）
+            if (spec.chain) for (let i = 0; i + 1 < core.length; i++) {
+              if (!seen.has(core[i].id + '>' + core[i + 1].id) && !seen.has(core[i + 1].id + '>' + core[i].id)) addE(core[i], core[i + 1], 1, 'chain');
+            }
+
+            // 分层：DFS 去环（回边标成环），再按最长路径分层；from 依赖 to → from 在左
+            const n = nodes.length;
+            const idx = new Map(nodes.map((x, i) => [x, i]));
+            const outs = nodes.map(() => []);
+            edges.forEach((e, ei) => outs[idx.get(e.a)].push([idx.get(e.b), ei]));
+            const mark = new Array(n).fill(0);
+            const dag = nodes.map(() => []);
+            const dfs = (u) => {
+              mark[u] = 1;
+              outs[u].forEach(([v, ei]) => {
+                if (mark[v] === 1) { edges[ei].back = true; return; }
+                dag[u].push(v);
+                if (mark[v] === 0) dfs(v);
+              });
+              mark[u] = 2;
+            };
+            nodes.forEach((_, i) => { if (mark[i] === 0) dfs(i); });
+            const indeg = new Array(n).fill(0);
+            dag.forEach((l) => l.forEach((v) => { indeg[v]++; }));
+            const layer = new Array(n).fill(0);
+            const q = [];
+            indeg.forEach((d, i) => { if (d === 0) q.push(i); });
+            while (q.length) {
+              const u = q.shift();
+              dag[u].forEach((v) => { layer[v] = Math.max(layer[v], layer[u] + 1); if (--indeg[v] === 0) q.push(v); });
+            }
+            const linked = new Array(n).fill(false);
+            edges.forEach((e) => { linked[idx.get(e.a)] = true; linked[idx.get(e.b)] = true; });
+            let L = Math.max(1, ...layer.map((l, i) => (linked[i] ? l + 1 : 1)));
+            if (!linked.some(Boolean)) {
+              // 完全没有关系（如纯检索结果）：按长宽比铺成网格
+              L = Math.max(1, Math.min(n, Math.round(Math.sqrt(n * f.halfW / f.halfH * 0.8))));
+              nodes.forEach((_, i) => { layer[i] = i % L; });
+            } else {
+              const mid = Math.floor((L - 1) / 2);
+              nodes.forEach((_, i) => { if (!linked[i]) layer[i] = mid; });
+            }
+            if (L > 8) { nodes.forEach((_, i) => { layer[i] = Math.round(layer[i] * 7 / (L - 1)); }); L = 8; }
+
+            // 泳道：一个星系一条，保持它们原本的上下顺序
+            const gals = [...new Set(nodes.map((s) => s.cluster))].sort((a, b) => b.homeUnit.dot(f.U) - a.homeUnit.dot(f.U));
+            const lanes = gals.map((g) => {
+              const cells = Array.from({ length: L }, () => []);
+              nodes.forEach((s, i) => { if (s.cluster === g) cells[layer[i]].push(s); });
+              return { g, cells, rows: Math.max(1, ...cells.map((c) => c.length)) };
+            });
+            const W2 = 2 * f.halfW, H2 = 2 * f.halfH;
+            const gutter = W2 * (lanes.length > 1 ? 0.15 : 0.11);
+            const x0 = -f.halfW + gutter;
+            const colW = (W2 - gutter) / L;
+            const lanePad = 0.75;
+            const totRows = lanes.reduce((acc, l) => acc + l.rows + lanePad, 0);
+            const rowH = Math.min((H2 * 0.92) / totRows, colW * 0.55);
+            let yCur = rowH * totRows / 2;
+            const xy = new Map();
+            f.labels = [];
+            lanes.forEach((lane) => {
+              const laneH = rowH * (lane.rows + lanePad);
+              const yMid = yCur - laneH / 2;
+              lane.cells.forEach((cell, k) => {
+                // 同一格内：先按前驱的平均高度（减少交叉），再按星团聚在一起
+                const bary = (s) => {
+                  const ys = edges.filter((e) => e.b === s && xy.has(e.a)).map((e) => xy.get(e.a)[1]);
+                  return ys.length ? ys.reduce((a, b) => a + b, 0) / ys.length : yMid;
+                };
+                cell.sort((a, b) => (bary(b) - bary(a)) || (subOrder.get(a.subCluster) - subOrder.get(b.subCluster)) || (sysOrder.get(a) - sysOrder.get(b)));
+                cell.forEach((s, j) => {
+                  const stagger = (cell.length > 1 ? ((j % 2) - 0.5) * colW * 0.10 : 0);
+                  xy.set(s, [x0 + (k + 0.5) * colW + stagger, yMid + ((cell.length - 1) / 2 - j) * rowH]);
+                });
+              });
+              lane.yMid = yMid;
+              lane.h = laneH;
+              yCur -= laneH;
+            });
+
+            const Rs = R0 + FOCUS.lift;
+            const targets = new Map();
+            nodes.forEach((s) => targets.set(s, focusPos(f, xy.get(s)[0], xy.get(s)[1])));
+            // 星团：相关恒星身后的淡容器（中心取其恒星的平均位置，大小盖住这些恒星）
+            const subsUsed = new Map();
+            nodes.forEach((s) => { if (!subsUsed.has(s.subCluster)) subsUsed.set(s.subCluster, []); subsUsed.get(s.subCluster).push(xy.get(s)); });
+            subsUsed.forEach((pts, sc) => {
+              const mx = pts.reduce((a, p) => a + p[0], 0) / pts.length, my = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+              const spread = Math.max(...pts.map((p) => Math.hypot(p[0] - mx, p[1] - my)));
+              targets.set(sc, focusPos(f, mx, my, null, -0.12));
+              const hEst = (0.44 + 0.05 * Math.sqrt(sc.children.length + sc.directSystems.length)) * Math.pow(sc.subScale || 0.72, 1.3);
+              sc.focusCloud = THREE.MathUtils.clamp((spread * Rs * 0.55 + rowH * Rs * 0.42) / hEst, 0.3, 2.2);
+            });
+            // 星系：缩小成泳道头（左侧），盘面正对镜头
+            lanes.forEach((lane) => {
+              const g = lane.g;
+              const gx = -f.halfW + gutter * 0.42;
+              const dir = focusDir(f, gx, lane.yMid);
+              targets.set(g, dir);
+              g.focusScale = THREE.MathUtils.clamp(0.40 * Math.min(gutter, lane.h) * Rs / (g.Rd || 3), 0.10, 0.60);
+              g.focusQuatT = new THREE.Quaternion().setFromUnitVectors(g.spiral.diskN, dir);
+              if (!g.focusQuat) g.focusQuat = new THREE.Quaternion();
+              const nCore = nodes.filter((s) => s.cluster === g && s.focusRole === 'core').length;
+              f.labels.push({
+                x: gx, y: lane.yMid + Math.min(lane.h * 0.5, gutter * 0.5) * 0.92, prio: 97, w: 46 + g.name.length * 12, h: 22,
+                cls: 'space-label cluster-tag',
+                html: `<span class="dot-swatch" style="background:${g.color}"></span><span>${escHtml(g.name)}</span><span style="opacity:.55;margin-left:6px">${nCore}</span>`
+              });
+            });
+            // 依赖方向提示
+            if (L > 1) {
+              const yb = -rowH * totRows / 2 - rowH * 0.35;
+              f.labels.push({ x: x0 + colW * 0.5, y: yb, prio: 40, w: 90, h: 18, cls: 'space-label', html: '<span style="opacity:.6">调用方</span>' });
+              f.labels.push({ x: f.halfW - colW * 0.5, y: yb, prio: 40, w: 90, h: 18, cls: 'space-label', html: '<span style="opacity:.6">被依赖 →</span>' });
+            }
+
+            edges.sort((a, b) => (b.kind === 'chain') - (a.kind === 'chain') || b.w - a.w);
+            Object.assign(f, {
+              sysSet: set, core: coreSet, subSet: new Set(subsUsed.keys()), galSet: new Set(gals),
+              edges: edges.slice(0, FOCUS.maxEdges), targets, layers: L,
+              wG: 0.40, wS: 0.42
+            });
+          }
+
+          // ---------- structure：星系分列 → 星团嵌套成框 → 恒星网格 ----------
+          function buildStructureFocus(f, spec, sel) {
+            // 根容器：给定的星团（祖先也被给定的不重复算）+ 给定星系的顶层星团
+            const roots = new Set(sel.subs);
+            sel.gals.forEach((g) => g.topSubs.forEach((sc) => roots.add(sc)));
+            [...roots].forEach((sc) => { if (sc.chainSubs.some((a) => a !== sc && roots.has(a))) roots.delete(sc); });
+            const gals = [...new Set([...roots].map((sc) => sc.cluster))].sort((a, b) => a.homeUnit.dot(f.R) - b.homeUnit.dot(f.R));
+            const rootsOf = new Map(gals.map((g) => [g, [...roots].filter((sc) => sc.cluster === g).sort((a, b) => subOrder.get(a) - subOrder.get(b))]));
+            const weightOf = (sc) => Math.max(1, sc.allSystems.length);
+            const wts = gals.map((g) => Math.sqrt(rootsOf.get(g).reduce((a, sc) => a + weightOf(sc), 0)) + 1.2);
+            const tot = wts.reduce((a, b) => a + b, 0);
+            const W2 = 2 * f.halfW, H2 = 2 * f.halfH;
+            const gap = gals.length > 1 ? W2 * 0.025 : 0;
+            const usable = W2 - gap * (gals.length - 1);
+            const headH = H2 * 0.13;
+            const Rs = R0 + FOCUS.lift;
+            const targets = new Map(), sysSet = new Set(), subSet = new Set();
+            f.labels = [];
+            const placeStars = (list, bx0, by0, bx1, by1) => {
+              const n = list.length;
+              if (!n) return;
+              const w = bx1 - bx0, h = by1 - by0;
+              const cols = Math.max(1, Math.min(n, Math.round(Math.sqrt(n * w / h))));
+              const rows = Math.ceil(n / cols);
+              const cw = w / cols, ch = h / rows;
+              list.forEach((s, k) => {
+                const r = Math.floor(k / cols), inRow = r === rows - 1 ? n - r * cols : cols;
+                const x = (bx0 + bx1) / 2 + ((k % cols) - (inRow - 1) / 2) * cw;
+                const y = by1 - (r + 0.5) * ch;
+                targets.set(s, focusPos(f, x, y));
+                sysSet.add(s);
+                s.focusRole = 'core';
+              });
+            };
+            const placeBox = (sc, bx0, by0, bx1, by1, depth) => {
+              subSet.add(sc);
+              const w = bx1 - bx0, h = by1 - by0;
+              const cxm = (bx0 + bx1) / 2, cym = (by0 + by1) / 2;
+              targets.set(sc, focusPos(f, cxm, cym, null, -0.14));
+              const hEst = (0.44 + 0.05 * Math.sqrt(sc.children.length + sc.directSystems.length)) * Math.pow(sc.subScale || 0.72, 1.3);
+              sc.focusCloud = THREE.MathUtils.clamp(0.30 * Math.min(w, h) * Rs / hEst, 0.3, 1.4);
+              f.labels.push({
+                x: cxm, y: by1 - h * 0.02, prio: 88 - depth * 8, w: 40 + sc.name.length * 11, h: 20, cls: 'space-label',
+                html: `<span class="dot-swatch" style="background:${sc.cluster.color}"></span><span>${escHtml(sc.name)}</span><span style="opacity:.55;margin-left:4px">${sc.fileCount || sc.allSystems.length}</span>`
+              });
+              const inner = [bx0 + w * 0.06, by0 + h * 0.06, bx1 - w * 0.06, by1 - h * 0.16];
+              const kids = depth < 2 ? sc.children.slice().sort((a, b) => subOrder.get(a) - subOrder.get(b)) : [];
+              const stars = depth < 2 ? sc.directSystems : sc.allSystems;
+              if (!kids.length) { placeStars(stars, ...inner); return; }
+              // 直属恒星占上面一条，子星团并排在下面（各自再递归成框）
+              const starFrac = stars.length ? THREE.MathUtils.clamp(stars.length / (stars.length + kids.reduce((a, k) => a + weightOf(k), 0)), 0.22, 0.45) : 0;
+              const ySplit = inner[3] - (inner[3] - inner[1]) * starFrac;
+              placeStars(stars, inner[0], ySplit, inner[2], inner[3]);
+              const kw = kids.map((k) => Math.sqrt(weightOf(k)) + 0.5), kt = kw.reduce((a, b) => a + b, 0);
+              let kx = inner[0];
+              kids.forEach((k, i) => {
+                const ww = (inner[2] - inner[0]) * kw[i] / kt;
+                placeBox(k, kx + ww * 0.03, inner[1], kx + ww * 0.97, ySplit, depth + 1);
+                kx += ww;
+              });
+            };
+            let x = -f.halfW;
+            gals.forEach((g, gi) => {
+              const w = usable * wts[gi] / tot;
+              const xMid = x + w / 2;
+              const list = rootsOf.get(g);
+              // 星系头：缩小的星系 + 名字
+              const gDir = focusDir(f, xMid, f.halfH - headH * 0.45);
+              targets.set(g, gDir);
+              g.focusScale = THREE.MathUtils.clamp(0.36 * Math.min(w, headH) * Rs / (g.Rd || 3), 0.10, 0.55);
+              g.focusQuatT = new THREE.Quaternion().setFromUnitVectors(g.spiral.diskN, gDir);
+              if (!g.focusQuat) g.focusQuat = new THREE.Quaternion();
+              f.labels.push({
+                x: xMid, y: f.halfH - headH * 0.05, prio: 97, w: 46 + g.name.length * 12, h: 22, cls: 'space-label cluster-tag',
+                html: `<span class="dot-swatch" style="background:${g.color}"></span><span>${escHtml(g.name)}</span><span style="opacity:.55;margin-left:6px">${list.length} 星团</span>`
+              });
+              // 根星团：在本列内按权重成网格
+              const top = f.halfH - headH, bot = -f.halfH;
+              const n = list.length;
+              const cols = Math.max(1, Math.min(n, Math.round(Math.sqrt(n * w / (top - bot)))));
+              const rows = Math.ceil(n / cols);
+              const ch = (top - bot) / rows;
+              for (let r = 0; r < rows; r++) {
+                const row = list.slice(r * cols, (r + 1) * cols);
+                const rw = row.map((sc) => Math.sqrt(weightOf(sc)) + 0.6), rt = rw.reduce((a, b) => a + b, 0);
+                let rx = x;
+                row.forEach((sc, i) => {
+                  const ww = w * rw[i] / rt;
+                  placeBox(sc, rx + ww * 0.02, top - (r + 1) * ch + ch * 0.02, rx + ww * 0.98, top - r * ch - ch * 0.02, 0);
+                  rx += ww;
+                });
+              }
+              x += w + gap;
+            });
+            const edges = [];
+            STAR_LINKS.forEach(([a, b, w]) => {
+              const A = systemById.get(a), B = systemById.get(b);
+              if (A && B && sysSet.has(A) && sysSet.has(B)) edges.push({ a: A, b: B, w: w || 1, kind: 'import' });
+            });
+            edges.sort((p, q) => q.w - p.w);
+            Object.assign(f, {
+              sysSet, core: sysSet, subSet, galSet: new Set(gals), edges: edges.slice(0, 36), targets, layers: 0,
+              wG: 0.32, wS: 0.45
+            });
+          }
+
+          // recomputeTargets 末尾调用：把聚焦布局算好的目标位套上
           function layoutFocus() {
             const f = state.focus;
-            const R = R0 + FOCUS.lift;
-            const { x0, x1, y0, y1, W, H } = f.bounds;
-            const depth = FOCUS.camDist - R;                       // 区域中心到镜头的距离
-            const pxToWorld = (px) => px / H * 2 * f.tanV * depth;  // 屏幕像素 → 区域处的世界长度
-            const subIndex = new Map(subClusters.map((sc, i) => [sc, i]));
-            // 星系分列：按它们原本在镜头里的左右顺序排，列宽 ∝ √相关星团数
-            const gals = [...f.galSet].sort((a, b) => a.homeUnit.dot(f.R) - b.homeUnit.dot(f.R));
-            const subsOf = new Map(gals.map((g) => [g, [...f.subSet].filter((sc) => sc.cluster === g)
-              .sort((a, b) => (a.depth - b.depth) || (subIndex.get(a) - subIndex.get(b)))]));
-            const wts = gals.map((g) => Math.sqrt(subsOf.get(g).length) + 0.6);
-            const tot = wts.reduce((a, b) => a + b, 0) || 1;
-            const gapX = gals.length > 1 ? (x1 - x0) * 0.04 : 0;
-            const usable = (x1 - x0) - gapX * (gals.length - 1);
-            const titleH = 0.10;                                   // 列标题占的 ndc 高度
-            const regionH = (y1 - y0) - titleH;
-            // 统一格子大小：所有列共用同一个格子边长（像素），整体在区域内垂直居中，看起来是一张整齐的表
-            const colInfo = gals.map((g, gi) => {
-              const w = usable * wts[gi] / tot;
-              const n = subsOf.get(g).length;
-              const wPx = w / 2 * W, hPx = regionH / 2 * H;
-              const cols = Math.max(1, Math.min(n, Math.round(Math.sqrt(n * wPx / hPx))));
-              const rows = Math.ceil(n / cols);
-              return { g, w, n, cols, rows, cellPx: Math.min(wPx / cols, hPx / rows) };
-            });
-            const cellPx = Math.min(...colInfo.map((c) => c.cellPx), (regionH / 2 * H) * 0.42);
-            const maxRows = Math.max(...colInfo.map((c) => c.rows));
-            const blockH = maxRows * cellPx / H * 2;               // ndc
-            const top = y0 + (y1 - y0 - titleH - blockH) / 2 + blockH;  // 网格顶边（标题在它上面）
-            const ID = new THREE.Quaternion();
-            let x = x0;
-            colInfo.forEach(({ g, w, n, cols, rows }) => {
-              const xMid = x + w / 2;
-              x += w + gapX;
-              const cw = cellPx / W * 2, ch = cellPx / H * 2;
-              const colH = rows * ch;
-              // 星系本体缩小成本列网格背后的暗背景，盘面转到正对镜头
-              const gDir = focusDirAtNdc(f, xMid, top - colH / 2, new THREE.Vector3());
-              g.targetUnit.copy(gDir);
-              g.focusScale = THREE.MathUtils.clamp(0.46 * pxToWorld(Math.min(w / 2 * W, Math.max(colH / 2 * H, cellPx))) / (g.Rd || 3), 0.14, 0.80);
-              g.focusQuatT = new THREE.Quaternion().setFromUnitVectors(g.spiral.diskN, gDir);
-              if (!g.focusQuat) g.focusQuat = ID.clone();
-              g.focusCol = { xMid, titleY: top + titleH * 0.45 };
-              subsOf.get(g).forEach((sc, k) => {
-                const r = Math.floor(k / cols);
-                const inRow = r === rows - 1 ? n - r * cols : cols;
-                const cx = xMid + ((k % cols) - (inRow - 1) / 2) * cw;
-                const cy = top - (r + 0.5) * ch;
-                const d = focusDirAtNdc(f, cx, cy, new THREE.Vector3());
-                sc.targetPos.copy(d).multiplyScalar(R);
-                const cellR = 0.40 * pxToWorld(cellPx);
-                const hEst = (0.44 + 0.05 * Math.sqrt(sc.children.length + sc.directSystems.length)) * Math.pow(sc.subScale || 0.72, 1.3);
-                sc.focusCell = { dir: d, r: cellR };
-                sc.focusCloud = THREE.MathUtils.clamp(cellR * 0.42 / hEst, 0.35, 1.8);
-              });
-            });
-            // 恒星：保留它在星团里的相对布局（星团局部坐标 → 聚焦格子的切平面），缩放到格子里
-            const bySub = new Map();
-            f.sysSet.forEach((s) => {
-              if (!bySub.has(s.subCluster)) bySub.set(s.subCluster, []);
-              bySub.get(s.subCluster).push(s);
-            });
-            bySub.forEach((list, sc) => {
-              const cell = sc.focusCell;
-              if (!cell) return;
-              const ring = ringBasis(sc);
-              const loc = list.map((s) => {
-                const off = tmpV.copy(s.homePos).sub(sc.homePos);
-                return [off.dot(ring.u), off.dot(ring.v), off.dot(ring.n)];
-              });
-              const maxL = Math.max(1e-3, ...loc.map(([x, y]) => Math.hypot(x, y)));
-              const k = list.length === 1 ? 0 : Math.min(2.4, cell.r * 0.78 / maxL);
-              const Rc = f.R.clone().projectOnPlane(cell.dir).normalize();
-              const Uc = new THREE.Vector3().crossVectors(cell.dir, Rc).normalize();
-              list.forEach((s, i) => {
-                const [x, y, z] = loc[i];
-                s.targetPos.copy(sc.targetPos)
-                  .addScaledVector(Rc, x * k)
-                  .addScaledVector(Uc, y * k)
-                  .addScaledVector(cell.dir, 0.12 + z * k * 0.25);
-              });
+            f.targets.forEach((v, node) => {
+              if (node.targetUnit) node.targetUnit.copy(v);
+              else node.targetPos.copy(v);
             });
           }
 
-          // 聚焦时的关系线：只取真实 import 关系里两端都在聚焦集合内的那些（恒星↔恒星、星团↔星团）
           function rebuildFocusArcs() {
             rebuildQueryArcs([]);
             const f = state.focus;
-            const byId = new Map();
-            f.sysSet.forEach((s) => byId.set(s.id, s));
-            f.subSet.forEach((sc) => byId.set(sc.id, sc));
-            const seen = new Set();
-            const pairs = [];
-            CLUSTERS_DEF.forEach((cDef) => {
-              Object.values(cDef.containerLinks || {}).forEach((list) => {
-                (list || []).forEach(([x, y, w]) => {
-                  const A = byId.get(x), B = byId.get(y);
-                  if (!A || !B || A === B) return;
-                  const key = x < y ? x + '|' + y : y + '|' + x;
-                  if (seen.has(key)) return;
-                  seen.add(key);
-                  pairs.push([A, B, w || 1]);
-                });
-              });
-            });
-            [].concat(f.links || []).forEach(([x, y]) => {
-              const A = byId.get(x), B = byId.get(y);
-              if (A && B && A !== B) pairs.push([A, B, 1]);
-            });
-            pairs.slice(0, 40).forEach(([A, B]) => {
-              const mesh = createPlasmaArcMesh('#38bdf8', 0.018, 2.4);
+            const maxW = Math.max(1, ...f.edges.map((e) => e.w));
+            f.edges.forEach((e) => {
+              const strong = f.core.has(e.a) && f.core.has(e.b);
+              const k = Math.sqrt(e.w / maxW);
+              const color = e.back ? '#f87171' : (e.kind === 'chain' ? '#38bdf8' : (strong ? '#7dd3fc' : '#94a3b8'));
+              const mesh = createPlasmaArcMesh(color, (strong ? 0.012 : 0.008) + 0.016 * k, 2.2);
               queryArcGroup.add(mesh);
-              queryArcObjects.push({ a: A, b: B, mesh: mesh, focus: true });
+              const base = f.layout === 'structure' ? 0.55 : 1.0;
+              queryArcObjects.push({ a: e.a, b: e.b, mesh: mesh, focus: true, op: ((strong ? 0.42 : 0.20) + 0.38 * k) * base });
             });
           }
 
-          // 进入聚焦：spec = { label, systems|files|ids: [...], clusters: [...], galaxies: [...], links: [[a, b]] }
+          // 进入聚焦：spec = { label, systems|files|ids, clusters, galaxies, links: [[a, b, w]], layout: 'relation'|'structure',
+          //                   expand: 一跳邻居, context: 显示星团/星系容器, chain: 按 systems 顺序补链, drawer: 打开 2D 抽屉 }
           function focusOn(spec) {
             if (!spec) { selectGalaxy(); return false; }
-            const sets = resolveFocusSpec(spec);
-            if (sets.sysSet.size === 0 && sets.subSet.size === 0) {
+            const sel = resolveFocusSpec(spec);
+            if (!sel.core.size && !sel.subs.size && !sel.gals.size) {
               showToast(`聚焦：没有匹配到 “${spec.label || '指定节点'}” 的相关模块`);
               return false;
             }
-            // 区域朝向：就用镜头当前正对的那一面；右、上取镜头自身的屏幕方向
-            const C = camera.position.clone().normalize();
-            const Rv = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
-            const Uv = new THREE.Vector3().crossVectors(C, Rv).normalize();
+            clearFocusState();
+            const layout = spec.layout === 'structure' || (!sel.core.size && spec.layout !== 'relation') ? 'structure' : 'relation';
+            const drawerOpen = spec.drawer === true;
+            const rect = focusScreenRect(drawerOpen);
+            const a = THREE.MathUtils.clamp(rect.aspect, 0.9, 2.0);
+            const tc = Math.tan(FOCUS.halfCone);
+            const f = {
+              spec, label: spec.label || '聚焦', layout,
+              expand: spec.expand != null ? Boolean(spec.expand) : state.focusExpand,
+              context: spec.context != null ? Boolean(spec.context) : state.focusContext,
+              halfW: tc * a / Math.sqrt(1 + a * a), halfH: tc / Math.sqrt(1 + a * a),
+              camDir: camera.position.clone().normalize(), labels: []
+            };
+            const view = fitFocusView(f, rect);
+            Object.assign(f, { C: view.C, R: view.R, U: view.U });
+            if (layout === 'relation') buildRelationFocus(f, spec, sel);
+            else buildStructureFocus(f, spec, sel);
             state.level = 'galaxy';
             state.activeCluster = null;
             state.activeSub = null;
             state.activeSystem = null;
             state.activePlanet = null;
             state.queryIds = [];
-            state.queryLabel = spec.label || '聚焦';
-            const drawerOpen = spec.drawer !== false;
-            state.focus = Object.assign(sets, {
-              label: spec.label || '聚焦', links: spec.links || [],
-              C, R: Rv, U: Uv,
-              tanV: Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)),
-              tanH: Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)) * camera.aspect,
-              bounds: focusBounds(drawerOpen)
-            });
-            flyCameraTo(C, FOCUS.camDist);
+            state.queryLabel = f.label;
+            state.focus = f;
+            flyCameraTo(view.Ccam, view.D);
             recomputeTargets();
             if (drawerOpen) {
-              const list = [...sets.sysSet];
+              const list = [...f.core];
               if (list.length) openArchifyDrawer(list[0], null, list);
             } else {
               closeDrawer();
@@ -2866,6 +3082,7 @@
             return true;
           }
           function clearFocusState() {
+            if (state.focus) state.focus.sysSet.forEach((s) => { s.focusRole = null; });
             state.focus = null;
             clusters.forEach((c) => { c.focusQuatT = null; });
           }
@@ -2968,7 +3185,7 @@
               return;
             }
             if (state.focusMode) {
-              focusOn({ label, systems: matched });
+              focusOn({ label, systems: matched, chain: Boolean(QUERY_PRESETS[keyOrText]) });
               return;
             }
 
@@ -3155,7 +3372,10 @@
           function updateHUD() {
             const pill = document.getElementById('mode-pill');
             if (state.focus) {
-              pill.textContent = `聚焦 · ${state.focus.subSet.size} 星团 · ${state.focus.sysSet.size} 恒星`;
+              const f = state.focus;
+              pill.textContent = f.layout === 'relation'
+                ? `聚焦·关系 · ${f.core.size} 命中 + ${f.sysSet.size - f.core.size} 邻居 · ${f.edges.length} 关系`
+                : `聚焦·结构 · ${f.subSet.size} 星团 · ${f.sysSet.size} 恒星`;
             } else if (state.queryIds.length > 0) {
               pill.textContent = `查询重排 · ${state.queryIds.length} 节点`;
             } else if (state.level === 'planet' && state.activePlanet) {
@@ -3227,12 +3447,39 @@
             tg.onclick = () => { state.focusMode = !state.focusMode; syncTg(); };
             syncTg();
             chipsWrap.appendChild(tg);
+            const mkToggle = (key, label) => {
+              const b = document.createElement('button');
+              b.type = 'button';
+              b.className = 'chip chip-toggle';
+              const sync = () => { b.textContent = `${label}：${state[key] ? '开' : '关'}`; b.classList.toggle('active', state[key]); };
+              b.onclick = () => {
+                state[key] = !state[key];
+                sync();
+                if (state.focus) { const sp = Object.assign({}, state.focus.spec); delete sp.expand; delete sp.context; focusOn(sp); }
+              };
+              sync();
+              chipsWrap.appendChild(b);
+            };
+            mkToggle('focusExpand', '⊕ 一跳邻居');
+            mkToggle('focusContext', '▣ 容器');
           }
           // 外部入口：查看某张代码图时由宿主调用，或通过 postMessage({ type: 'galaxy-focus', spec }) 触发；spec 为空则退出聚焦
           window.GalaxyFocus = {
             focus: (spec) => focusOn(spec),
             clear: () => selectGalaxy(),
-            get active() { return state.focus ? { label: state.focus.label, clusters: [...state.focus.subSet].map((x) => x.id), systems: [...state.focus.sysSet].map((x) => x.id) } : null; }
+            get view() {
+              const f = state.focus;
+              return { cameraDistance: camera.position.length(), targetDistance: orbit.targetRadius, region: f ? { halfW: f.halfW, halfH: f.halfH, layers: f.layers } : null };
+            },
+            get active() {
+              const f = state.focus;
+              return f ? {
+                label: f.label, layout: f.layout, layers: f.layers,
+                galaxies: [...f.galSet].map((x) => x.id), clusters: [...f.subSet].map((x) => x.id),
+                core: [...f.core].map((x) => x.id), near: [...f.sysSet].filter((x) => !f.core.has(x)).map((x) => x.id),
+                edges: f.edges.map((e) => [e.a.id, e.b.id, e.w, e.kind + (e.back ? ':cycle' : '')])
+              } : null;
+            }
           };
           window.addEventListener('message', (e) => {
             const d = e && e.data;
@@ -3483,33 +3730,22 @@
             const hasQuery = state.queryIds.length > 0;
             const candidates = [];
 
-            // 0) 聚焦模式：星系列标题、相关星团与恒星
+            // 0) 聚焦模式：泳道 / 列标题、星团框标题、方向提示，以及每颗相关恒星
             if (state.focus) {
               const f = state.focus;
-              f.galSet.forEach((g) => {
-                if (!g.focusCol) return;
-                const p = projectToScreen(focusDirAtNdc(f, g.focusCol.xMid, g.focusCol.titleY, new THREE.Vector3()).multiplyScalar(R0 + FOCUS.lift));
-                const nSub = [...f.subSet].filter((sc) => sc.cluster === g).length;
-                candidates.push({
-                  prio: 96, x: p.x, y: p.y, w: 44 + g.name.length * 12, h: 24,
-                  cls: 'space-label cluster-tag',
-                  html: `<span class="dot-swatch" style="background:${g.color}"></span><span>${g.name}</span><span style="opacity:.55;margin-left:6px">${nSub} 星团</span>`
-                });
-              });
-              f.subSet.forEach((sc) => {
-                const p = projectToScreen(sc.currentPos);
-                candidates.push({
-                  prio: 78, x: p.x, y: p.y - 22, w: 40 + sc.name.length * 11, h: 22,
-                  cls: 'space-label',
-                  html: `<span class="dot-swatch" style="background:${sc.cluster.color}"></span><span>${sc.name}</span>${sc.fileCount ? `<span style="opacity:.55;margin-left:4px">${sc.fileCount}</span>` : ''}`
-                });
+              const v = new THREE.Vector3();
+              f.labels.forEach((L) => {
+                const p = projectToScreen(focusPos(f, L.x, L.y, v));
+                candidates.push({ prio: L.prio, x: p.x, y: p.y, w: L.w, h: L.h, cls: L.cls, html: L.html });
               });
               f.sysSet.forEach((s) => {
                 const p = projectToScreen(s.currentPos);
+                const isCore = s.focusRole !== 'near';
+                const sub = f.layout === 'relation' && isCore ? `<span style="opacity:.5;margin-left:5px">${escHtml(s.subCluster.name)}</span>` : '';
                 candidates.push({
-                  prio: 58, x: p.x, y: p.y - 14, w: 116, h: 20,
+                  prio: isCore ? 66 : 46, x: p.x, y: p.y - 15, w: 26 + String(s.name).length * 7 + (sub ? 12 + s.subCluster.name.length * 9 : 0), h: 19,
                   cls: 'space-label',
-                  html: `<span>${s.name}</span>`
+                  html: `<span style="${isCore ? '' : 'opacity:.62'}">${escHtml(s.name)}</span>${sub}`
                 });
               });
             }
@@ -3663,7 +3899,7 @@
 
             radarEls.forEach((rItem, idx) => {
               const targetSys = rItem.def.getSys();
-              if (!rItem.def.isOn() || !targetSys) {
+              if (!rItem.def.isOn() || !targetSys || (state.focus && !state.focus.sysSet.has(targetSys))) {
                 rItem.el.style.display = 'none';
                 return;
               }
@@ -3730,7 +3966,7 @@
               const hemi = THREE.MathUtils.smoothstep(facing, -0.22, 0.28);
               let focus = 1.0;
               if (hasQuery) focus = 0.0;
-              else if (inFocus) focus = state.focus.galSet.has(c) ? 0.35 : 0.0;
+              else if (inFocus) focus = state.focus.galSet.has(c) && state.focus.context ? 0.45 : 0.0;
               else if (isL2) focus = c === state.activeCluster ? 1.0 : 0.0;
               else if (isL3orL4) focus = 0.0; // 进入 L3 后所有椭圆底雾与其余星团均压暗
               const vis = clamp01(focus * hemi);
@@ -3807,8 +4043,8 @@
                 sc.currentPos,
                 sc.cluster.baseColor.clone().lerp(DIM_COLOR, (1 - vis) * 0.88),
                 new THREE.Color('#fff3dc').lerp(DIM_COLOR, (1 - vis) * 0.8),
-                0.62 * sc.subScale * (isInActiveL2 ? Math.min(GAL_L2 * 0.9 * 1.6, sc.cloudScale) : (inFocus ? Math.sqrt(sc.cloudScale) : 1.0)),
-                THREE.MathUtils.lerp(0.05 * hemi, isL1 ? 0.62 : 0.70, vis) * (0.6 + dustG * 0.5),
+                0.62 * sc.subScale * (isInActiveL2 ? Math.min(GAL_L2 * 0.9 * 1.6, sc.cloudScale) : (inFocus ? Math.sqrt(sc.cloudScale) * 0.7 : 1.0)),
+                THREE.MathUtils.lerp(0.05 * hemi, isL1 ? 0.62 : 0.70, vis) * (0.6 + dustG * 0.5) * (inFocus ? 0.35 : 1.0),
                 0.28, 0.5, 300, 0.5
               );
 
@@ -3859,7 +4095,7 @@
               if (hasQuery) {
                 focusWeight = inQuery ? 1.0 : 0.0;
               } else if (inFocus) {
-                focusWeight = inFocusSys ? 1.0 : 0.0;
+                focusWeight = inFocusSys ? (sys.focusRole === 'near' ? 0.72 : 1.0) : 0.0;
               } else if (isL3orL4) {
                 focusWeight = isL3Focus ? 1.0 : 0.0;
               } else if (isL2) {
@@ -3919,13 +4155,13 @@
 
                 const baseEnergy = isL1
                   ? ((!denseGalaxy || isTopRep || isAiTarget) ? 0.54 : 0.18 * crowdDamp)
-                  : (inSubActive ? 1.08 : (inL2Active ? (isDirectStar ? 0.95 : (isNextTierStar ? (denseGalaxy ? 0.42 * crowdDamp : 0.78) : 0.16 * crowdDamp)) : (isL3Focus ? 1.18 : (inQuery ? 1.20 : (inFocusSys ? 0.95 : 0.32)))));
+                  : (inSubActive ? 1.08 : (inL2Active ? (isDirectStar ? 0.95 : (isNextTierStar ? (denseGalaxy ? 0.42 * crowdDamp : 0.78) : 0.16 * crowdDamp)) : (isL3Focus ? 1.18 : (inQuery ? 1.20 : (inFocusSys ? (sys.focusRole === 'near' ? 0.58 : 1.02) : 0.32)))));
                 const energy = (isAiTarget ? baseEnergy * (0.95 + slowBreath * 0.52) : baseEnergy) * bloomG;
 
                 const opticalDiameter = sys.size * (
                   isL1
                     ? ((!denseGalaxy || isTopRep || isAiTarget) ? 2.7 : 1.35)
-                    : (inSubActive ? 6.8 : (inL2Active ? (isDirectStar ? 5.6 : (isNextTierStar ? (denseGalaxy ? 2.2 : 3.1) : 1.35)) : (isL3Focus ? 8.0 : (inQuery ? 7.0 : (inFocusSys ? 4.4 : 2.6)))))
+                    : (inSubActive ? 6.8 : (inL2Active ? (isDirectStar ? 5.6 : (isNextTierStar ? (denseGalaxy ? 2.2 : 3.1) : 1.35)) : (isL3Focus ? 8.0 : (inQuery ? 7.0 : (inFocusSys ? (sys.focusRole === 'near' ? 3.0 : 5.2) : 2.6)))))
                 ) * (isAiTarget ? (1.0 + slowBreath * 0.18) : 1.0);
 
                 // 相机贴近恒星时自动收敛辉光，避免整屏过曝
@@ -4077,21 +4313,23 @@
               setInnerShellArcUniforms(arc.mesh.material, arc.fromSys.currentPos, arc.toSys.currentPos, arc.shellR);
               arc.mesh.material.uniforms.uTime.value = t;
               const dimRed = (hasQuery && !state.queryIds.includes(arc.fromSys.id)) || (isL3orL4 && state.activeSystem !== arc.fromSys);
-              arc.mesh.material.uniforms.uOpacity.value = (dimRed ? 0.18 : 0.90) * redVis;
+              const offFocus = inFocus && !(state.focus.sysSet.has(arc.fromSys) && state.focus.sysSet.has(arc.toSys));
+              arc.mesh.material.uniforms.uOpacity.value = offFocus ? 0.0 : (dimRed ? 0.18 : 0.90) * redVis;
             });
 
             // 6) 更新查询前景定向光流弧
             queryArcObjects.forEach((qa) => {
               const pA = qa.a.currentPos;
               const pB = qa.b.currentPos;
-              const c1 = pA.clone().lerp(pB, 0.33).normalize().multiplyScalar(R0 + 1.2);
-              const c2 = pA.clone().lerp(pB, 0.67).normalize().multiplyScalar(R0 + 1.2);
+              const lift = qa.focus ? R0 + FOCUS.lift + 0.10 + 0.06 * pA.distanceTo(pB) : R0 + 1.2;
+              const c1 = pA.clone().lerp(pB, 0.33).normalize().multiplyScalar(lift);
+              const c2 = pA.clone().lerp(pB, 0.67).normalize().multiplyScalar(lift);
               qa.mesh.material.uniforms.uStart.value.copy(pA);
               qa.mesh.material.uniforms.uCtrl1.value.copy(c1);
               qa.mesh.material.uniforms.uCtrl2.value.copy(c2);
               qa.mesh.material.uniforms.uEnd.value.copy(pB);
               qa.mesh.material.uniforms.uTime.value = t;
-              qa.mesh.material.uniforms.uOpacity.value = qa.focus ? 0.55 : 0.90;
+              qa.mesh.material.uniforms.uOpacity.value = qa.focus ? qa.op : 0.90;
             });
 
             // 7) 更新赤道 AI 舰队环带、巡航飞船与弯曲作业光束
@@ -4135,7 +4373,7 @@
               ship.beamArc.material.uniforms.uCtrl2.value.copy(c2);
               ship.beamArc.material.uniforms.uEnd.value.copy(targetPos);
               ship.beamArc.material.uniforms.uTime.value = t;
-              const dimBeam = isL3orL4 && state.activeSystem !== ship.targetSys;
+              const dimBeam = (isL3orL4 && state.activeSystem !== ship.targetSys) || (inFocus && !state.focus.sysSet.has(ship.targetSys));
               ship.beamArc.material.uniforms.uOpacity.value = dimBeam ? 0.16 : (0.58 + slowBreath * 0.34);
             });
 

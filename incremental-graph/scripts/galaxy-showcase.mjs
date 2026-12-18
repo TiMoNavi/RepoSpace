@@ -212,11 +212,37 @@ export function buildShowcase() {
   }
 
   const pick = (g, n) => systemsByGalaxy.get(g).slice(0, n).map((s) => s.id);
+  // 恒星级关系：容器间的连线展开到两侧的代表恒星（容器 → 它的第一颗叶子恒星），再补一条手写的跨星系主链路
+  const firstStar = new Map();
+  const walk = (node) => {
+    const leaf = (node.systems && node.systems[0]) ? node.systems[0].id : null;
+    let rep = leaf;
+    for (const g of node.groups || []) { const r = walk(g); if (!rep) rep = r; }
+    firstStar.set(node.id, rep);
+    return rep;
+  };
+  clustersDef.forEach(walk);
+  const sysByName = new Map(allSystems.map((s) => [s.name, s.id]));
+  const starDir = new Map();
+  const addStar = (a, b, w) => {
+    const x = firstStar.get(a) || a, y = firstStar.get(b) || b;
+    if (!x || !y || x === y) return;
+    starDir.set(`${x}>${y}`, (starDir.get(`${x}>${y}`) || 0) + w);
+  };
+  for (const c of clustersDef) for (const list of Object.values(c.containerLinks)) for (const [a, b, w] of list) addStar(a, b, w);
+  for (const [a, b, w] of GALAXY_LINKS) addStar(galIds.get(a), galIds.get(b), w);
+  [['router', 'sessionGuard', 8], ['router', 'checkoutFlow', 12], ['rateLimiter', 'redisClient', 6], ['checkoutFlow', 'inventoryService', 10],
+    ['checkoutFlow', 'priceCalculator', 9], ['checkoutFlow', 'paymentGateway', 11], ['paymentGateway', 'riskScore', 7],
+    ['paymentGateway', 'ledger', 6], ['checkoutFlow', 'orderRepository', 9], ['inventoryService', 'checkoutFlow', 3],
+    ['ledger', 'orderRepository', 4], ['orderQuery', 'orderRepository', 5], ['searchApi', 'ranker', 6], ['recommender', 'featureStore', 5]]
+    .forEach(([a, b, w]) => { const x = sysByName.get(a), y = sysByName.get(b); if (x && y) addStar(x, y, w); });
+  const starLinks = [...starDir.entries()].map(([k, w]) => { const [a, b] = k.split('>'); return [a, b, w]; });
   const liveDataset = {
     label: `层次展示 (${allSystems.length} 恒星)`,
     initialAgents: 2,
     clustersDef,
     galaxyLinks: GALAXY_LINKS.map(([a, b, w]) => [galIds.get(a), galIds.get(b), w]),
+    starLinks,
     redViolations: [
       { from: checkout.id, to: 'sys-blackhole', shellIdx: 0, reason: '双向循环依赖', label: '双向循环依赖' },
     ],
