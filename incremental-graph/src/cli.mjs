@@ -554,7 +554,8 @@ function startServer(onShutdown = () => {}) {
         pendingSemanticReviews,
         pendingPlanProposals,
         workspace: workspaceStore.summary(),
-        oneLiner: latestExplanation?.oneLiner || null,
+        // Computed here when the first update has not produced one yet, so the dashboard never waits on it.
+        oneLiner: (latestExplanation || (index.graph ? await refreshExplanation() : null))?.oneLiner || null,
         driftSummary: driftOverlays.summary,
         driftAlerts: driftOverlays.activeAlerts,
         activeWatches: watchlistStore.contextSummary(index.graph, driftOverlays),

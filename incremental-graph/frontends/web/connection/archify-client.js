@@ -31,7 +31,13 @@
         cache: 'no-store',
         ...init,
       });
-      const payload = await response.json();
+      const text = await response.text();
+      let payload;
+      try { payload = JSON.parse(text); } catch {
+        // Say WHICH request came back as a web page: it is nearly always a port that is not serving this project's latest backend.
+        const kind = /^\s*<(!doctype|html)/i.test(text) ? '网页（HTML）' : '非 JSON 内容';
+        throw new Error(`${pathname} 返回了${kind}而不是 JSON（HTTP ${response.status}）：多半是这个端口上跑的不是本项目最新的后端，请重启后端后刷新页面`);
+      }
       return { ok: response.ok, status: response.status, data: payload, response };
     }
 

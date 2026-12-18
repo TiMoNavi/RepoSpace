@@ -322,6 +322,8 @@ function fileEdgePairs(graph, files) {
 export function buildFunctionalArchitecture(graph, options = {}) {
   const { features = [], understanding = null, evidence = null, projectName = '' } = options;
   const view = normalizeUnderstanding(understanding);
+  // Every cited file's line count in one git process, before the first citation asks for it.
+  evidence?.prefetchLines?.([...graph.files.keys()].map(file => evidence.repoPath(file)));
   const byModule = filesByModule(graph);
   const degrees = moduleDegrees(graph);
   const moduleIds = [...graph.modules.keys()].sort();

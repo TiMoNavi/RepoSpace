@@ -911,6 +911,20 @@ export class IncrementalIndex {
     try { return await this.#spawnRenderer(type, input, output); }
     catch (error) { firstError = error; }
 
+    // Source evidence is optional garnish: when the renderer rejects it (an odd remote, a revision that
+    // cannot be read), the diagram is still worth showing without it.
+    if (this.evidenceRoot || diagram.meta?.repository) {
+      const bare = JSON.parse(JSON.stringify(diagram, (key, value) => (key === 'sources' ? undefined : value)));
+      if (bare.meta) delete bare.meta.repository;
+      const bareInput = input.replace(/\.json$/, '') + '.bare.json';
+      try {
+        fs.writeFileSync(bareInput, JSON.stringify(bare, null, 2) + '\n');
+        await renderArchifyHtml(type, bareInput, output, { repoRoot: null });
+        console.error(`Archify ${type} rendered without source evidence: ${String(firstError.message || firstError).split('\n')[0].slice(0, 160)}`);
+        return;
+      } catch { /* fall through to thinning the connections */ } finally { fs.rmSync(bareInput, { force: true }); }
+    }
+
     const connections = Array.isArray(diagram.connections) ? diagram.connections : [];
     for (const keep of [Math.ceil(connections.length / 2), 12, 6, 0]) {
       if (keep >= connections.length) continue;

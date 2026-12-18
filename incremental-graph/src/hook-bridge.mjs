@@ -21,7 +21,7 @@ async function resolveBaseUrl(projectRoot) {
   if (process.env.ARCHIFY_PORT) candidates.push(Number(process.env.ARCHIFY_PORT));
   for (const port of [...new Set(candidates)].filter(Number.isInteger)) {
     try {
-      const health = await fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(400) }).then(r => (r.ok ? r.json() : null));
+      const health = await fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(Number(process.env.ARCHIFY_HOOK_HEALTH_MS) || 400) }).then(r => (r.ok ? r.json() : null));
       if (health && (!health.projectRoot || samePath(health.projectRoot, projectRoot))) return `http://127.0.0.1:${port}`;
     } catch { /* try next */ }
   }

@@ -31,7 +31,7 @@ function fakeWatcher(projectRoot, hint) {
 
 function runBridge(env, payload) {
   return new Promise(resolve => {
-    const child = spawn(process.execPath, [path.join(appRoot, 'src', 'hook-bridge.mjs'), 'UserPromptSubmit'], { env: { ...process.env, ...env } });
+    const child = spawn(process.execPath, [path.join(appRoot, 'src', 'hook-bridge.mjs'), 'UserPromptSubmit'], { env: { ...process.env, ARCHIFY_HOOK_HEALTH_MS: '5000', ...env } });  // a loaded CI box must not turn the 400 ms probe into a skipped hint
     let out = '';
     child.stdout.on('data', c => { out += c; });
     child.on('close', code => resolve({ code, out }));

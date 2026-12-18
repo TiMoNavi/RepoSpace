@@ -144,12 +144,23 @@ rsDriftRed.href = withApi('/reviews');
 rsDriftLight.href = withApi('/reviews');
 rsProposals.href = withApi('/reviews');
 
+// A request that comes back as a web page (a wrong port, a backend that was not restarted) must say which one.
+async function readJson(response) {
+  const text = await response.text();
+  try { return JSON.parse(text); } catch {
+    const kind = /^\s*<(!doctype|html)/i.test(text) ? '网页（HTML）' : '非 JSON 内容';
+    let where = response.url;
+    try { where = new URL(response.url).pathname; } catch { /* keep the raw url */ }
+    throw new Error(`${where} 返回了${kind}而不是 JSON（HTTP ${response.status}）：多半是这个端口上跑的不是本项目最新的后端，请重启后端后刷新页面`);
+  }
+}
 async function refreshRepoSpaceStatus() {
   try {
     const res = await fetch(apiUrl('/api/status'), { cache: 'no-store' });
     if (!res.ok) return;
-    const data = await res.json();
+    const data = await readJson(res);
     if (data.oneLiner) rsOneLiner.textContent = data.oneLiner;
+    else if (rsOneLiner.textContent.startsWith('正在加载')) rsOneLiner.textContent = '一句话解释暂时没有：代码索引还在建立，稍后会自动出现。';
     const branch = data.workspace?.branch;
     if (branch) { rsBranch.hidden = false; rsBranch.textContent = '分支 ' + branch; }
     const redCount = data.driftSummary?.alert || 0;
@@ -164,7 +175,9 @@ async function refreshRepoSpaceStatus() {
     const watchCount = Array.isArray(data.activeWatches) ? data.activeWatches.length : 0;
     rsWatches.hidden = watchCount === 0;
     if (watchCount > 0) rsWatches.textContent = '重点关注 ' + watchCount;
-  } catch { /* ignore */ }
+  } catch {
+    if (rsOneLiner.textContent.startsWith('正在加载')) rsOneLiner.textContent = '连不上后端（/api/status 没有响应），请确认后端还在运行。';
+  }
 }
 if (API_BASE) {
   apiBadge.hidden = false;
@@ -352,7 +365,7 @@ async function openEvent(event) {
     }
   }
   const response = await fetch(apiUrl('/api/history/' + encodeURIComponent(event.id)), { cache: 'no-store' });
-  const full = await response.json();
+  const full = await readJson(response);
   const chart = full.diagrams?.find(item => item.id === targetChartId);
   if (selectedEvent === event.id && chart?.afterUrl) {
     frame.src = apiUrl(chart.afterUrl);
@@ -390,7 +403,7 @@ async function refreshAiBadge() {
   try {
     const res = await fetch(apiUrl('/api/understanding'), { cache: 'no-store' });
     if (!res.ok) { aiBadge.hidden = true; return; }
-    const info = await res.json();
+    const info = await readJson(res);
     aiBadge.hidden = false;
     aiBadge.classList.remove('ai-ready', 'ai-warn', 'ai-off');
     if (!info.enabled) {
@@ -420,7 +433,7 @@ async function loadTurnStatus() {
     if (res.status === 404) {
       const stRes = await fetch(apiUrl('/api/status'), { cache: 'no-store' });
       if (stRes.ok) {
-        const st = await stRes.json();
+        const st = await readJson(stRes);
         if (st.turnStatus || st.turns || st.syncMode) {
           applyTurnStatus(st.turnStatus || st.turns || { syncMode: st.syncMode });
         }
@@ -428,7 +441,7 @@ async function loadTurnStatus() {
       return;
     }
     if (!res.ok) return;
-    const data = await res.json();
+    const data = await readJson(res);
     applyTurnStatus(data.status || data);
   } catch {
     // Optional turn endpoint; keep dashboard functional if unavailable
@@ -446,7 +459,7 @@ syncModeSelect.onchange = async () => {
       });
       if (res.status === 404) continue;
       if (res.ok) {
-        const payload = await res.json();
+        const payload = await readJson(res);
         applyTurnStatus(payload.status || payload);
         status.textContent = '已切换为：' + (syncLabels[mode] || mode);
       }
@@ -470,7 +483,7 @@ syncFlushBtn.onclick = async () => {
       return;
     }
     if (res.ok) {
-      const payload = await res.json();
+      const payload = await readJson(res);
       if (payload.status) applyTurnStatus(payload.status);
       status.textContent = '已立即同步暂存变更';
     }
@@ -505,7 +518,7 @@ async function loadBlueprintAlignment() {
       blueprintStatus.textContent = '当前后端尚未暴露 /api/blueprints/alignment 或暂无规划态蓝图。';
       return;
     }
-    const data = await res.json();
+    const data = await readJson(res);
     if (reqId !== blueprintRequestSerial) return;
     if (!res.ok) throw new Error(data.error || '读取蓝图对照失败');
     blueprintContent.replaceChildren();
@@ -591,7 +604,7 @@ document.querySelector('#blueprint-refresh').onclick = () => loadBlueprintAlignm
 
 async function refreshCatalog(preferredView = active) {
   const response = await fetch(apiUrl('/api/catalog'), { cache: 'no-store' });
-  const catalog = await response.json();
+  const catalog = await readJson(response);
   diagrams = catalog.diagrams || [];
   nav.replaceChildren();
   for (const item of diagrams) {
@@ -613,8 +626,8 @@ async function load() {
     fetch(apiUrl('/api/catalog'), { cache: 'no-store' }),
     fetch(apiUrl('/api/history?limit=100&includeBaseline=1'), { cache: 'no-store' }),
   ]);
-  const catalog = await catalogResponse.json();
-  const historyValue = await historyResponse.json();
+  const catalog = await readJson(catalogResponse);
+  const historyValue = await readJson(historyResponse);
   diagrams = catalog.diagrams || [];
   events = (historyValue.events || []).filter(item => !item.isBaseline && item.id !== 'baseline');
   baselineEvent = historyValue.baseline || (historyValue.events || []).find(item => item.isBaseline || item.id === 'baseline') || null;
@@ -703,7 +716,7 @@ async function refreshHistoryEvents() {
   try {
     const response = await fetch(apiUrl('/api/history?limit=100&includeBaseline=1'), { cache: 'no-store' });
     if (!response.ok) return;
-    const value = await response.json();
+    const value = await readJson(response);
     events = (value.events || []).filter(item => !item.isBaseline && item.id !== 'baseline');
     drawTimeline();
   } catch { /* keep the timeline as it was */ }
@@ -715,7 +728,7 @@ async function loadDriftTrack() {
   try {
     const response = await fetch(apiUrl('/api/drift/timeline?limit=12'), { cache: 'no-store' });
     if (!response.ok) return;
-    const { events: steps = [] } = await response.json();
+    const { events: steps = [] } = await readJson(response);
     driftTrack.replaceChildren();
     driftTrack.hidden = !steps.length;
     for (const step of steps.slice(-8)) {
