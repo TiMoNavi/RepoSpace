@@ -316,7 +316,15 @@ export class WorkspaceStore {
     } catch (error) {
       if (error.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error;
     }
-    const mergedForbidden = [...(spec.rules?.forbidden || []), ...fileRules.forbidden];
+    // `branches/default.md` holds the rules every branch shares; a branch spec adds to them, it does not replace them.
+    // (Otherwise writing a spec for `main` would silently switch the team's layer rules off on main.)
+    let shared = { forbidden: [], layers: [] };
+    const sharedFile = this.branchSpecPath('default');
+    if (branchInfo.branchSlug !== 'default' && fs.existsSync(sharedFile)) {
+      try { shared = parseBranchSpecMarkdown(fs.readFileSync(sharedFile, 'utf8'), { branch: 'default', branchSlug: 'default', filePath: 'default.md' }).rules; }
+      catch { /* an unreadable shared spec adds nothing */ }
+    }
+    const mergedForbidden = [...(shared.forbidden || []), ...(spec.rules?.forbidden || []), ...fileRules.forbidden];
     const seenForbidden = new Set();
     const forbidden = mergedForbidden.filter(rule => {
       if (!rule?.from || !rule?.to) return false;
@@ -325,7 +333,7 @@ export class WorkspaceStore {
       seenForbidden.add(key);
       return true;
     });
-    const layers = fileRules.layers.length ? fileRules.layers : (spec.rules?.layers || []);
+    const layers = fileRules.layers.length ? fileRules.layers : (spec.rules?.layers?.length ? spec.rules.layers : (shared.layers || []));
     return { forbidden, layers, strictLayers: fileRules.strictLayers };
   }
 

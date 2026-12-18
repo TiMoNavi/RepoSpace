@@ -423,3 +423,23 @@ test('the ideal architecture shipped with this repo is a valid Archify diagram a
     await fs.rm(scratch, { recursive: true, force: true });
   }
 });
+
+
+test('rules in branches/default.md apply on every branch, a branch spec adds to them instead of replacing them', async () => {
+  const { WorkspaceStore } = await import('../src/lib/workspace-store.mjs');
+  const scratch = await fs.mkdtemp(path.join(os.tmpdir(), 'shared-rules-'));
+  try {
+    const branches = path.join(scratch, '.repospace', 'branches');
+    await fs.mkdir(branches, { recursive: true });
+    await fs.writeFile(path.join(branches, 'default.md'), '# 共享\n\n## 规则\n- 禁止依赖: ui -> data : 共享规则\n');
+    await fs.writeFile(path.join(branches, 'main.md'), '# main 的说明\n\n## 规则\n- 禁止依赖: api -> ui : main 自己的规则\n');
+    const store = new WorkspaceStore({ projectRoot: scratch });
+    const main = store.readRules({ branch: 'main', branchSlug: 'main' }).forbidden.map(r => `${r.from}->${r.to}`).sort();
+    assert.deepEqual(main, ['api->ui', 'ui->data'], 'main keeps the shared rule and adds its own');
+    const other = store.readRules({ branch: 'feature-x', branchSlug: 'feature-x' }).forbidden.map(r => `${r.from}->${r.to}`);
+    assert.deepEqual(other, ['ui->data'], 'a branch with no spec of its own still gets the shared rules');
+    assert.equal(store.readRules({ branch: 'default', branchSlug: 'default' }).forbidden.length, 1, 'no duplicates on default itself');
+  } finally {
+    await fs.rm(scratch, { recursive: true, force: true });
+  }
+});
