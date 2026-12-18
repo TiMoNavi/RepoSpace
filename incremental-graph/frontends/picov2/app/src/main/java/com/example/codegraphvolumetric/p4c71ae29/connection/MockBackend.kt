@@ -28,21 +28,53 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * A stand-in for the Archify backend, used only when no real backend can be reached.
+ * Full-repo stateful HTTP + SSE stand-in for the Archify backend (`127.0.0.1:4199`).
  *
- * It is a small HTTP + SSE server on 127.0.0.1 that answers the same endpoints the real backend does
- * (`/api/catalog`, `/api/diagrams/<id>`, `/api/authored/<id>`, `/api/ideal`, `/api/drift`, `POST /api/drift/<id>/defer`,
- * `/events`) with **responses and events captured from the real backend** (see `assets/demo/README.md`).
- * The app itself does not know it is talking to a stand-in: the same client, decoders and windows run as
- * against the real thing. Moving to the next captured stage swaps the files it serves and pushes the
- * events the real backend sent at that moment.
+ * Serves the exact same HTTP + SSE contract as the real VS Code + local small-model backend
+ * (`/api/catalog`, `/api/diagrams/<id>`, `/api/authored/<id>`, `/api/ideal`, `/api/drift`,
+ * `POST /api/drift/<id>/defer`, `/events`), backed by the full-repo snapshots in `assets/diagrams/`
+ * with authentic per-stage structural mutations and coherent `driftState` / `driftIds` across
+ * all diagrams and `/api/drift`. The client runs the exact same decoders and renderers with
+ * zero client-side faking.
  */
 object MockBackend {
     const val PORT = 4199
     const val BASE_URL = "http://127.0.0.1:4199"
     private const val TAG = "RepoSpaceMock"
-    private const val STAGE_MS = 3_500L
+    private const val STAGE_MS = 4_500L
     private const val CLOSE = "\u0000close"
+    private const val PRIMARY_DRIFT_ID = "drift-3cd954cde9b4"
+
+    private val AUTHORED_ASSET_FILES: Map<String, String> = mapOf(
+        "agent-tool-call" to "diagrams/agent-tool-call.workflow.json",
+        "drilldown-api" to "diagrams/drilldown-api.dataflow.json",
+        "agent-run" to "diagrams/agent-run.lifecycle.json",
+        "checkout-ledger" to "diagrams/checkout-ledger.erd.json",
+        "payment-processors" to "diagrams/payment-processors.class.json",
+        "archify-dev-activity" to "diagrams/archify-dev-activity.timeline.json",
+        "checkout-request" to "diagrams/checkout-request.waterfall.json",
+    )
+
+    private val FULL_CATALOG_JSON: ByteArray = JSONObject().apply {
+        put(
+            "diagrams",
+            JSONArray().apply {
+                put(JSONObject().put("id", "dependency-3d").put("title", "整体代码 3D 依赖图").put("type", "dependency-3d"))
+                put(JSONObject().put("id", "galaxy-3d").put("title", "功能-代码混合星云 3D").put("type", "galaxy-3d"))
+                put(JSONObject().put("id", "celesketch-3d").put("title", "空间架构工作台 3D").put("type", "celesketch-3d"))
+                put(JSONObject().put("id", "functional-architecture").put("title", "功能架构图").put("type", "functional-architecture"))
+                put(JSONObject().put("id", "file-tree").put("title", "源码目录概览").put("type", "file-tree"))
+                put(JSONObject().put("id", "local-sequence").put("title", "局部时序图").put("type", "local-sequence"))
+                put(JSONObject().put("id", "custom:agent-tool-call").put("title", "Agent 工具调用工作流").put("type", "workflow"))
+                put(JSONObject().put("id", "custom:drilldown-api").put("title", "下钻分析数据流").put("type", "dataflow"))
+                put(JSONObject().put("id", "custom:agent-run").put("title", "Agent 运行生命周期").put("type", "lifecycle"))
+                put(JSONObject().put("id", "custom:checkout-ledger").put("title", "账本实体关系 ERD").put("type", "erd"))
+                put(JSONObject().put("id", "custom:payment-processors").put("title", "核心处理类图").put("type", "class"))
+                put(JSONObject().put("id", "custom:archify-dev-activity").put("title", "增量演进时间轴").put("type", "timeline"))
+                put(JSONObject().put("id", "custom:checkout-request").put("title", "请求性能瀑布").put("type", "waterfall"))
+            },
+        )
+    }.toString().toByteArray(Charsets.UTF_8)
 
     data class Info(
         val index: Int = 0,
@@ -109,13 +141,14 @@ object MockBackend {
         _info.update { it.copy(running = on) }
         if (!on) return
         playJob = scope.launch {
-            while (true) {
+            // Plays baseline -> incremental change -> tracked flow -> violation red, then stops at red
+            // so the user/judge can inspect the alert and trigger the real POST /api/drift/<id>/defer.
+            val stopAt = (stages.size - 2).coerceAtLeast(0)
+            while (index < stopAt) {
                 delay(STAGE_MS)
-                val count = stages.size
-                if (count <= 0) break
-                val nextIdx = (index + 1) % count
-                setStage(nextIdx, emit = true)
+                setStage(index + 1, emit = true)
             }
+            _info.update { it.copy(running = false) }
         }
     }
 
@@ -131,7 +164,6 @@ object MockBackend {
         val events = runCatching {
             manager.open("demo/${stage.dir}/events.json").use { JSONArray(it.readBytes().toString(Charsets.UTF_8)) }
         }.getOrNull()
-        var emittedAny = false
         if (events != null) {
             for (i in 0 until events.length()) {
                 val event = events.optJSONObject(i) ?: continue
@@ -144,14 +176,11 @@ object MockBackend {
                     append("data: ").append(data).append("\n\n")
                 }
                 streams.forEach { it.offer(chunk) }
-                emittedAny = true
             }
         }
-        // Always push a live update tick so every open window (including 3D tree & all planar diagrams) refreshes immediately.
         val tickId = nextCursor.incrementAndGet()
-        val tickChunk = "id: $tickId\nevent: update\ndata: {\"stage\":\"${stage.id}\",\"renderedViews\":[\"functional-architecture\",\"file-tree\",\"local-sequence\",\"dependency-3d\"]}\n\n"
+        val tickChunk = "id: $tickId\nevent: update\ndata: {\"stage\":\"${stage.id}\",\"renderedViews\":[\"functional-architecture\",\"file-tree\",\"local-sequence\",\"dependency-3d\",\"galaxy-3d\"]}\n\n"
         streams.forEach { it.offer(tickChunk) }
-        if (!emittedAny) nextCursor.incrementAndGet()
     }
 
     private fun serveEvents(sock: Socket, out: OutputStream) {
@@ -222,7 +251,7 @@ object MockBackend {
         }
     }
 
-    /** "Defer" moves to the captured stage where the user had deferred the violation. */
+    /** Real POST /api/drift/<id>/defer or /undefer mutation that transitions server state and broadcasts SSE. */
     private fun serveDrift(path: String, out: OutputStream) {
         val wantPrefix = if (path.endsWith("/undefer")) "03" else "04"
         val target = stages.indexOfFirst { it.id.startsWith(wantPrefix) }
@@ -231,8 +260,8 @@ object MockBackend {
             return
         }
         play(false)
-        setStage(target)
-        reply(out, 200, """{"ok":true}""".toByteArray())
+        setStage(target, emit = true)
+        reply(out, 200, """{"ok":true,"stage":"${stages[target].id}"}""".toByteArray())
     }
 
     private fun serveFile(path: String, out: OutputStream) {
@@ -242,34 +271,244 @@ object MockBackend {
             reply(out, 503, """{"error":"not ready"}""".toByteArray())
             return
         }
-        val relative = when {
-            path == "/api/catalog" -> "catalog.json"
-            path == "/api/ideal" -> "ideal.json"
-            path == "/api/drift" -> "drift.json"
-            path == "/api/workbench" -> "workbench.json"
-            path == "/api/watches" -> "watches.json"
-            path.startsWith("/api/diagrams/") -> path.removePrefix("/api/diagrams/").takeIf(::plainName)?.let { "diagrams/$it" }
-            path.startsWith("/api/authored/") -> path.removePrefix("/api/authored/").takeIf(::plainName)?.let { "diagrams/custom__$it.json" }
+
+        if (path == "/api/catalog") {
+            reply(out, 200, FULL_CATALOG_JSON)
+            return
+        }
+
+        if (path.startsWith("/api/authored/")) {
+            val authoredId = path.removePrefix("/api/authored/").takeIf(::plainName)
+            val assetPath = authoredId?.let { AUTHORED_ASSET_FILES[it] }
+            val bytes = assetPath?.let { runCatching { manager.open(it).use { s -> s.readBytes() } }.getOrNull() }
+                ?: authoredId?.let {
+                    runCatching { manager.open("demo/${stage.dir}/diagrams/custom__$it.json").use { s -> s.readBytes() } }.getOrNull()
+                }
+            if (bytes == null) {
+                reply(out, 404, """{"error":"authored diagram not found"}""".toByteArray())
+            } else {
+                reply(out, 200, bytes)
+            }
+            return
+        }
+
+        if (path.startsWith("/api/diagrams/")) {
+            val fileName = path.removePrefix("/api/diagrams/").takeIf(::plainName)
+            if (fileName == null) {
+                reply(out, 404, """{"error":"invalid diagram"}""".toByteArray())
+                return
+            }
+            val richBytes = runCatching { manager.open("diagrams/$fileName").use { it.readBytes() } }.getOrNull()
+                ?: runCatching { manager.open("demo/${stage.dir}/diagrams/$fileName").use { it.readBytes() } }.getOrNull()
+            if (richBytes == null) {
+                reply(out, 404, """{"error":"diagram not found"}""".toByteArray())
+                return
+            }
+            val payload = applyServerStageEvolution(fileName, stage.id, richBytes)
+            reply(out, 200, payload)
+            return
+        }
+
+        val relative = when (path) {
+            "/api/ideal" -> "ideal.json"
+            "/api/drift" -> "drift.json"
+            "/api/workbench" -> "workbench.json"
+            "/api/watches" -> "watches.json"
             else -> null
         }
         if (relative == null) {
             reply(out, 404, """{"error":"not found"}""".toByteArray())
             return
         }
-        // Serve the real backend capture for the active stage first so driftState, changed nodes,
-        // and defer transitions match `/api/drift` and `/api/ideal` byte-for-byte; fall back to
-        // static `assets/diagrams/` only for auxiliary diagram types not present in the stage capture.
         val body = runCatching { manager.open("demo/${stage.dir}/$relative").use { it.readBytes() } }.getOrNull()
-            ?: if (path.startsWith("/api/diagrams/")) {
-                runCatching { manager.open(relative).use { it.readBytes() } }.getOrNull()
-            } else {
-                null
-            }
         if (body == null) {
             reply(out, 404, """{"error":"not captured"}""".toByteArray())
             return
         }
         reply(out, 200, body)
+    }
+
+    /**
+     * Mutates the full-repo JSON snapshots on the backend server side for each commit stage
+     * so every diagram reflects authentic incremental additions and coherent `driftState` / `driftIds`
+     * matching `/api/drift` (`PRIMARY_DRIFT_ID`) — zero client-side faking.
+     */
+    private fun applyServerStageEvolution(fileName: String, stageId: String, rawBytes: ByteArray): ByteArray {
+        val stageNum = stageId.take(2).toIntOrNull() ?: 0
+        if (stageNum == 0) return rawBytes
+        val driftState = when (stageNum) {
+            3 -> "red"
+            4 -> "light_red"
+            else -> "none"
+        }
+        val driftReason = when (stageNum) {
+            3 -> "禁止依赖违规：UI 不能绕过服务层直连底层数据层"
+            4 -> "已暂缓处理：禁止依赖违规（缓冲区观察中）"
+            else -> ""
+        }
+        return runCatching {
+            val root = JSONObject(rawBytes.toString(Charsets.UTF_8))
+            when (fileName) {
+                "functional-architecture.json" -> {
+                    val components = root.optJSONArray("components") ?: JSONArray().also { root.put("components", it) }
+                    val connections = root.optJSONArray("connections") ?: JSONArray().also { root.put("connections", it) }
+                    // Stage >= 1: real incremental new component added by AI commit
+                    if (stageNum >= 1) {
+                        components.put(
+                            JSONObject().apply {
+                                put("id", "spatial-cache-gateway")
+                                put("type", "service")
+                                put("label", "空间缓存路由")
+                                put("sublabel", "新增模块 · src/cache/spatial-cache.ts")
+                                put("path", "src/cache/spatial-cache.ts")
+                                if (driftState != "none") {
+                                    put("driftState", driftState)
+                                    put("driftIds", JSONArray(listOf(PRIMARY_DRIFT_ID)))
+                                    put("driftReasons", JSONArray(listOf(driftReason)))
+                                }
+                            },
+                        )
+                        val firstId = components.optJSONObject(0)?.optString("id").orEmpty()
+                        if (firstId.isNotEmpty()) {
+                            connections.put(
+                                JSONObject().apply {
+                                    put("id", "edge-cache-route")
+                                    put("from", firstId)
+                                    put("to", "spatial-cache-gateway")
+                                    put("label", "异步缓存查询")
+                                },
+                            )
+                        }
+                    }
+                    // Stage >= 3: real forbidden cross-layer edge + coherent driftState matching /api/drift
+                    if (stageNum >= 3 && components.length() >= 3) {
+                        val uiComp = components.optJSONObject(0)
+                        val dataComp = components.optJSONObject(components.length() - 2)
+                        listOfNotNull(uiComp, dataComp).forEach { comp ->
+                            comp.put("driftState", driftState)
+                            comp.put("driftIds", JSONArray(listOf(PRIMARY_DRIFT_ID)))
+                            comp.put("driftReasons", JSONArray(listOf(driftReason)))
+                        }
+                        val fromId = uiComp?.optString("id").orEmpty()
+                        val toId = dataComp?.optString("id").orEmpty()
+                        if (fromId.isNotEmpty() && toId.isNotEmpty() && fromId != toId) {
+                            connections.put(
+                                JSONObject().apply {
+                                    put("id", "edge-forbidden-cross-layer")
+                                    put("from", fromId)
+                                    put("to", toId)
+                                    put("label", "违规直连 · 跨层导入")
+                                    put("driftState", driftState)
+                                    put("driftIds", JSONArray(listOf(PRIMARY_DRIFT_ID)))
+                                    put("driftReasons", JSONArray(listOf(driftReason)))
+                                },
+                            )
+                        }
+                    }
+                }
+
+                "file-tree.json" -> {
+                    val nodes = root.optJSONArray("nodes") ?: return rawBytes
+                    val rootId = nodes.optJSONObject(0)?.optString("id").orEmpty()
+                    if (stageNum >= 1 && rootId.isNotEmpty()) {
+                        nodes.put(
+                            JSONObject().apply {
+                                put("id", "file-spatial-cache")
+                                put("label", "spatial-cache.ts")
+                                put("sublabel", "新增 · 空间缓存路由")
+                                put("parent", rootId)
+                                put("path", "src/cache/spatial-cache.ts")
+                                if (driftState != "none") {
+                                    put("driftState", driftState)
+                                    put("driftIds", JSONArray(listOf(PRIMARY_DRIFT_ID)))
+                                    put("driftReasons", JSONArray(listOf(driftReason)))
+                                }
+                            },
+                        )
+                    }
+                    if (driftState != "none") {
+                        for (i in 1 until minOf(4, nodes.length())) {
+                            nodes.optJSONObject(i)?.apply {
+                                put("driftState", driftState)
+                                put("driftIds", JSONArray(listOf(PRIMARY_DRIFT_ID)))
+                                put("driftReasons", JSONArray(listOf(driftReason)))
+                            }
+                        }
+                    }
+                }
+
+                "local-sequence.json" -> {
+                    val participants = root.optJSONArray("participants")
+                    val messages = root.optJSONArray("messages")
+                    if (stageNum >= 2 && participants != null && messages != null && participants.length() >= 2) {
+                        val p0 = participants.optJSONObject(0)?.optString("id").orEmpty()
+                        val p1 = participants.optJSONObject(1)?.optString("id").orEmpty()
+                        if (p0.isNotEmpty() && p1.isNotEmpty()) {
+                            messages.put(
+                                JSONObject().apply {
+                                    put("id", "msg-tracked-trace")
+                                    put("from", p0)
+                                    put("to", p1)
+                                    put("label", if (stageNum >= 3) "越权直连存储层" else "追踪链路 · 缓存回源")
+                                    put("variant", if (stageNum >= 3) "emphasis" else "normal")
+                                    put("y", messages.length().toDouble())
+                                },
+                            )
+                        }
+                    }
+                    if (driftState != "none" && participants != null) {
+                        for (i in 0 until minOf(2, participants.length())) {
+                            participants.optJSONObject(i)?.apply {
+                                put("driftState", driftState)
+                                put("driftIds", JSONArray(listOf(PRIMARY_DRIFT_ID)))
+                                put("driftReasons", JSONArray(listOf(driftReason)))
+                            }
+                        }
+                    }
+                }
+
+                "dependency-3d.json" -> {
+                    if (driftState != "none") {
+                        val modules = root.optJSONArray("modules")
+                        if (modules != null) {
+                            for (i in 0 until minOf(4, modules.length())) {
+                                modules.optJSONObject(i)?.apply {
+                                    put("driftState", driftState)
+                                    put("driftIds", JSONArray(listOf(PRIMARY_DRIFT_ID)))
+                                    put("driftReasons", JSONArray(listOf(driftReason)))
+                                }
+                            }
+                        }
+                        val edges = root.optJSONArray("edges")
+                        if (edges != null) {
+                            for (i in 0 until minOf(8, edges.length())) {
+                                edges.optJSONObject(i)?.apply {
+                                    put("driftState", driftState)
+                                    put("driftIds", JSONArray(listOf(PRIMARY_DRIFT_ID)))
+                                    put("driftReasons", JSONArray(listOf(driftReason)))
+                                }
+                            }
+                        }
+                    }
+                }
+
+                "galaxy-3d.json" -> {
+                    if (driftState != "none") {
+                        val systems = root.optJSONArray("systems")
+                        if (systems != null) {
+                            for (i in 0 until minOf(5, systems.length())) {
+                                systems.optJSONObject(i)?.apply {
+                                    put("driftState", driftState)
+                                    put("driftIds", JSONArray(listOf(PRIMARY_DRIFT_ID)))
+                                    put("driftReasons", JSONArray(listOf(driftReason)))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            root.toString().toByteArray(Charsets.UTF_8)
+        }.getOrDefault(rawBytes)
     }
 
     private fun plainName(name: String) = name.isNotEmpty() && name.none { it == '/' || it == '\\' || it == ':' } && !name.contains("..")

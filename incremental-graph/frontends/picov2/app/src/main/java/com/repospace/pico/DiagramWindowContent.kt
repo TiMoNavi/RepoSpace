@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
@@ -69,7 +71,12 @@ fun DiagramWindowContent(
     var showGrid by remember { mutableStateOf(true) }
     var inspectedNode by remember(spec.id) { mutableStateOf<NodeInspection?>(null) }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    Box(
+        modifier = modifier
+            .width(1280.dp)
+            .height(820.dp)
+            .clipToBounds(),
+    ) {
         // Full-bleed frameless transparent spatial canvas with grid
         if (diagram == null) {
             Box(
@@ -126,15 +133,16 @@ fun DiagramWindowContent(
         ) {
             Row(
                 modifier = Modifier
+                    .widthIn(max = 780.dp)
                     .clip(RoundedCornerShape(28.dp))
                     .backgroundMaterial(true, Material.Thin)
-                    .padding(horizontal = 22.dp, vertical = 9.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    .padding(horizontal = 18.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
                     modifier = Modifier
-                        .size(10.dp)
+                        .size(9.dp)
                         .clip(CircleShape)
                         .background(spec.accent),
                 )
@@ -147,18 +155,18 @@ fun DiagramWindowContent(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = "${spec.badge} · ${catalogState.statusText}",
+                    text = spec.badge,
                     style = PicoTheme.typography.labelMedium,
                     color = PicoTheme.colorScheme.labelSecondary,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
                 if (catalogState.activeDriftState == "red" || catalogState.activeDriftState == "light_red") {
                     Text(
-                        text = if (catalogState.activeDriftState == "red") "● 架构漂移红灯" else "● 已暂缓 (浅红)",
+                        text = if (catalogState.activeDriftState == "red") "● 漂移红灯" else "● 已暂缓",
                         style = PicoTheme.typography.labelMedium,
                         color = if (catalogState.activeDriftState == "red") Color(0xFFFF1E3D) else Color(0xFFFF8A98),
                         fontWeight = FontWeight.Bold,
+                        maxLines = 1,
                     )
                 }
             }
@@ -338,6 +346,7 @@ fun StorySubtitleBanner(
     canDefer: Boolean,
     onDefer: () -> Unit,
     modifier: Modifier = Modifier,
+    maxBannerWidth: androidx.compose.ui.unit.Dp = 760.dp,
 ) {
     val isRed = driftState == "red"
     val isLight = driftState == "light_red"
@@ -356,40 +365,41 @@ fun StorySubtitleBanner(
         isLight -> Color(0xFFFFDCE0)
         else -> Color(0xFFEAF4FF)
     }
-    val shape = RoundedCornerShape(22.dp)
+    val shape = RoundedCornerShape(20.dp)
+    val textMaxWidth = if (canDefer) (maxBannerWidth - 136.dp).coerceAtLeast(320.dp) else (maxBannerWidth - 56.dp).coerceAtLeast(360.dp)
     Row(
         modifier = modifier
-            .widthIn(max = 1140.dp)
+            .widthIn(max = maxBannerWidth)
             .clip(shape)
             .background(bannerBg)
-            .border(width = if (isRed) 2.5.dp else 1.5.dp, color = bannerBorder, shape = shape)
-            .padding(horizontal = 22.dp, vertical = 12.dp)
+            .border(width = if (isRed) 2.dp else 1.2.dp, color = bannerBorder, shape = shape)
+            .padding(horizontal = 18.dp, vertical = 9.dp)
             .semantics { contentDescription = "story_subtitle_banner" },
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier = Modifier
-                .size(12.dp)
+                .size(10.dp)
                 .clip(CircleShape)
                 .background(bannerBorder),
         )
         Column(
-            modifier = Modifier.weight(1f, fill = false),
+            modifier = Modifier.widthIn(max = textMaxWidth),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Text(
                 text = title,
-                fontSize = 20.sp,
+                fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 color = titleColor,
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             if (detail.isNotBlank()) {
                 Text(
                     text = detail,
-                    style = PicoTheme.typography.labelMedium,
+                    style = PicoTheme.typography.labelSmall,
                     color = if (isRed) Color(0xFFFFA8B4) else Color(0xFFB8CCE8),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

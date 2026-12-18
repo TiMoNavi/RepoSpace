@@ -308,7 +308,7 @@ object DiagramCatalogStore {
                 highlightedKeys = emptySet(),
                 newlyAddedKeys = emptySet(),
                 statusText = if (mode == BackendMode.MOCK_JUDGE) {
-                    "正在启动模拟后端 (127.0.0.1:${MockBackend.PORT})…"
+                    "正在启动演示回放（模拟后端，127.0.0.1:${MockBackend.PORT}）…"
                 } else {
                     "正在连接真实后端 (VS Code · 4173)…"
                 },
@@ -325,8 +325,10 @@ object DiagramCatalogStore {
                     candidateBaseUrls = listOf(MockBackend.BASE_URL),
                 )
                 if (started) {
-                    // Start on stage 3 (violation-red) so judges immediately see synchronized red drift, then loop.
-                    MockBackend.setStage(3, emit = false)
+                    // Start at the baseline and play the captured stages in order (baseline -> change -> tracked
+                    // flow -> violation red). Playback stops at the red stage; the user presses 暂缓, which sends the
+                    // real POST /api/drift/<id>/defer, and the next captured stage (light red) is served.
+                    MockBackend.setStage(0, emit = false)
                     MockBackend.play(true)
                     var lastSeenStage = -1
                     mockObserverJob = scope.launch {
@@ -402,7 +404,7 @@ object DiagramCatalogStore {
                 BackendDiagrams.observeLiveUpdates(
                     onConnectionChanged = { connected, baseUrl ->
                         if (connected && _state.value.backendMode == mode) {
-                            val prefix = if (mode == BackendMode.MOCK_JUDGE) "模拟后端在线" else "真实后端在线"
+                            val prefix = if (mode == BackendMode.MOCK_JUDGE) "演示回放 · 模拟后端" else "真实后端在线"
                             _state.update {
                                 it.copy(
                                     isLive = true,
@@ -479,7 +481,7 @@ object DiagramCatalogStore {
             val flashed = computeFlashKeys(enrichedRemote, idealRaw, effectiveChanged) + newlyAdded
 
             val endpoint = BackendDiagrams.activeEndpoint ?: if (mode == BackendMode.MOCK_JUDGE) MockBackend.BASE_URL else "4173"
-            val label = if (mode == BackendMode.MOCK_JUDGE) "模拟后端在线" else "真实后端在线"
+            val label = if (mode == BackendMode.MOCK_JUDGE) "演示回放 · 模拟后端" else "真实后端在线"
             _state.update {
                 it.copy(
                     diagrams = merged,
@@ -567,9 +569,9 @@ object DiagramCatalogStore {
             }
             else -> {
                 if (changedFiles.isNotEmpty()) {
-                    "AI 刚修改了 ${changedFiles.joinToString("、")} → 架构图实时增量同步（符合架构规则）" to stageCaption
+                    "AI 刚修改了 ${changedFiles.first()} → 架构图增量同步" to stageCaption
                 } else {
-                    "架构与规则一致 · 实时监控代码与依赖变更" to stageCaption
+                    "架构与规则一致 · 实时同步中" to stageCaption
                 }
             }
         }

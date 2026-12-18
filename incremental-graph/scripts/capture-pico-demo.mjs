@@ -37,51 +37,181 @@ async function until(fn, what, timeoutMs = 60000) {
   throw new Error('Timed out waiting for ' + what + (last ? ' (' + last.message + ')' : ''));
 }
 
-// ---------------------------------------------------------------- scenario project
+// ---------------------------------------------------------------- realistic multi-tier scenario project
+function makeModuleFile(imports, funcs) {
+  const header = imports.map(([names, from]) => `import { ${names.join(', ')} } from '${from}';`).join('\n');
+  const body = funcs.map(([name, exprLines]) => [
+    `export async function ${name}(ctx: Record<string, unknown> = {}): Promise<Record<string, unknown>> {`,
+    ...exprLines.map(l => `  ${l}`),
+    `}`,
+  ].join('\n')).join('\n\n');
+  return (header ? header + '\n\n' : '') + body + '\n';
+}
+
 const FILES = {
-  'src/data/order-repository.ts': `export async function saveOrder(order: { id: string; items: string[] }): Promise<void> {
-  await Promise.resolve(order);
+  // Tier 3: Infrastructure & Persistence
+  'src/infra/config.ts': makeModuleFile([], [
+    ['loadRuntimeConfig', ['const env = String(ctx.env ?? "prod");', 'return { env, region: "cn-north", maxRetries: 3, timeoutMs: 2500 };']],
+    ['resolveFeatureFlag', ['const key = String(ctx.flag ?? "strict-ledger");', 'return { key, enabled: key.length > 0 };']],
+    ['formatTraceHeader', ['const traceId = String(ctx.traceId ?? "trc-001");', 'return { header: `x-trace-${traceId}` };']],
+  ]),
+  'src/infra/cache-client.ts': makeModuleFile([[['loadRuntimeConfig'], './config.js']], [
+    ['readCacheEntry', ['const cfg = await loadRuntimeConfig(ctx);', 'return { hit: false, region: cfg.region, key: ctx.key ?? "default" };']],
+    ['writeCacheEntry', ['const cfg = await loadRuntimeConfig(ctx);', 'return { written: true, ttlSeconds: 120, env: cfg.env };']],
+    ['invalidatePrefix', ['return { cleared: Number(ctx.count ?? 1) };']],
+  ]),
+  'src/infra/db-pool.ts': makeModuleFile([[['loadRuntimeConfig', 'formatTraceHeader'], './config.js']], [
+    ['acquireConnection', ['const cfg = await loadRuntimeConfig(ctx);', 'const trace = await formatTraceHeader(ctx);', 'return { connId: "pg-main", region: cfg.region, trace: trace.header };']],
+    ['withTransaction', ['const conn = await acquireConnection(ctx);', 'return { txId: `tx-${conn.connId}`, committed: true };']],
+  ]),
+  'src/events/event-bus.ts': makeModuleFile([[['formatTraceHeader'], '../infra/config.js']], [
+    ['publishDomainEvent', ['const trace = await formatTraceHeader(ctx);', 'return { published: true, topic: ctx.topic ?? "orders", trace: trace.header };']],
+    ['enqueueOutboxRecord', ['return { queued: true, partition: 0 };']],
+  ]),
+  'src/events/telemetry.ts': makeModuleFile([[['publishDomainEvent'], './event-bus.js']], [
+    ['recordMetricSpan', ['await publishDomainEvent({ ...ctx, topic: "telemetry.span" });', 'return { recorded: true };']],
+    ['emitSloHeartbeat', ['return { healthy: true, latencyMs: 12 };']],
+  ]),
+  'src/data/order-repository.ts': `import { acquireConnection, withTransaction } from '../infra/db-pool.js';
+import { invalidatePrefix } from '../infra/cache-client.js';
+
+export async function saveOrder(order: { id: string; items: string[]; total?: number }): Promise<{ id: string; persisted: boolean }> {
+  await acquireConnection({ traceId: order.id });
+  await withTransaction({ traceId: order.id });
+  await invalidatePrefix({ count: order.items.length });
+  return { id: order.id, persisted: true };
+}
+
+export async function findOrderById(orderId: string): Promise<{ id: string; status: string }> {
+  await acquireConnection({ traceId: orderId });
+  return { id: orderId, status: 'CONFIRMED' };
+}
+
+export async function appendLedgerEntry(orderId: string, cents: number): Promise<void> {
+  await withTransaction({ traceId: orderId, cents });
 }
 `,
-  'src/service/order-service.ts': `import { saveOrder } from '../data/order-repository.js';
+  'src/data/customer-repository.ts': makeModuleFile([[['acquireConnection'], '../infra/db-pool.js'], [['readCacheEntry', 'writeCacheEntry'], '../infra/cache-client.js']], [
+    ['loadCustomerTier', ['const cached = await readCacheEntry({ key: "tier" });', 'if (!cached.hit) await acquireConnection(ctx);', 'await writeCacheEntry({ key: "tier" });', 'return { tier: "VIP", creditScore: 790 };']],
+    ['loadShippingAddress', ['await acquireConnection(ctx);', 'return { city: "Shanghai", country: "CN", verified: true };']],
+  ]),
+  'src/data/inventory-repository.ts': makeModuleFile([[['withTransaction'], '../infra/db-pool.js']], [
+    ['lockSkuBatch', ['const tx = await withTransaction(ctx);', 'return { locked: true, txId: tx.txId };']],
+    ['releaseSkuBatch', ['const tx = await withTransaction(ctx);', 'return { released: true, txId: tx.txId };']],
+  ]),
+
+  // Tier 2: Core Domain Services
+  'src/risk/auth-guard.ts': makeModuleFile([[['loadCustomerTier'], '../data/customer-repository.js'], [['recordMetricSpan'], '../events/telemetry.js']], [
+    ['verifySessionToken', ['await recordMetricSpan({ step: "auth" });', 'const profile = await loadCustomerTier(ctx);', 'return { valid: true, tier: profile.tier };']],
+    ['evaluateFraudRisk', ['const profile = await loadCustomerTier(ctx);', 'return { passed: Number(profile.creditScore) > 600, score: 12 };']],
+  ]),
+  'src/pricing/promotion-engine.ts': makeModuleFile([[['loadCustomerTier'], '../data/customer-repository.js'], [['readCacheEntry'], '../infra/cache-client.js']], [
+    ['computeTierDiscount', ['await readCacheEntry({ key: "promo" });', 'const customer = await loadCustomerTier(ctx);', 'return { discountRate: customer.tier === "VIP" ? 0.12 : 0.0 };']],
+    ['applyCouponBundle', ['const d = await computeTierDiscount(ctx);', 'return { savingsCents: Math.round(1000 * Number(d.discountRate)) };']],
+  ]),
+  'src/pricing/tax-calculator.ts': makeModuleFile([[['loadShippingAddress'], '../data/customer-repository.js']], [
+    ['calculateRegionalTax', ['const addr = await loadShippingAddress(ctx);', 'return { taxRate: addr.country === "CN" ? 0.06 : 0.08 };']],
+  ]),
+  'src/inventory/reservation-service.ts': makeModuleFile([[['lockSkuBatch', 'releaseSkuBatch'], '../data/inventory-repository.js'], [['publishDomainEvent'], '../events/event-bus.js']], [
+    ['reserveCartInventory', ['const lock = await lockSkuBatch(ctx);', 'await publishDomainEvent({ topic: "inventory.reserved" });', 'return { reservationId: `rsv-${lock.txId}`, ok: true };']],
+    ['rollbackReservation', ['await releaseSkuBatch(ctx);', 'return { rolledBack: true };']],
+  ]),
+  'src/payment/payment-gateway.ts': makeModuleFile([[['evaluateFraudRisk'], '../risk/auth-guard.js'], [['appendLedgerEntry'], '../data/order-repository.js'], [['publishDomainEvent'], '../events/event-bus.js']], [
+    ['authorizePaymentIntent', ['const risk = await evaluateFraudRisk(ctx);', 'if (!risk.passed) throw new Error("risk_rejected");', 'await appendLedgerEntry(String(ctx.orderId ?? "ord-0"), Number(ctx.cents ?? 100));', 'await publishDomainEvent({ topic: "payment.authorized" });', 'return { authCode: "AUTH-9981", settled: true };']],
+  ]),
+  'src/service/order-service.ts': `import { saveOrder, findOrderById } from '../data/order-repository.js';
+import { verifySessionToken } from '../risk/auth-guard.js';
+import { applyCouponBundle } from '../pricing/promotion-engine.js';
+import { calculateRegionalTax } from '../pricing/tax-calculator.js';
+import { reserveCartInventory } from '../inventory/reservation-service.js';
+import { authorizePaymentIntent } from '../payment/payment-gateway.js';
+import { publishDomainEvent } from '../events/event-bus.js';
 
 export async function createOrder(cart: string[]): Promise<{ id: string }> {
+  await verifySessionToken({ items: cart.length });
+  await applyCouponBundle({ items: cart.length });
+  await calculateRegionalTax({});
+  await reserveCartInventory({ items: cart });
   const order = { id: \`ord-\${cart.length}\`, items: cart };
+  await authorizePaymentIntent({ orderId: order.id, cents: cart.length * 1990 });
   await saveOrder(order);
+  await publishDomainEvent({ topic: 'order.created', orderId: order.id });
   return order;
 }
+
+export async function queryOrderSummary(orderId: string): Promise<{ id: string; status: string }> {
+  return findOrderById(orderId);
+}
 `,
-  'src/ui/checkout.ts': `import { createOrder } from '../service/order-service.js';
+
+  // Tier 1: Presentation & Entry Gateways
+  'src/gateway/http-router.ts': makeModuleFile([[['createOrder', 'queryOrderSummary'], '../service/order-service.js'], [['verifySessionToken'], '../risk/auth-guard.js'], [['recordMetricSpan'], '../events/telemetry.js']], [
+    ['handleCheckoutPost', ['await verifySessionToken(ctx);', 'await recordMetricSpan({ route: "POST /checkout" });', 'const created = await createOrder(["sku-pico-4", "sku-pro-strap"]);', 'return { status: 200, orderId: created.id };']],
+    ['handleOrderStatusGet', ['const summary = await queryOrderSummary(String(ctx.orderId ?? "ord-1"));', 'return { status: 200, orderStatus: summary.status };']],
+  ]),
+  'src/ui/cart-presenter.ts': makeModuleFile([[['recordMetricSpan'], '../events/telemetry.js']], [
+    ['formatCartViewModel', ['await recordMetricSpan({ view: "cart" });', 'return { badgeCount: Number(ctx.count ?? 2), currency: "CNY" };']],
+  ]),
+  'src/ui/checkout.ts': `import { createOrder, queryOrderSummary } from '../service/order-service.js';
+import { formatCartViewModel } from './cart-presenter.js';
 
 export async function submitCheckout(cart: string[]): Promise<string> {
+  await formatCartViewModel({ count: cart.length });
   const order = await createOrder(cart);
-  return \`Order \${order.id} confirmed\`;
+  const summary = await queryOrderSummary(order.id);
+  return \`Order \${order.id} (\${summary.status}) confirmed\`;
 }
 `,
 };
 
 const IDEAL = {
   id: 'checkout-ideal',
-  title: '结账系统的理想分层',
+  title: '电商结账系统的理想三层架构',
   diagram: {
     schema_version: 1,
     diagram_type: 'architecture',
-    meta: { title: '结账系统的理想分层', output: 'checkout-ideal.html', locale: 'zh-CN', animation: 'trace', quality_profile: 'standard' },
+    meta: { title: '电商结账系统的理想三层架构', output: 'checkout-ideal.html', locale: 'zh-CN', animation: 'trace', quality_profile: 'standard' },
     layout: { mode: 'auto' },
     components: [
-      { id: 'ui', type: 'frontend', label: '结账界面', explanation: '只负责收集购物车并展示结果，业务一律交给订单服务。' },
-      { id: 'service', type: 'backend', label: '订单服务', explanation: '订单业务规则，是界面与数据层之间唯一的通道。' },
-      { id: 'data', type: 'database', label: '订单数据层', explanation: '只负责订单落库，不被界面直接访问。' },
+      { id: 'ui', type: 'frontend', label: '结账界面', explanation: '负责购物车交互与订单确认展示，严禁绕过业务层直连数据库仓储。' },
+      { id: 'gateway', type: 'api', label: 'API 路由网关', explanation: '统一 HTTP 接入鉴权、限流与请求路由分发。' },
+      { id: 'risk', type: 'security', label: '风控与鉴权', explanation: '校验会话令牌与实时交易反欺诈评分。' },
+      { id: 'service', type: 'backend', label: '订单服务', explanation: '核心订单编排枢纽：串联风控、定价、锁库、支付与持久化。' },
+      { id: 'pricing', type: 'domain', label: '定价与促销引擎', explanation: '计算会员等级折扣、优惠券叠加与区域税费。' },
+      { id: 'inventory', type: 'service', label: '库存履约服务', explanation: '管理 SKU 批次预占锁库与超时回滚释放。' },
+      { id: 'payment', type: 'external', label: '支付清算网关', explanation: '对接外部支付渠道预授权并记录资金流水账本。' },
+      { id: 'data', type: 'database', label: '订单数据层', explanation: '封装订单、客户与库存核心表读写事务，仅允许领域服务层调用。' },
+      { id: 'events', type: 'service', label: '审计与事件总线', explanation: '领域事件异步投递、Outbox 消息队列与全链路遥测埋点。' },
+      { id: 'infra', type: 'store', label: '连接池与缓存底座', explanation: '提供数据库连接池事务、分布式缓存与运行时配置中心。' },
     ],
     connections: [
-      { id: 'c1', from: 'ui', to: 'service', label: '提交订单' },
-      { id: 'c2', from: 'service', to: 'data', label: '保存订单' },
+      { id: 'c1', from: 'ui', to: 'service', label: '提交结账单' },
+      { id: 'c2', from: 'gateway', to: 'service', label: '路由转发' },
+      { id: 'c3', from: 'gateway', to: 'risk', label: '令牌鉴权' },
+      { id: 'c4', from: 'service', to: 'risk', label: '风控校验' },
+      { id: 'c5', from: 'service', to: 'pricing', label: '优惠与税费' },
+      { id: 'c6', from: 'service', to: 'inventory', label: '预占锁库' },
+      { id: 'c7', from: 'service', to: 'payment', label: '支付预授权' },
+      { id: 'c8', from: 'service', to: 'data', label: '订单落库' },
+      { id: 'c9', from: 'pricing', to: 'data', label: '客户等级查询' },
+      { id: 'c10', from: 'inventory', to: 'data', label: '库存事务' },
+      { id: 'c11', from: 'payment', to: 'data', label: '账本记账' },
+      { id: 'c12', from: 'service', to: 'events', label: '发布订单事件' },
+      { id: 'c13', from: 'data', to: 'infra', label: '连接池与缓存' },
+      { id: 'c14', from: 'events', to: 'infra', label: '追踪上下文' },
     ],
   },
   bindings: {
     ui: { paths: ['src/ui'] },
+    gateway: { paths: ['src/gateway'] },
+    risk: { paths: ['src/risk'] },
     service: { paths: ['src/service'] },
+    pricing: { paths: ['src/pricing'] },
+    inventory: { paths: ['src/inventory'] },
+    payment: { paths: ['src/payment'] },
     data: { paths: ['src/data'] },
+    events: { paths: ['src/events'] },
+    infra: { paths: ['src/infra'] },
   },
 };
 
@@ -114,45 +244,82 @@ const TRACKED_FLOW = {
 // stage edits: real file writes that the real file watcher picks up
 const EDITS = {
   normal: {
-    'src/service/pricing.ts': `export function totalPrice(prices: number[]): number {
-  return prices.reduce((sum, price) => sum + price, 0);
+    'src/service/dynamic-pricing.ts': `import { applyCouponBundle } from '../pricing/promotion-engine.js';
+import { calculateRegionalTax } from '../pricing/tax-calculator.js';
+
+export async function computeFinalSettlement(prices: number[]): Promise<number> {
+  const subtotal = prices.reduce((sum, price) => sum + price, 0);
+  const promo = await applyCouponBundle({ subtotal });
+  const tax = await calculateRegionalTax({ subtotal });
+  return Math.max(0, Math.round((subtotal - Number(promo.savingsCents ?? 0)) * (1 + Number(tax.taxRate ?? 0.06))));
 }
 `,
-    'src/service/order-service.ts': `import { saveOrder } from '../data/order-repository.js';
-import { totalPrice } from './pricing.js';
+    'src/service/order-service.ts': `import { saveOrder, findOrderById } from '../data/order-repository.js';
+import { verifySessionToken } from '../risk/auth-guard.js';
+import { reserveCartInventory } from '../inventory/reservation-service.js';
+import { authorizePaymentIntent } from '../payment/payment-gateway.js';
+import { publishDomainEvent } from '../events/event-bus.js';
+import { computeFinalSettlement } from './dynamic-pricing.js';
 
 export async function createOrder(cart: string[]): Promise<{ id: string; total: number }> {
-  const order = { id: \`ord-\${cart.length}\`, items: cart, total: totalPrice(cart.map(() => 1)) };
+  await verifySessionToken({ items: cart.length });
+  const total = await computeFinalSettlement(cart.map(() => 1990));
+  await reserveCartInventory({ items: cart });
+  const order = { id: \`ord-\${cart.length}\`, items: cart, total };
+  await authorizePaymentIntent({ orderId: order.id, cents: total });
   await saveOrder(order);
+  await publishDomainEvent({ topic: 'order.created', orderId: order.id });
   return order;
+}
+
+export async function queryOrderSummary(orderId: string): Promise<{ id: string; status: string }> {
+  return findOrderById(orderId);
 }
 `,
   },
   sequence: {
-    'src/service/audit.ts': `export async function recordAudit(orderId: string): Promise<void> {
-  await Promise.resolve(orderId);
+    'src/service/compliance-audit.ts': `import { publishDomainEvent } from '../events/event-bus.js';
+
+export async function recordComplianceAudit(orderId: string, totalCents: number): Promise<void> {
+  await publishDomainEvent({ topic: 'compliance.audit', orderId, totalCents });
 }
 `,
-    'src/service/order-service.ts': `import { saveOrder } from '../data/order-repository.js';
-import { totalPrice } from './pricing.js';
-import { recordAudit } from './audit.js';
+    'src/service/order-service.ts': `import { saveOrder, findOrderById } from '../data/order-repository.js';
+import { verifySessionToken } from '../risk/auth-guard.js';
+import { reserveCartInventory } from '../inventory/reservation-service.js';
+import { authorizePaymentIntent } from '../payment/payment-gateway.js';
+import { publishDomainEvent } from '../events/event-bus.js';
+import { computeFinalSettlement } from './dynamic-pricing.js';
+import { recordComplianceAudit } from './compliance-audit.js';
 
 export async function createOrder(cart: string[]): Promise<{ id: string; total: number }> {
-  const order = { id: \`ord-\${cart.length}\`, items: cart, total: totalPrice(cart.map(() => 1)) };
+  await verifySessionToken({ items: cart.length });
+  const total = await computeFinalSettlement(cart.map(() => 1990));
+  await reserveCartInventory({ items: cart });
+  const order = { id: \`ord-\${cart.length}\`, items: cart, total };
+  await authorizePaymentIntent({ orderId: order.id, cents: total });
   await saveOrder(order);
-  await recordAudit(order.id);
+  await recordComplianceAudit(order.id, total);
+  await publishDomainEvent({ topic: 'order.created', orderId: order.id });
   return order;
+}
+
+export async function queryOrderSummary(orderId: string): Promise<{ id: string; status: string }> {
+  return findOrderById(orderId);
 }
 `,
   },
   violation: {
-    'src/ui/checkout.ts': `import { createOrder } from '../service/order-service.js';
+    'src/ui/checkout.ts': `import { createOrder, queryOrderSummary } from '../service/order-service.js';
 import { saveOrder } from '../data/order-repository.js';
+import { formatCartViewModel } from './cart-presenter.js';
 
 export async function submitCheckout(cart: string[]): Promise<string> {
+  await formatCartViewModel({ count: cart.length });
   const order = await createOrder(cart);
-  await saveOrder({ id: order.id, items: cart });
-  return \`Order \${order.id} confirmed\`;
+  await saveOrder({ id: order.id, items: cart, total: order.total });
+  const summary = await queryOrderSummary(order.id);
+  return \`Order \${order.id} (\${summary.status}) confirmed\`;
 }
 `,
   },

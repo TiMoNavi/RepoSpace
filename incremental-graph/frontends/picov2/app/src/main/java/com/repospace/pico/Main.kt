@@ -115,7 +115,7 @@ fun mainApp(scope: SpatialAppScope) =
         ALL_DIAGRAM_WINDOWS.filterNot { it.isVolumetric }.forEach { spec ->
             WindowContainer(
                 id = spec.id,
-                resizeType = ContainerResizeType.ContentMinSize,
+                resizeType = ContainerResizeType.ContentSize,
                 defaultSize = WindowContainerSize(
                     width = PLANAR_WIDTH,
                     height = PLANAR_HEIGHT,
