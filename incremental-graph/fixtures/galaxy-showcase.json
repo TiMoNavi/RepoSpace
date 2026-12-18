@@ -19,11 +19,11 @@
         "color": "#38c8ff",
         "lat": 16,
         "lon": -16,
-        "fileCount": 14,
-        "scaleFactor": 1.14,
+        "fileCount": 82,
+        "scaleFactor": 1.01,
         "ellipticity": 1.26,
         "tilt": 0.37,
-        "starCount": 420,
+        "starCount": 388,
         "groups": [
           {
             "id": "grp-4b9be05da",
@@ -31,10 +31,10 @@
             "dx": 0.14,
             "dy": 0.076,
             "dr": 0.46,
-            "subScale": 0.82,
-            "miniStars": 82,
-            "fileCount": 4,
-            "hiddenCount": 0,
+            "subScale": 0.68,
+            "miniStars": 70,
+            "fileCount": 28,
+            "hiddenCount": 24,
             "systems": [
               {
                 "id": "sys-93d9c5c983",
@@ -128,7 +128,8 @@
                   "414 行代码"
                 ]
               }
-            ]
+            ],
+            "complexity": 0.44
           },
           {
             "id": "grp-0dc1599c5",
@@ -136,10 +137,10 @@
             "dx": -0.095,
             "dy": 0.116,
             "dr": -0.5,
-            "subScale": 0.82,
-            "miniStars": 82,
-            "fileCount": 4,
-            "hiddenCount": 0,
+            "subScale": 0.59,
+            "miniStars": 60,
+            "fileCount": 18,
+            "hiddenCount": 14,
             "systems": [
               {
                 "id": "sys-a04066f41a",
@@ -234,7 +235,8 @@
                   "316 行代码"
                 ]
               }
-            ]
+            ],
+            "complexity": 0.33
           },
           {
             "id": "grp-c56f95d40",
@@ -242,9 +244,9 @@
             "dx": -0.075,
             "dy": -0.126,
             "dr": 0.52,
-            "subScale": 0.78,
-            "miniStars": 76,
-            "fileCount": 6,
+            "subScale": 0.74,
+            "miniStars": 77,
+            "fileCount": 36,
             "hiddenCount": 0,
             "systems": [],
             "groups": [
@@ -254,10 +256,10 @@
                 "dx": 0.145,
                 "dy": 0.009,
                 "dr": 0.57,
-                "subScale": 0.78,
-                "miniStars": 74,
-                "fileCount": 3,
-                "hiddenCount": 0,
+                "subScale": 0.54,
+                "miniStars": 63,
+                "fileCount": 21,
+                "hiddenCount": 18,
                 "systems": [
                   {
                     "id": "sys-d39003a777",
@@ -329,7 +331,8 @@
                       "259 行代码"
                     ]
                   }
-                ]
+                ],
+                "complexity": 0.37
               },
               {
                 "id": "grp-498aa9be3",
@@ -337,10 +340,10 @@
                 "dx": -0.138,
                 "dy": -0.037,
                 "dr": -0.36,
-                "subScale": 0.78,
-                "miniStars": 74,
-                "fileCount": 3,
-                "hiddenCount": 0,
+                "subScale": 0.5,
+                "miniStars": 57,
+                "fileCount": 15,
+                "hiddenCount": 12,
                 "systems": [
                   {
                     "id": "sys-d18fff62f1",
@@ -409,9 +412,11 @@
                       "360 行代码"
                     ]
                   }
-                ]
+                ],
+                "complexity": 0.3
               }
-            ]
+            ],
+            "complexity": 0.52
           }
         ],
         "internalLinks": [
@@ -534,7 +539,8 @@
               5
             ]
           ]
-        }
+        },
+        "complexity": 0.49
       },
       {
         "id": "gal-order",
@@ -543,11 +549,11 @@
         "lat": 20,
         "lon": 48,
         "isGrand": true,
-        "fileCount": 17,
-        "scaleFactor": 1.3,
+        "fileCount": 265,
+        "scaleFactor": 1.4,
         "ellipticity": 1.31,
         "tilt": 0.21,
-        "starCount": 460,
+        "starCount": 600,
         "groups": [
           {
             "id": "grp-9c49a94f9",
@@ -555,10 +561,10 @@
             "dx": 0.163,
             "dy": 0.022,
             "dr": 0.39,
-            "subScale": 0.84,
-            "miniStars": 90,
-            "fileCount": 5,
-            "hiddenCount": 0,
+            "subScale": 0.98,
+            "miniStars": 106,
+            "fileCount": 76,
+            "hiddenCount": 71,
             "systems": [
               {
                 "id": "sys-ed3cb234a1",
@@ -673,7 +679,8 @@
                   "95 行代码"
                 ]
               }
-            ]
+            ],
+            "complexity": 0.85
           },
           {
             "id": "grp-88ebf0ca1",
@@ -681,10 +688,10 @@
             "dx": -0.093,
             "dy": 0.117,
             "dr": -0.6,
-            "subScale": 0.78,
-            "miniStars": 74,
-            "fileCount": 3,
-            "hiddenCount": 0,
+            "subScale": 0.74,
+            "miniStars": 77,
+            "fileCount": 36,
+            "hiddenCount": 33,
             "systems": [
               {
                 "id": "sys-blackhole",
@@ -757,7 +764,8 @@
                   "146 行代码"
                 ]
               }
-            ]
+            ],
+            "complexity": 0.52
           },
           {
             "id": "grp-6ca50e491",
@@ -765,9 +773,9 @@
             "dx": -0.154,
             "dy": -0.051,
             "dr": 0.58,
-            "subScale": 0.78,
-            "miniStars": 76,
-            "fileCount": 6,
+            "subScale": 1.1,
+            "miniStars": 120,
+            "fileCount": 98,
             "hiddenCount": 0,
             "systems": [],
             "groups": [
@@ -777,10 +785,10 @@
                 "dx": 0.132,
                 "dy": 0.052,
                 "dr": 0.42,
-                "subScale": 0.78,
-                "miniStars": 74,
-                "fileCount": 3,
-                "hiddenCount": 0,
+                "subScale": 0.76,
+                "miniStars": 93,
+                "fileCount": 56,
+                "hiddenCount": 53,
                 "systems": [
                   {
                     "id": "sys-c7419002a1",
@@ -854,7 +862,8 @@
                       "325 行代码"
                     ]
                   }
-                ]
+                ],
+                "complexity": 0.7
               },
               {
                 "id": "grp-ea874b345",
@@ -862,10 +871,10 @@
                 "dx": -0.121,
                 "dy": -0.069,
                 "dr": -0.35,
-                "subScale": 0.78,
-                "miniStars": 74,
-                "fileCount": 3,
-                "hiddenCount": 0,
+                "subScale": 0.68,
+                "miniStars": 82,
+                "fileCount": 42,
+                "hiddenCount": 39,
                 "systems": [
                   {
                     "id": "sys-088e439bd1",
@@ -938,9 +947,11 @@
                       "271 行代码"
                     ]
                   }
-                ]
+                ],
+                "complexity": 0.58
               }
-            ]
+            ],
+            "complexity": 1
           },
           {
             "id": "grp-4ae80cb7f",
@@ -948,10 +959,10 @@
             "dx": 0.039,
             "dy": -0.138,
             "dr": -0.41,
-            "subScale": 0.78,
-            "miniStars": 74,
-            "fileCount": 3,
-            "hiddenCount": 0,
+            "subScale": 0.86,
+            "miniStars": 92,
+            "fileCount": 55,
+            "hiddenCount": 52,
             "systems": [
               {
                 "id": "sys-2f62943ee5",
@@ -1019,7 +1030,8 @@
                   "86 行代码"
                 ]
               }
-            ]
+            ],
+            "complexity": 0.69
           }
         ],
         "internalLinks": [
@@ -1174,7 +1186,8 @@
               7
             ]
           ]
-        }
+        },
+        "complexity": 1
       },
       {
         "id": "gal-payment",
@@ -1182,11 +1195,11 @@
         "color": "#5ee6b5",
         "lat": -24,
         "lon": 18,
-        "fileCount": 11,
-        "scaleFactor": 1.14,
+        "fileCount": 47,
+        "scaleFactor": 0.9,
         "ellipticity": 1.35,
         "tilt": 0.24,
-        "starCount": 420,
+        "starCount": 329,
         "groups": [
           {
             "id": "grp-3774e0a19",
@@ -1194,10 +1207,10 @@
             "dx": 0.148,
             "dy": 0.062,
             "dr": 0.4,
-            "subScale": 0.82,
-            "miniStars": 82,
-            "fileCount": 4,
-            "hiddenCount": 0,
+            "subScale": 0.52,
+            "miniStars": 52,
+            "fileCount": 11,
+            "hiddenCount": 7,
             "systems": [
               {
                 "id": "sys-74015d1253",
@@ -1314,7 +1327,8 @@
                   "链路蓝图待实现文件"
                 ]
               }
-            ]
+            ],
+            "complexity": 0.24
           },
           {
             "id": "grp-3a0b09183",
@@ -1322,10 +1336,10 @@
             "dx": -0.085,
             "dy": 0.122,
             "dr": -0.57,
-            "subScale": 0.78,
-            "miniStars": 74,
-            "fileCount": 3,
-            "hiddenCount": 0,
+            "subScale": 0.55,
+            "miniStars": 55,
+            "fileCount": 14,
+            "hiddenCount": 11,
             "systems": [
               {
                 "id": "sys-a849b5253a",
@@ -1397,7 +1411,8 @@
                   "441 行代码"
                 ]
               }
-            ]
+            ],
+            "complexity": 0.28
           },
           {
             "id": "grp-e41566114",
@@ -1405,10 +1420,10 @@
             "dx": -0.05,
             "dy": -0.135,
             "dr": 0.42,
-            "subScale": 0.82,
-            "miniStars": 82,
-            "fileCount": 4,
-            "hiddenCount": 0,
+            "subScale": 0.63,
+            "miniStars": 64,
+            "fileCount": 22,
+            "hiddenCount": 18,
             "systems": [
               {
                 "id": "sys-07301aed89",
@@ -1504,7 +1519,8 @@
                   "317 行代码"
                 ]
               }
-            ]
+            ],
+            "complexity": 0.38
           }
         ],
         "internalLinks": [
@@ -1603,7 +1619,8 @@
               6
             ]
           ]
-        }
+        },
+        "complexity": 0.35
       },
       {
         "id": "gal-data",
@@ -1611,11 +1628,11 @@
         "color": "#b388ff",
         "lat": -26,
         "lon": -58,
-        "fileCount": 13,
-        "scaleFactor": 1.14,
+        "fileCount": 71,
+        "scaleFactor": 0.97,
         "ellipticity": 1.3,
         "tilt": 0.06,
-        "starCount": 420,
+        "starCount": 371,
         "groups": [
           {
             "id": "grp-455d70106",
@@ -1623,10 +1640,10 @@
             "dx": 0.155,
             "dy": 0.049,
             "dr": 0.5,
-            "subScale": 0.82,
-            "miniStars": 82,
-            "fileCount": 4,
-            "hiddenCount": 0,
+            "subScale": 0.64,
+            "miniStars": 65,
+            "fileCount": 23,
+            "hiddenCount": 19,
             "systems": [
               {
                 "id": "sys-ed3ede563c",
@@ -1721,7 +1738,8 @@
                   "359 行代码"
                 ]
               }
-            ]
+            ],
+            "complexity": 0.39
           },
           {
             "id": "grp-5d2b16f06",
@@ -1729,10 +1747,10 @@
             "dx": -0.106,
             "dy": 0.109,
             "dr": -0.61,
-            "subScale": 0.78,
-            "miniStars": 74,
-            "fileCount": 3,
-            "hiddenCount": 0,
+            "subScale": 0.57,
+            "miniStars": 58,
+            "fileCount": 16,
+            "hiddenCount": 13,
             "systems": [
               {
                 "id": "sys-39a6a94a3d",
@@ -1805,7 +1823,8 @@
                   "185 行代码"
                 ]
               }
-            ]
+            ],
+            "complexity": 0.31
           },
           {
             "id": "grp-6494fa185",
@@ -1813,9 +1832,9 @@
             "dx": -0.042,
             "dy": -0.137,
             "dr": 0.45,
-            "subScale": 0.78,
-            "miniStars": 76,
-            "fileCount": 6,
+            "subScale": 0.71,
+            "miniStars": 73,
+            "fileCount": 32,
             "hiddenCount": 0,
             "systems": [],
             "groups": [
@@ -1825,10 +1844,10 @@
                 "dx": 0.134,
                 "dy": 0.047,
                 "dr": 0.35,
-                "subScale": 0.78,
-                "miniStars": 74,
-                "fileCount": 3,
-                "hiddenCount": 0,
+                "subScale": 0.54,
+                "miniStars": 63,
+                "fileCount": 21,
+                "hiddenCount": 18,
                 "systems": [
                   {
                     "id": "sys-dfa82a836f",
@@ -1900,7 +1919,8 @@
                       "375 行代码"
                     ]
                   }
-                ]
+                ],
+                "complexity": 0.37
               },
               {
                 "id": "grp-ad6c3c93d",
@@ -1908,10 +1928,10 @@
                 "dx": -0.13,
                 "dy": -0.056,
                 "dr": -0.46,
-                "subScale": 0.78,
-                "miniStars": 74,
-                "fileCount": 3,
-                "hiddenCount": 0,
+                "subScale": 0.46,
+                "miniStars": 52,
+                "fileCount": 11,
+                "hiddenCount": 8,
                 "systems": [
                   {
                     "id": "sys-7f398c1164",
@@ -1980,9 +2000,11 @@
                       "126 行代码"
                     ]
                   }
-                ]
+                ],
+                "complexity": 0.24
               }
-            ]
+            ],
+            "complexity": 0.48
           }
         ],
         "internalLinks": [
@@ -2100,7 +2122,8 @@
               2
             ]
           ]
-        }
+        },
+        "complexity": 0.45
       },
       {
         "id": "gal-search",
@@ -2108,11 +2131,11 @@
         "color": "#c6e65a",
         "lat": 44,
         "lon": 132,
-        "fileCount": 10,
-        "scaleFactor": 1.14,
+        "fileCount": 30,
+        "scaleFactor": 0.83,
         "ellipticity": 1.21,
         "tilt": -0.39,
-        "starCount": 420,
+        "starCount": 294,
         "groups": [
           {
             "id": "grp-f9d16cd45",
@@ -2120,10 +2143,10 @@
             "dx": 0.141,
             "dy": 0.074,
             "dr": 0.5,
-            "subScale": 0.82,
-            "miniStars": 82,
-            "fileCount": 4,
-            "hiddenCount": 0,
+            "subScale": 0.54,
+            "miniStars": 54,
+            "fileCount": 13,
+            "hiddenCount": 9,
             "systems": [
               {
                 "id": "sys-eb272a9d18",
@@ -2218,7 +2241,8 @@
                   "450 行代码"
                 ]
               }
-            ]
+            ],
+            "complexity": 0.27
           },
           {
             "id": "grp-2e30dcff7",
@@ -2226,10 +2250,10 @@
             "dx": -0.151,
             "dy": 0.057,
             "dr": -0.47,
-            "subScale": 0.78,
-            "miniStars": 74,
-            "fileCount": 3,
-            "hiddenCount": 0,
+            "subScale": 0.45,
+            "miniStars": 43,
+            "fileCount": 5,
+            "hiddenCount": 2,
             "systems": [
               {
                 "id": "sys-44abea7a4d",
@@ -2301,7 +2325,8 @@
                   "237 行代码"
                 ]
               }
-            ]
+            ],
+            "complexity": 0.14
           },
           {
             "id": "grp-4bdfdb8ae",
@@ -2309,10 +2334,10 @@
             "dx": 0.008,
             "dy": -0.142,
             "dr": 0.4,
-            "subScale": 0.78,
-            "miniStars": 74,
-            "fileCount": 3,
-            "hiddenCount": 0,
+            "subScale": 0.53,
+            "miniStars": 53,
+            "fileCount": 12,
+            "hiddenCount": 9,
             "systems": [
               {
                 "id": "sys-3d9c33f4c9",
@@ -2383,7 +2408,8 @@
                   "472 行代码"
                 ]
               }
-            ]
+            ],
+            "complexity": 0.26
           }
         ],
         "internalLinks": [
@@ -2477,7 +2503,8 @@
               6
             ]
           ]
-        }
+        },
+        "complexity": 0.27
       },
       {
         "id": "gal-agent",
@@ -2485,11 +2512,11 @@
         "color": "#ff7eb6",
         "lat": -10,
         "lon": 120,
-        "fileCount": 13,
-        "scaleFactor": 1.14,
+        "fileCount": 119,
+        "scaleFactor": 1.1,
         "ellipticity": 1.24,
         "tilt": -0.16,
-        "starCount": 420,
+        "starCount": 440,
         "groups": [
           {
             "id": "grp-3d348a6d0",
@@ -2498,9 +2525,9 @@
             "dy": 0.033,
             "dr": 0.52,
             "subScale": 0.82,
-            "miniStars": 82,
-            "fileCount": 4,
-            "hiddenCount": 0,
+            "miniStars": 87,
+            "fileCount": 49,
+            "hiddenCount": 45,
             "systems": [
               {
                 "id": "sys-f699ae9d51",
@@ -2597,7 +2624,8 @@
                   "498 行代码"
                 ]
               }
-            ]
+            ],
+            "complexity": 0.64
           },
           {
             "id": "grp-0b674cc06",
@@ -2605,10 +2633,10 @@
             "dx": -0.117,
             "dy": 0.1,
             "dr": -0.59,
-            "subScale": 0.78,
-            "miniStars": 74,
-            "fileCount": 3,
-            "hiddenCount": 0,
+            "subScale": 0.48,
+            "miniStars": 46,
+            "fileCount": 7,
+            "hiddenCount": 4,
             "systems": [
               {
                 "id": "sys-e236cc4a8a",
@@ -2682,7 +2710,8 @@
                   "313 行代码"
                 ]
               }
-            ]
+            ],
+            "complexity": 0.18
           },
           {
             "id": "grp-394b0b4d9",
@@ -2690,9 +2719,9 @@
             "dx": 0.01,
             "dy": -0.142,
             "dr": 0.61,
-            "subScale": 0.78,
-            "miniStars": 76,
-            "fileCount": 6,
+            "subScale": 0.91,
+            "miniStars": 98,
+            "fileCount": 63,
             "hiddenCount": 0,
             "systems": [],
             "groups": [
@@ -2702,10 +2731,10 @@
                 "dx": 0.133,
                 "dy": 0.05,
                 "dr": 0.49,
-                "subScale": 0.78,
-                "miniStars": 74,
-                "fileCount": 3,
-                "hiddenCount": 0,
+                "subScale": 0.65,
+                "miniStars": 78,
+                "fileCount": 37,
+                "hiddenCount": 34,
                 "systems": [
                   {
                     "id": "sys-7e51a84354",
@@ -2778,7 +2807,8 @@
                       "246 行代码"
                     ]
                   }
-                ]
+                ],
+                "complexity": 0.53
               },
               {
                 "id": "grp-805acd52e",
@@ -2786,10 +2816,10 @@
                 "dx": -0.145,
                 "dy": -0.004,
                 "dr": -0.43,
-                "subScale": 0.78,
-                "miniStars": 74,
-                "fileCount": 3,
-                "hiddenCount": 0,
+                "subScale": 0.58,
+                "miniStars": 68,
+                "fileCount": 26,
+                "hiddenCount": 23,
                 "systems": [
                   {
                     "id": "sys-d1447630eb",
@@ -2859,9 +2889,11 @@
                       "384 行代码"
                     ]
                   }
-                ]
+                ],
+                "complexity": 0.42
               }
-            ]
+            ],
+            "complexity": 0.75
           }
         ],
         "internalLinks": [
@@ -2979,7 +3011,8 @@
               3
             ]
           ]
-        }
+        },
+        "complexity": 0.62
       },
       {
         "id": "gal-ops",
@@ -2987,11 +3020,11 @@
         "color": "#4d8dff",
         "lat": -36,
         "lon": -144,
-        "fileCount": 9,
-        "scaleFactor": 1.14,
+        "fileCount": 12,
+        "scaleFactor": 0.74,
         "ellipticity": 1.26,
         "tilt": 0.23,
-        "starCount": 420,
+        "starCount": 246,
         "groups": [
           {
             "id": "grp-488b4d772",
@@ -2999,10 +3032,10 @@
             "dx": 0.152,
             "dy": 0.054,
             "dr": 0.46,
-            "subScale": 0.78,
-            "miniStars": 74,
-            "fileCount": 3,
-            "hiddenCount": 0,
+            "subScale": 0.45,
+            "miniStars": 43,
+            "fileCount": 5,
+            "hiddenCount": 2,
             "systems": [
               {
                 "id": "sys-d3b18e9bee",
@@ -3074,7 +3107,8 @@
                   "409 行代码"
                 ]
               }
-            ]
+            ],
+            "complexity": 0.14
           },
           {
             "id": "grp-933547cce",
@@ -3082,8 +3116,8 @@
             "dx": -0.089,
             "dy": 0.119,
             "dr": -0.44,
-            "subScale": 0.78,
-            "miniStars": 74,
+            "subScale": 0.42,
+            "miniStars": 39,
             "fileCount": 3,
             "hiddenCount": 0,
             "systems": [
@@ -3159,7 +3193,8 @@
                   "351 行代码"
                 ]
               }
-            ]
+            ],
+            "complexity": 0.1
           },
           {
             "id": "grp-ae1d0293d",
@@ -3167,10 +3202,10 @@
             "dx": -0.05,
             "dy": -0.135,
             "dr": 0.53,
-            "subScale": 0.78,
-            "miniStars": 74,
-            "fileCount": 3,
-            "hiddenCount": 0,
+            "subScale": 0.44,
+            "miniStars": 41,
+            "fileCount": 4,
+            "hiddenCount": 1,
             "systems": [
               {
                 "id": "sys-34f7c53406",
@@ -3241,7 +3276,8 @@
                   "185 行代码"
                 ]
               }
-            ]
+            ],
+            "complexity": 0.13
           }
         ],
         "internalLinks": [
@@ -3330,7 +3366,8 @@
               6
             ]
           ]
-        }
+        },
+        "complexity": 0.16
       }
     ],
     "galaxyLinks": [

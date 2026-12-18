@@ -1260,8 +1260,20 @@
             const onArm = Math.ceil((n - arm) / sp.arms);
             const t = (Math.floor(k / sp.arms) + 0.55) / Math.max(1, onArm);
             // 星团散落在核心周围（中心特写里的亮团块），只大致跟随旋臂根部，不再沿臂排到外圈
-            const r = sp.Rd * (0.20 + 0.40 * t) * (0.90 + seededRand(seed) * 0.20);
+            const r = sp.Rd * (0.22 + 0.48 * t) * (0.90 + seededRand(seed) * 0.20);
             return sp.at(r, arm, (seededRand(seed + 'th') - 0.5) * 1.1, (seededRand(seed + 'y') - 0.5) * sp.Rd * 0.14);
+          }
+          // 星团的局部轨道平面：贴着球面切平面（进入星团时镜头沿法线看，整圈都朝向镜头、不会沉到球面背后），
+          // 按星团 ID 稳定地倾斜一点，不呆板
+          function ringBasis(sub) {
+            if (sub._ring) return sub._ring;
+            const sp = sub.cluster.spiral;
+            const tilt = (seededRand(sub.id + 'ring') - 0.5) * 0.5;
+            const n = sub.homeUnit.clone().applyAxisAngle(sp.diskX, tilt).normalize();
+            const u = sp.diskX.clone().projectOnPlane(n).normalize();
+            const v = new THREE.Vector3().crossVectors(n, u).normalize();
+            sub._ring = { u, v, n, phase: seededRand(sub.id + 'ph') * Math.PI * 2 };
+            return sub._ring;
           }
           const tmpV = new THREE.Vector3();
           const WHITE = new THREE.Color(1, 1, 1);
@@ -1320,15 +1332,17 @@
               if (!parentSub) {
                 gHomePos = centerPos.clone().add(armSlot(spiral, gIdx, cDef.groups.length, gDef.id));
               } else {
-                // 嵌套星团：落在父星团周围的 3D 球状位置（随递归深度温和收敛，展开时由 offsetMult 撑开）
-                const depthScale = Math.pow(0.74, Math.max(0, parentSub.depth - 1));
-                const nAz = Math.atan2(gDef.dy || 0.001, gDef.dx || 0.001);
-                const nR = Math.max(0.78 * depthScale, (Math.hypot(gDef.dx || 0, gDef.dy || 0) * R0 * 0.62 * 1.15 + Math.abs(gDef.dr || 0) * 0.35) * 0.55 * depthScale);
-                const nEl = (seededRand(gDef.id + 'el') - 0.5) * Math.PI * 0.8;
+                // 嵌套星团：等角排在父星团外围一圈略倾斜的轨道上（父星团越大、兄弟越多，轨道越大），
+                // 父星团自己的恒星留在内圈 —— 内核 / 外环两层，不再随机散成一团
+                const nSib = (parentSub.groups || []).length || 1;
+                const ring = ringBasis(parentSub);
+                const nR = parentSub.subScale * (0.45 + 0.12 * Math.sqrt(nSib)) + (gDef.subScale || 0.6) * 0.30;
+                const nAz = ring.phase + gIdx / nSib * Math.PI * 2;
+                const nEl = (seededRand(gDef.id + 'el') - 0.5) * 0.30;
                 gHomePos = parentSub.homePos.clone()
-                  .addScaledVector(axX, Math.cos(nEl) * Math.cos(nAz) * nR)
-                  .addScaledVector(axZ, Math.cos(nEl) * Math.sin(nAz) * nR)
-                  .addScaledVector(cUnit, Math.sin(nEl) * nR);
+                  .addScaledVector(ring.u, Math.cos(nEl) * Math.cos(nAz) * nR)
+                  .addScaledVector(ring.v, Math.cos(nEl) * Math.sin(nAz) * nR)
+                  .addScaledVector(ring.n, Math.sin(nEl) * nR);
               }
               const gUnit = gHomePos.clone().normalize();
               const subSf = gDef.subScale || 0.72;
@@ -1368,24 +1382,29 @@
               subGroup.add(subHit);
               pickables.push(subHit);
 
-              // 星团内部恒星系：环绕在星团中心周围（含少量径向起伏）
-              const sysDepthScale = Math.pow(0.82, Math.max(0, subObj.depth - 1));
-              (gDef.systems || []).forEach((sDef) => {
-                // 方位角沿用 (dx,dy) 的方向，距离用 (dx,dy,dr) 的长度，仰角由恒星 ID 稳定决定，
-                // 得到围绕星团中心的球状（而不是一张平盘）分布
-                const sAz = Math.atan2(sDef.dy || 0.001, sDef.dx || 0.001);
-                let sRr = Math.max(0.50 * sysDepthScale, (Math.hypot(sDef.dx || 0, sDef.dy || 0) * R0 * 0.62 * 1.15 + Math.abs(sDef.dr || 0) * 0.35) * sysDepthScale);
-                if (sDef.id === 'sys-blackhole') sRr *= 2.6; // 黑洞放在星团外缘，不压在其他恒星前面
-                const sEl = (seededRand(sDef.id + 'el') - 0.5) * Math.PI * 0.95;
-                let offX = Math.cos(sEl) * Math.cos(sAz) * sRr;
-                let offZ = Math.cos(sEl) * Math.sin(sAz) * sRr;
-                let offY = Math.sin(sEl) * sRr;
+              // 星团内部恒星系：按黄金角均匀铺在压扁的球壳上（大恒星靠内），壳半径随星团大小与成员数增长；
+              // 有子星团时恒星收在内核，子星团在外环
+              const sysList = gDef.systems || [];
+              const nSys = sysList.length || 1;
+              const sysOrder = sysList.map((x, i) => i).sort((a, b) => (sysList[b].size || 0) - (sysList[a].size || 0));
+              const shellR = subSf * (0.48 + 0.20 * Math.sqrt(nSys)) * (hasChildGroups ? 0.72 : 1.0);
+              const sysRing = ringBasis(subObj);
+              sysList.forEach((sDef, sk) => {
+                const rank = sysOrder.indexOf(sk);
+                const t = nSys === 1 ? 0 : (rank + 0.5) / nSys * 2 - 1;      // -1..1
+                const sAz = sysRing.phase + rank * 2.399963;
+                const ringK = Math.sqrt(1 - t * t * 0.86);
+                let sRr = shellR * (nSys === 1 ? 0 : (0.55 + 0.45 * rank / Math.max(1, nSys - 1))) * (0.92 + 0.16 * seededRand(sDef.id + 'r'));
+                if (sDef.id === 'sys-blackhole') sRr = shellR * 2.2; // 黑洞放在星团外缘，不压在其他恒星前面
+                let offX = Math.cos(sAz) * ringK * sRr;
+                let offZ = Math.sin(sAz) * ringK * sRr;
+                let offY = t * sRr * 0.55;
                 // 黑洞沉向球心一侧（远离外部镜头），不挡在其他恒星前面
                 if (sDef.id === 'sys-blackhole') { offX *= 0.35; offZ *= 0.35; offY = -sRr; }
                 const homePos = gHomePos.clone()
-                  .addScaledVector(axX, offX)
-                  .addScaledVector(axZ, offZ)
-                  .addScaledVector(cUnit, offY);
+                  .addScaledVector(sysRing.u, offX)
+                  .addScaledVector(sysRing.v, offZ)
+                  .addScaledVector(sysRing.n, offY);
                 const sUnit = homePos.clone().normalize();
                 const sRadial = homePos.length();
 
@@ -1702,15 +1721,16 @@
             subClusters.forEach((sc) => {
               const kids = sc.children.length + sc.directSystems.length;
               // 星团 = 致密球状星团：半径小、核心亮，靠集中度而不是点数区分于星系背景
-              const h = (0.22 + 0.04 * Math.sqrt(kids)) * (sc.subScale || 0.72) * (sc.parent ? 0.8 : 1.0);
-              addNode('s', sc, sc.homePos.clone(), h, (sc.miniStars || 65) + kids * 18, sc.cluster.baseColor, false);
+              // 半径随复杂度（subScale）超线性增长，大星团一眼看得出更大
+              const h = (0.44 + 0.05 * Math.sqrt(kids)) * Math.pow(sc.subScale || 0.72, 1.3) * (sc.parent ? 0.8 : 1.0);
+              addNode('s', sc, sc.homePos.clone(), h, Math.pow(sc.subScale || 0.72, 3) * 400, sc.cluster.baseColor, false);
             });
             systems.forEach((sys) => {
               addNode('y', sys, sys.homePos.clone(), 0.16 + 0.22 * sys.size, 20 + sys.size * 40, sys.cluster.baseColor, false);
             });
             // 预算按 √质量 分配：星系 46%、星团 36%、恒星系 18%
-            const SHARE = { g: 0.58, s: 0.30, y: 0.12 };
-            const LIMITS = { g: [1400, 4600], s: [60, 480], y: [6, 40] };
+            const SHARE = { g: 0.50, s: 0.40, y: 0.10 };
+            const LIMITS = { g: [1300, 4200], s: [80, 760], y: [6, 36] };
             ['g', 's', 'y'].forEach((kind) => {
               const list = nodes.filter((n) => n.kind === kind);
               const tot = list.reduce((a, n) => a + Math.sqrt(n.mass), 0) || 1;
@@ -1845,7 +1865,7 @@
                 }
                 const radial = 0.42 + 0.58 * core;                       // 外晕整体更暗
                 const kindK = n.kind === 's' ? 1.35 : (n.kind === 'y' ? 0.9 : 1.0);
-                push(dx, dy, dz, ni, mag.size * (n.kind === 's' ? 1.05 : 1.0), col, mag.bright * (n.kind === 's' ? (0.30 + 0.70 * core) : radial) * kindK);
+                push(dx, dy, dz, ni, mag.size * (n.kind === 's' ? 1.05 : 1.0), col, mag.bright * (n.kind === 's' ? (0.55 + 0.55 * core) : radial) * kindK);
                 return;
               }
             });
@@ -1913,7 +1933,7 @@
                 }
               } else if (n.kind === 's' && !n.ref.parent) {
                 // 星团：一团紧凑的亮光晕
-                haze.push({ x: 0, y: 0, z: 0, owner: ni, size: n.h * 5.0, col: n.col.clone().lerp(WHITE, 0.25), a: 0.22 });
+                haze.push({ x: 0, y: 0, z: 0, owner: ni, size: n.h * 4.2, col: n.col.clone().lerp(WHITE, 0.25), a: 0.30 });
               }
             });
 
@@ -2418,7 +2438,7 @@
             if (ti.rel === 'anc') return kind === 'g' ? 0.10 : 0.12;
             if (ti.rel === 'side') return kind === 'y' ? 0.22 : 0.25;
             // 容器内：直接子级为主体，下一级缩略，再深一层起完全忽略（不画点、不画恒星）
-            return ti.d <= 1 ? 1.0 : (ti.d === 2 ? 0.45 : 0.0);
+            return ti.d <= 1 ? 1.0 : (ti.d === 2 ? (isGalaxyObj(activeContainer()) ? 0.62 : 0.45) : 0.0);
           }
           // 相对父级的展开系数：容器的直接子级散开成主体，下一级紧凑缩略，更深更紧
           function offsetMult(kind, ref) {
@@ -2429,7 +2449,8 @@
                 if (isGalaxyObj(act)) return 1.0;
                 return kind === 's' ? (SUB_K * 1.25) : SUB_K;
               }
-              if (ti.d === 2) return COMPACT_K;
+              // 在星系层看星团：成员恒星与子星团散在星团核心周围，读得出“核心 + 成员”的结构，而不是一团
+              if (ti.d === 2) return isGalaxyObj(act) ? 0.85 : COMPACT_K;
               return 0.36;
             }
             if (ti.rel === 'anc') return 0.72;

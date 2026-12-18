@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { buildGalaxy3dHtml } from '../src/lib/galaxy-3d.mjs';
+import { buildGalaxy3dHtml, applyComplexityScale } from '../src/lib/galaxy-3d.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -132,6 +132,9 @@ function containerLinks(childIds, seed) {
   return links;
 }
 
+// 各星系的规模差异（伴星文件倍数）：订单交易最庞大，运维观测最小
+const GAL_WEIGHT = { order: 3.2, agent: 2.0, gateway: 1.2, data: 1.4, payment: 0.9, search: 0.6, ops: 0.25 };
+
 function buildGroup(galKey, name, body, i, n, depth, linkSink) {
   const gid = id('grp', `${galKey}/${name}`);
   const pos = groupPos(gid, i, n, depth);
@@ -142,7 +145,8 @@ function buildGroup(galKey, name, body, i, n, depth, linkSink) {
       id: gid, name, ...pos,
       subScale: Number((0.66 + Math.min(0.18, systems.length * 0.04)).toFixed(2)),
       miniStars: 50 + systems.length * 8,
-      fileCount: systems.length, hiddenCount: 0,
+      // 每颗恒星带 0~9 个伴星文件，让星团复杂度有真实的差异
+      ...(() => { const hidden = systems.reduce((a, s) => a + Math.floor(Math.pow(rnd(s.id + 'h'), 1.6) * 10 * (GAL_WEIGHT[galKey] || 1)), 0); return { fileCount: systems.length + hidden, hiddenCount: hidden }; })(),
       systems,
     };
   }
@@ -187,6 +191,7 @@ export function buildShowcase() {
       containerLinks: links,
     };
   });
+  applyComplexityScale(clustersDef);
 
   // 一个黑洞（订单 ↔ 库存的循环依赖）与一颗规划中的幽灵星
   const checkout = systemsByGalaxy.get('order')[0];

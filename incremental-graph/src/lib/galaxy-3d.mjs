@@ -45,6 +45,30 @@ const SHIP_PALETTE = [
 const TEST_PATH = /(^|\/)(tests?|__tests__|specs?|fixtures?|e2e)(\/|$)|\.(test|spec)\.[cm]?[jt]sx?$/i;
 export const isTestPath = filePath => TEST_PATH.test(String(filePath || ''));
 
+// 复杂度 → 尺寸（三端共用，前端只负责显示）：星系、星团的大小与点数都由文件数（含伴星）决定。
+// 星团用全仓统一参照（最大的顶层星团 = 1），不同星系里的星团大小可以直接比较；嵌套星团天然更小。
+export function applyComplexityScale(clustersDef) {
+  const r2 = v => Number(v.toFixed(2));
+  const fc = x => Math.max(1, x.fileCount || 0);
+  const walk = (groups, fn, depth = 1) => (groups || []).forEach(g => { fn(g, depth); walk(g.groups, fn, depth + 1); });
+  const gMax = Math.max(1, ...clustersDef.map(fc));
+  let sMax = 1;
+  clustersDef.forEach(c => walk(c.groups, (g, d) => { if (d === 1) sMax = Math.max(sMax, fc(g)); }));
+  clustersDef.forEach(c => {
+    const k = Math.pow(fc(c) / gMax, 0.6);
+    c.complexity = r2(k);
+    c.scaleFactor = r2(0.62 + 0.78 * k);          // 最小 ≈ 最大的 0.45
+    c.starCount = Math.round(180 + 420 * k);
+    walk(c.groups, (g, d) => {
+      const ks = Math.pow(fc(g) / sMax, 0.65);
+      g.complexity = r2(ks);
+      g.subScale = r2((0.34 + 0.76 * ks) * Math.pow(0.88, d - 1));
+      g.miniStars = Math.round(30 + 90 * ks);
+    });
+  });
+  return clustersDef;
+}
+
 function safeJsonForHtml(value) {
   return JSON.stringify(value)
     .replace(/</g, '\\u003c')
@@ -792,6 +816,7 @@ export function buildGalaxyDiagram(atlasModel, options = {}) {
     const key = `${ga}>${gb}`;
     galaxyDir.set(key, (galaxyDir.get(key) || 0) + 1);
   }
+  applyComplexityScale(clustersDef);
   const galaxyLinks = pickWeightedLinks(galaxyDir, clustersDef.map(c => c.id), 8).filter(([, , w]) => w >= 2);
 
   // Build cross-galaxy / cycle red violations (strictly cap to top 4 highest-severity cycles so L1 stays clean like 3d.html's 3 red lines)
