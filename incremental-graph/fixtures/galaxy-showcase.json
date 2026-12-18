@@ -898,7 +898,9 @@
                     ],
                     "skills": [
                       "258 行代码"
-                    ]
+                    ],
+                    "isGhost": true,
+                    "status": "planned"
                   },
                   {
                     "id": "sys-1c95f16a0d",
@@ -4074,6 +4076,32 @@
         5
       ]
     ],
+    "plannedLinks": [
+      [
+        "sys-ed3cb234a1",
+        "sys-088e439bd1",
+        2,
+        "原规划：售后退款"
+      ]
+    ],
+    "driftForks": [
+      {
+        "from": "sys-ed3cb234a1",
+        "plannedTo": "sys-74015d1253",
+        "actualTo": "sys-07301aed89",
+        "plannedLabel": "原架构：走收单网关",
+        "reason": "越权直连账本",
+        "severity": "red"
+      },
+      {
+        "from": "sys-93d9c5c983",
+        "plannedTo": "sys-94c537e57b",
+        "actualTo": "sys-ed3ede563c",
+        "plannedLabel": "原架构：先经鉴权",
+        "reason": "跳过鉴权直查仓储",
+        "severity": "red"
+      }
+    ],
     "redViolations": [
       {
         "from": "sys-ed3cb234a1",
@@ -4105,10 +4133,12 @@
         ]
       },
       "anomaly": {
-        "label": "③ 循环与越权红线",
+        "label": "③ 偏离分叉与原架构",
         "ids": [
           "sys-ed3cb234a1",
-          "sys-blackhole"
+          "sys-74015d1253",
+          "sys-07301aed89",
+          "sys-088e439bd1"
         ]
       }
     },

@@ -223,6 +223,12 @@ export function buildShowcase() {
   };
   clustersDef.forEach(walk);
   const sysByName = new Map(allSystems.map((s) => [s.name, s.id]));
+  // 标记一颗“尚未实现的规划恒星”（半透明全息幽灵态），用于验证原本架构半透明展示
+  const plannedRefund = allSystems.find((s) => s.name === 'refundFlow');
+  if (plannedRefund) {
+    plannedRefund.isGhost = true;
+    plannedRefund.status = 'planned';
+  }
   const starDir = new Map();
   const addStar = (a, b, w) => {
     const x = firstStar.get(a) || a, y = firstStar.get(b) || b;
@@ -243,13 +249,34 @@ export function buildShowcase() {
     clustersDef,
     galaxyLinks: GALAXY_LINKS.map(([a, b, w]) => [galIds.get(a), galIds.get(b), w]),
     starLinks,
+    plannedLinks: [
+      [checkout.id, sysByName.get('refundFlow'), 2, '原规划：售后退款'],
+    ].filter(([a, b]) => a && b),
+    driftForks: [
+      {
+        from: checkout.id,
+        plannedTo: sysByName.get('paymentGateway'),
+        actualTo: sysByName.get('ledger'),
+        plannedLabel: '原架构：走收单网关',
+        reason: '越权直连账本',
+        severity: 'red',
+      },
+      {
+        from: sysByName.get('router'),
+        plannedTo: sysByName.get('sessionGuard'),
+        actualTo: sysByName.get('orderRepository'),
+        plannedLabel: '原架构：先经鉴权',
+        reason: '跳过鉴权直查仓储',
+        severity: 'red',
+      },
+    ].filter((d) => d.from && d.actualTo),
     redViolations: [
       { from: checkout.id, to: 'sys-blackhole', shellIdx: 0, reason: '双向循环依赖', label: '双向循环依赖' },
     ],
     queryPresets: {
       'primary-flow': { label: '① 下单主链路', ids: [...pick('gateway', 2), checkout.id, ...pick('payment', 1), ...pick('data', 1)] },
       'core-hubs': { label: '② 高频核心枢纽', ids: clustersDef.map((c) => systemsByGalaxy.get(c.id.slice(4))[0].id).slice(0, 5) },
-      anomaly: { label: '③ 循环与越权红线', ids: [checkout.id, 'sys-blackhole'] },
+      anomaly: { label: '③ 偏离分叉与原架构', ids: [checkout.id, sysByName.get('paymentGateway'), sysByName.get('ledger'), sysByName.get('refundFlow')].filter(Boolean) },
     },
     aiFleetDefs: [
       { id: 'ship-1', name: 'Claude-01', color: '#38bdf8', targetId: checkout.id, orbitAngle: 0.35, speed: 0.14 },

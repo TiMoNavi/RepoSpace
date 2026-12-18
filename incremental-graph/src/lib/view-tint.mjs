@@ -87,6 +87,47 @@ export function tintForTree(diagram, overlays) {
   return tint;
 }
 
+// The galaxy view also carries bounded dependency-cycle findings in redViolations.
+// Reuse those exact findings in the 2D views so their red nodes/edges agree with the galaxy.
+export function overlayGalaxyCycles(overlays, galaxy, graph) {
+  const result = {
+    ...overlays,
+    byModule: { ...(overlays?.byModule || {}) },
+    byFile: { ...(overlays?.byFile || {}) },
+    byEdge: { ...(overlays?.byEdge || {}) },
+  };
+  const systems = new Map();
+  const visit = groups => {
+    for (const group of groups || []) {
+      for (const system of group.systems || []) systems.set(system.id, system);
+      visit(group.groups);
+    }
+  };
+  for (const cluster of galaxy?.liveDataset?.clustersDef || []) visit(cluster.groups);
+
+  const mark = (map, key) => {
+    if (!key) return;
+    const previous = map[key] || {};
+    map[key] = { ...previous, visualState: worst(previous.visualState, 'red') };
+  };
+  for (const finding of galaxy?.liveDataset?.redViolations || []) {
+    const from = systems.get(finding.from);
+    const to = systems.get(finding.to);
+    if (!from || !to) continue;
+    const fromFiles = [from.star, ...(from.companionFiles || [])].filter(Boolean);
+    const toFiles = [to.star, ...(to.companionFiles || [])].filter(Boolean);
+    for (const file of [...fromFiles, ...toFiles]) {
+      mark(result.byFile, file);
+      const moduleId = graph?.moduleOf?.(file);
+      if (moduleId) mark(result.byModule, moduleId);
+    }
+    const fromModule = fromFiles.map(file => graph?.moduleOf?.(file)).find(Boolean);
+    const toModule = toFiles.map(file => graph?.moduleOf?.(file)).find(Boolean);
+    if (fromModule && toModule && fromModule !== toModule) mark(result.byEdge, edgeKey(fromModule, toModule));
+  }
+  return result;
+}
+
 // Drift as Archify "findings": the 3D dependency page already knows how to list a finding and draw the
 // import edges it cites. An un-deferred drift is an error (red), a deferred one a warning. Drifts that
 // are still in the buffer are not shown.

@@ -1,0 +1,3705 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>星系知识图谱 · Celestial Galaxy KG</title>
+  <!-- 引入 Tailwind CSS 与 Inter 字体 -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- 引入 Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --panel-bg: rgba(7, 10, 20, 0.76);
+      --panel-border: rgba(148, 163, 184, 0.18);
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: radial-gradient(circle at 52% 46%, #070d1d 0%, #03050c 58%, #010205 100%);
+      color: #e2e8f0;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .glass-card {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+    }
+
+    /* 2D 屏幕空间防重叠路标层与背面方位雷达层 */
+    #label-layer, #radar-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 6;
+      overflow: hidden;
+    }
+    .space-label {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 8px;
+      border-radius: 9999px;
+      background: rgba(5, 8, 18, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      font-size: 11px;
+      line-height: 1.35;
+      white-space: nowrap;
+      color: #e2e8f0;
+      backdrop-filter: blur(6px);
+      will-change: transform, left, top;
+    }
+    .space-label.cluster-tag {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      background: rgba(5, 8, 18, 0.62);
+      border-color: rgba(255, 255, 255, 0.16);
+      text-shadow: 0 0 10px rgba(56, 189, 248, 0.35);
+    }
+    .space-label.sub-tag {
+      font-size: 10.5px;
+      color: #cbd5e1;
+      background: rgba(5, 8, 18, 0.56);
+      border-color: rgba(148, 163, 184, 0.22);
+    }
+    .space-label.query-tag {
+      background: rgba(10, 22, 44, 0.92);
+      border-color: rgba(56, 189, 248, 0.92);
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.38);
+      font-weight: 600;
+      color: #ffffff;
+    }
+    .space-label.alert-red {
+      background: rgba(42, 8, 12, 0.88);
+      border-color: rgba(239, 68, 68, 0.88);
+      box-shadow: 0 0 14px rgba(239, 68, 68, 0.32);
+      color: #fecaca;
+    }
+    .space-label.alert-amber {
+      background: rgba(40, 24, 5, 0.88);
+      border-color: rgba(245, 158, 11, 0.88);
+      box-shadow: 0 0 12px rgba(245, 158, 11, 0.28);
+      color: #fde68a;
+    }
+    .space-label.ship-tag {
+      font-size: 10px;
+      padding: 2px 7px;
+      background: rgba(6, 15, 30, 0.82);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #bae6fd;
+    }
+    .seq-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 17px;
+      height: 17px;
+      border-radius: 9999px;
+      background: linear-gradient(135deg, #7dd3fc, #38bdf8);
+      color: #031120;
+      font-size: 11px;
+      font-weight: 800;
+    }
+    .dot-swatch {
+      width: 7px;
+      height: 7px;
+      border-radius: 9999px;
+      flex-shrink: 0;
+    }
+
+    .radar-pip {
+      position: absolute;
+      pointer-events: auto;
+      cursor: pointer;
+      transform: translate(-50%, -50%);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+      background: rgba(7, 10, 20, 0.90);
+      border: 1px solid currentColor;
+      box-shadow: 0 0 16px rgba(0, 0, 0, 0.65);
+      transition: transform 0.16s ease;
+    }
+    .radar-pip:hover {
+      transform: translate(-50%, -50%) scale(1.08);
+    }
+
+    #archify-drawer {
+      transform: translateX(115%);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #archify-drawer.open {
+      transform: translateX(0);
+    }
+
+    input[type="range"] {
+      accent-color: #38bdf8;
+      cursor: pointer;
+    }
+    .thin-scroll::-webkit-scrollbar { width: 5px; }
+    .thin-scroll::-webkit-scrollbar-track { background: transparent; }
+    .thin-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.28); border-radius: 9999px; }
+  </style>
+</head>
+<body>
+  <!-- 3D 渲染画布容器 -->
+  <div id="canvas-container"></div>
+
+  <!-- 2D 防重叠路标池 + 持久背面雷达池 -->
+  <div id="label-layer"></div>
+  <div id="radar-layer"></div>
+
+  <!-- 移动端控制面板折叠按钮 -->
+  <button id="mobile-toggle"
+    class="md:hidden fixed top-3 right-3 z-30 glass-card text-xs text-sky-300 px-3 py-2 rounded-xl font-medium cursor-pointer">
+    控制面板
+  </button>
+
+  <!-- 左上角：层级导航 + 旋转重排查询 -->
+  <section id="top-left-panel"
+    class="fixed top-3 left-3 z-20 w-[calc(100vw-24px)] max-w-[362px]">
+    <div class="glass-card rounded-2xl p-3.5">
+      <div class="flex items-center justify-between gap-2 mb-2">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-sky-400 shadow-[0_0_10px_#38bdf8]"></span>
+          <h1 class="text-sm font-semibold tracking-tight text-slate-100">星系知识图谱</h1>
+        </div>
+        <span id="mode-pill"
+          class="text-[11px] px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-400/30 whitespace-nowrap">
+          L1 全览 · 2 艘 AI 飞船
+        </span>
+      </div>
+
+      <nav id="breadcrumb" class="flex flex-wrap items-center gap-1 text-xs text-slate-400 mb-2.5"></nav>
+
+      <div class="flex gap-1.5 mb-2.5">
+        <input id="search-input" type="text" placeholder="搜索模块/文件/Skill（回车旋至前方重排）"
+          class="flex-1 min-w-0 bg-slate-950/80 border border-slate-700/60 focus:border-sky-400 rounded-xl px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-500 outline-none" />
+        <button id="search-btn"
+          class="px-3 py-1.5 rounded-xl text-xs font-medium bg-sky-500/25 hover:bg-sky-500/45 text-sky-100 border border-sky-400/50 transition cursor-pointer">
+          定位
+        </button>
+        <button id="reset-btn"
+          class="px-2.5 py-1.5 rounded-xl text-xs font-medium bg-slate-800/75 hover:bg-slate-700/80 text-slate-200 border border-slate-600/40 transition cursor-pointer">
+          重置
+        </button>
+      </div>
+
+      <div id="query-chips" class="flex flex-wrap gap-1.5">
+        <button data-query="order-flow"
+          class="chip px-2.5 py-1 rounded-lg text-[11px] bg-slate-900/75 hover:border-sky-400 text-slate-300 border border-slate-700/60 transition cursor-pointer">
+          ① 下单鉴权落库链路
+        </button>
+        <button data-query="skill-flow"
+          class="chip px-2.5 py-1 rounded-lg text-[11px] bg-slate-900/75 hover:border-sky-400 text-slate-300 border border-slate-700/60 transition cursor-pointer">
+          ② Skill 与图谱同步
+        </button>
+        <button data-query="anomaly"
+          class="chip px-2.5 py-1 rounded-lg text-[11px] bg-slate-900/75 hover:border-red-400 text-slate-300 border border-slate-700/60 transition cursor-pointer">
+          ③ 黑洞与越权红线
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 左下角：光学亮度调节 + 四通道视觉状态控制台 -->
+  <section id="bottom-left-panel"
+    class="fixed bottom-3 left-3 z-20 w-[calc(100vw-24px)] max-w-[362px] hidden md:block">
+    <div class="glass-card rounded-2xl p-3.5 space-y-2">
+      <!-- 统一光学辉光与占位星尘亮度调节 -->
+      <div class="flex items-center gap-2 text-xs">
+        <span class="text-slate-300 whitespace-nowrap">统一星体辉光</span>
+        <input id="bloom-slider" type="range" min="35" max="220" value="100" class="flex-1 h-1" />
+        <span id="bloom-val" class="text-[11px] text-sky-300 tabular-nums w-12 text-right">1.00x</span>
+      </div>
+
+      <div class="flex items-center gap-2 text-xs pb-1.5 border-b border-slate-700/40">
+        <span class="text-slate-300 whitespace-nowrap">占位星尘亮度</span>
+        <input id="dust-slider" type="range" min="15" max="240" value="159" class="flex-1 h-1" />
+        <span id="dust-val" class="text-[11px] text-sky-300 tabular-nums w-12 text-right">159%</span>
+      </div>
+
+      <div class="flex items-center justify-between gap-2 text-xs">
+        <span class="text-slate-300 whitespace-nowrap">赤道 AI 飞船（作业中）</span>
+        <div class="flex items-center gap-1">
+          <button id="agent-minus"
+            class="w-6 h-6 rounded-lg text-xs font-bold bg-slate-800/90 hover:bg-slate-700 border border-slate-600/60 text-slate-200 transition cursor-pointer">
+            -
+          </button>
+          <span id="agent-count-val" class="text-[11px] text-sky-300 font-semibold tabular-nums w-10 text-center">2 艘</span>
+          <button id="agent-plus"
+            class="w-6 h-6 rounded-lg text-xs font-bold bg-slate-800/90 hover:bg-slate-700 border border-slate-600/60 text-slate-200 transition cursor-pointer">
+            +
+          </button>
+          <button id="toggle-conflict"
+            class="ml-1 px-2 py-1 rounded-lg text-[11px] font-medium bg-slate-800/80 border border-slate-600/60 text-slate-300 hover:border-red-400 transition cursor-pointer">
+            写冲突
+          </button>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between gap-2 text-xs">
+        <span class="text-slate-300">幽灵规划实心填充</span>
+        <button id="step-ghost"
+          class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-800/85 hover:bg-slate-700/85 border border-slate-600/60 text-slate-200 transition cursor-pointer">
+          填充 +1（1/4）
+        </button>
+      </div>
+
+      <div class="flex items-center gap-2 text-xs">
+        <span class="text-slate-300 whitespace-nowrap">幽灵挂起（≥5 琥珀）</span>
+        <input id="ghost-turns" type="range" min="0" max="8" value="2" class="flex-1 h-1" />
+        <span id="ghost-turns-val" class="text-[11px] text-sky-300 tabular-nums w-14 text-right">2 轮</span>
+      </div>
+
+      <div class="flex items-center gap-2 text-xs">
+        <span class="text-slate-300 whitespace-nowrap">历史腐化回放</span>
+        <input id="history-slider" type="range" min="15" max="100" value="85" class="flex-1 h-1" />
+        <span id="history-val" class="text-[11px] text-sky-300 tabular-nums w-14 text-right">v3.4</span>
+      </div>
+
+      <div class="grid grid-cols-2 gap-y-1.5 gap-x-2 pt-2 border-t border-slate-700/40 text-[11px] text-slate-400">
+        <div class="flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-sky-300 shadow-[0_0_8px_#38bdf8]"></span>光学衍射高光恒星
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-full border border-dashed border-sky-400"></span>全息幽灵轮廓
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-black border border-red-500 shadow-[0_0_6px_#ef4444]"></span>引力黑洞 · 腐化核
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="w-2 h-2 rotate-45 bg-sky-400 shadow-[0_0_6px_#38bdf8]"></span>赤道 AI 飞船环带
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 右侧：Archify 2D 局部切片出口 -->
+  <aside id="archify-drawer"
+    class="fixed top-3 right-3 bottom-3 z-25 w-[calc(100vw-24px)] max-w-[354px] flex flex-col">
+    <div class="glass-card rounded-2xl p-4 flex-1 flex flex-col overflow-hidden">
+      <div class="flex items-start justify-between gap-2 pb-3 border-b border-slate-700/50">
+        <div class="min-w-0">
+          <h2 id="drawer-title" class="text-sm font-semibold text-slate-100 truncate">Archify 2D 局部切片</h2>
+          <p id="drawer-meta" class="text-[11px] text-slate-400 mt-0.5">3D 定方位 · 2D 精读逻辑</p>
+        </div>
+        <button id="close-drawer"
+          class="px-2.5 py-1 rounded-lg text-xs bg-slate-800/80 hover:bg-slate-700 text-slate-300 border border-slate-600/50 transition cursor-pointer">
+          关闭
+        </button>
+      </div>
+      <div id="archify-svg-wrap"
+        class="my-3 rounded-xl bg-slate-950/90 border border-slate-800 p-2.5 shrink-0"></div>
+      <div id="drawer-list" class="flex-1 overflow-y-auto thin-scroll space-y-2 pr-1"></div>
+    </div>
+  </aside>
+
+  <div id="hint-bar"
+    class="hidden lg:block fixed bottom-3 left-1/2 -translate-x-1/2 z-10 px-3.5 py-1.5 rounded-full text-[11px] text-slate-400 glass-card pointer-events-none">
+    外围赤道环带巡航 AI 飞船实时指示修改数 · 点击星系展开内部星团与恒星 · 点恒星进入 L3 查看行星关系与灰球带
+  </div>
+
+  <div id="toast-box"
+    class="fixed top-4 left-1/2 -translate-x-1/2 z-40 px-4 py-2 rounded-xl text-xs font-medium glass-card text-amber-200 border-amber-400/50 opacity-0 pointer-events-none transition-opacity duration-200">
+  </div>
+
+  <script>
+    /**
+     * 星系知识图谱 · Celestial Galaxy KG
+     * 核心视觉与严格 4 级层级架构（星系 ⊃ 星团 ⊃ 恒星系 ⊃ 行星 ⊃ 卫星）：
+     * 1. 无可视化外壳：球面仅为隐形流形（R0 = 14）；内层设置 3 级隐形同心球壳供异常红线与系内连线穿行。
+     * 2. 反向稀疏占位星尘：主星团之外的稀疏空域星尘更丰盈，主星团附近自动避让衰减，突出 7 大椭圆星系主体。
+     * 3. 7 大椭圆星系 · 19 星团 · 37 恒星系（无虚线外框，彻底打散共线排布，引入立体径向起伏）。
+     * 4. 统一光学亮度曲线 + 分辨率无关 GPU 光学辉光与衍射星芒：默认 1.00x 下 L1 清晰不曝、L2/L3 锐利细腻。
+     * 5. 严格 4 级递归：
+     *    - L1 星系全览：7 大椭圆星系与其内部星团 + 穿透可见的黑洞/红线/赤道 AI 飞船；零常态连线、零行星。
+     *    - L2 点进星系：球面鱼眼舒展，浮现星团与星系内关系弧，恒星周围微缩紧绕行星（不展开灰球带与行星连线）。
+     *    - L3 点进恒星系：其余星团与同级恒星立刻压暗并收回未展开态；当前恒星系绽放全尺寸渐变行星、90 颗灰球小行星带与行星间动态关系弧。
+     *    - L4 点进具体行星：展开环绕卫星（关键符号 / SKILL.md），高亮关联行星弧并同步右侧 Archify 2D 切片。
+     * 6. 球体外围赤道全息环带 + 0~5 艘巡航 AI 飞船：实时指示正在修改代码的 Agent 数量、写入光束与写冲突预警。
+     */
+    (function () {
+      'use strict';
+
+      const R0 = 14.0;
+      const R_EQUATOR_RING = R0 + 4.6;
+      const INNER_SHELLS = [R0 * 0.76, R0 * 0.60, R0 * 0.45];
+      const UP = new THREE.Vector3(0, 1, 0);
+      const DIM_COLOR = new THREE.Color('#b8c6d8');
+      const AMBER_COLOR = new THREE.Color('#f59e0b');
+      const RED_COLOR = new THREE.Color('#ef4444');
+
+      // =========================================================================
+      // 1. 通用工具函数与程序化柔光贴图
+      // =========================================================================
+      let toastTimer = null;
+      function showToast(msg) {
+        const box = document.getElementById('toast-box');
+        if (!box) return;
+        box.textContent = msg;
+        box.style.opacity = '1';
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          box.style.opacity = '0';
+        }, 2600);
+      }
+
+      function clamp01(v) {
+        return Math.max(0.0, Math.min(1.0, v));
+      }
+
+      // 确定性伪随机（保证相同 ID 每次加载空间位置稳定）
+      function seededRand(str) {
+        let h = 2166136261 >>> 0;
+        for (let i = 0; i < str.length; i++) {
+          h ^= str.charCodeAt(i);
+          h = Math.imul(h, 16777619);
+        }
+        return ((h >>> 0) % 10000) / 10000;
+      }
+
+      // Box-Muller 高斯采样（用于 3D 椭圆星系密度分布）
+      function randGauss() {
+        let u = 0;
+        let v = 0;
+        while (u === 0) u = Math.random();
+        while (v === 0) v = Math.random();
+        return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+      }
+
+      function sphToUnit(latDeg, lonDeg) {
+        const lat = THREE.MathUtils.degToRad(latDeg);
+        const lon = THREE.MathUtils.degToRad(lonDeg);
+        return new THREE.Vector3(
+          Math.cos(lat) * Math.sin(lon),
+          Math.sin(lat),
+          Math.cos(lat) * Math.cos(lon)
+        ).normalize();
+      }
+
+      function offsetOnSphere(centerUnit, dx, dy) {
+        const ref = Math.abs(centerUnit.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : UP;
+        const right = new THREE.Vector3().crossVectors(ref, centerUnit).normalize();
+        const up = new THREE.Vector3().crossVectors(centerUnit, right).normalize();
+        return centerUnit.clone()
+          .addScaledVector(right, dx)
+          .addScaledVector(up, dy)
+          .normalize();
+      }
+
+      function createBloomTexture() {
+        const size = 128;
+        const c = document.createElement('canvas');
+        c.width = c.height = size;
+        const ctx = c.getContext('2d');
+        const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+        g.addColorStop(0.0, 'rgba(255,255,255,1.0)');
+        g.addColorStop(0.18, 'rgba(255,255,255,0.75)');
+        g.addColorStop(0.45, 'rgba(255,255,255,0.22)');
+        g.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, size, size);
+        return new THREE.CanvasTexture(c);
+      }
+
+      function createCircleRing(radius, colorHex, opacity, segments) {
+        const seg = segments || 64;
+        const pts = [];
+        for (let i = 0; i <= seg; i++) {
+          const a = (i / seg) * Math.PI * 2;
+          pts.push(new THREE.Vector3(Math.cos(a) * radius, 0, Math.sin(a) * radius));
+        }
+        const geo = new THREE.BufferGeometry().setFromPoints(pts);
+        const mat = new THREE.LineBasicMaterial({
+          color: colorHex,
+          transparent: true,
+          opacity: opacity,
+          depthWrite: false
+        });
+        return new THREE.Line(geo, mat);
+      }
+
+      // =========================================================================
+      // 2. 自定义 GPU 着色器集合（WebGL1 兼容，纯数学无低清色带）
+      // =========================================================================
+
+      // 反向稀疏分布的球面占位星尘着色器
+      // 引力场占位点云着色器：所有占位星（外围球面、星系、星团、恒星周围）共用一个 THREE.Points。
+      // 位置与亮度由 CPU 每帧按“归属节点的位置/缩放/权重”写入；这里只负责把每个点画成“亮核 + 紧凑光晕”。
+      function createFieldMaterial(pixelRatio) {
+        return new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+          uniforms: { uTime: { value: 0 }, uPixelRatio: { value: pixelRatio } },
+          vertexShader: `
+            attribute vec3 aCol;
+            attribute float aSize;
+            attribute float aA;
+            attribute float aPhase;
+            uniform float uTime;
+            uniform float uPixelRatio;
+            varying vec3 vColor;
+            varying float vAlpha;
+            void main() {
+              vec4 mv = modelViewMatrix * vec4(position, 1.0);
+              vColor = aCol;
+              float twinkle = 0.86 + 0.14 * sin(uTime * 1.6 + aPhase);
+              float px = aSize * uPixelRatio * (175.0 / max(-mv.z, 1.0));
+              float minPx = 1.7 * uPixelRatio;
+              float maxPx = 7.5 * uPixelRatio;
+              float a = aA * twinkle;
+              a *= clamp(px / minPx, 0.0, 1.0);
+              // 近处的点限制最大像素并按面积补偿亮度，避免放大后变成一团团糊斑
+              a *= mix(1.0, min(1.0, maxPx / max(px, 0.001)), 0.7);
+              vAlpha = a;
+              gl_PointSize = clamp(px, minPx, maxPx);
+              gl_Position = projectionMatrix * mv;
+            }
+          `,
+          fragmentShader: `
+            varying vec3 vColor;
+            varying float vAlpha;
+            void main() {
+              vec2 q = gl_PointCoord - vec2(0.5);
+              float d = length(q);
+              if (d > 0.5) discard;
+              float core = exp(-d * d * 34.0);
+              float glow = pow(max(0.0001, 1.0 - d * 2.0), 2.6);
+              vec3 col = mix(vColor, vec3(1.0), core * 0.22);
+              gl_FragColor = vec4(col, (core * 0.80 + glow * 0.34) * vAlpha);
+            }
+          `
+        });
+      }
+
+      // 点源渲染层：整个场景的恒星、行星、卫星、小行星、星系中心亮星共用一个 THREE.Points（一次绘制）。
+      // 不使用任何球体/网格：每个点是一张解析着色的发光精灵（白热内核 + 平滑晕 + 衍射十字星芒），
+      // 屏幕大小 = 世界直径 × 焦距 / 距离，所以放大时自然变大、缩小时变小，不再需要把恒星“缩得非常小”。
+      function createPointSourceLayer(maxCount, maxPointPx) {
+        const geo = new THREE.BufferGeometry();
+        const dyn = (k) => new THREE.BufferAttribute(new Float32Array(maxCount * k), k).setUsage(THREE.DynamicDrawUsage);
+        const attrs = {
+          position: dyn(3), aCol: dyn(3), aTint: dyn(3),
+          aSize: dyn(1), aA: dyn(1), aSpike: dyn(1), aHalo: dyn(1), aCoreK: dyn(1), aSeed: dyn(1), aWm: dyn(1)
+        };
+        Object.keys(attrs).forEach((k) => geo.setAttribute(k, attrs[k]));
+        geo.setDrawRange(0, 0);
+
+        const mat = new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+          uniforms: {
+            uScale: { value: 1000 },
+            uTime: { value: 0 },
+            uMaxPx: { value: maxPointPx }
+          },
+          vertexShader: `
+            attribute vec3 aCol;
+            attribute vec3 aTint;
+            attribute float aSize;
+            attribute float aA;
+            attribute float aSpike;
+            attribute float aHalo;
+            attribute float aCoreK;
+            attribute float aSeed;
+            attribute float aWm;
+            uniform float uScale;
+            uniform float uMaxPx;
+            varying vec3 vCol;
+            varying vec3 vTint;
+            varying float vA;
+            varying float vSpike;
+            varying float vHalo;
+            varying float vCoreK;
+            varying float vSeed;
+            varying float vWm;
+            varying float vPx;
+            void main() {
+              vec4 mv = modelViewMatrix * vec4(position, 1.0);
+              vWm = aWm;
+              float px = aSize * uScale / max(-mv.z, 0.05);
+              vCol = aCol;
+              vTint = aTint;
+              // 极小的点保底 3px 并按比例衰减亮度（远处自然变暗而不是消失）
+              vA = aA * clamp(px / 3.0, 0.0, 1.0);
+              vSpike = aSpike;
+              vHalo = aHalo;
+              vCoreK = aCoreK;
+              vSeed = aSeed;
+              vPx = clamp(px, 3.0, uMaxPx);
+              gl_PointSize = vPx;
+              gl_Position = projectionMatrix * mv;
+            }
+          `,
+          fragmentShader: `
+            uniform float uTime;
+            varying vec3 vCol;
+            varying vec3 vTint;
+            varying float vA;
+            varying float vSpike;
+            varying float vHalo;
+            varying float vCoreK;
+            varying float vSeed;
+            varying float vWm;
+            varying float vPx;
+            void main() {
+              vec2 p = (gl_PointCoord - 0.5) * 2.0;
+              p.y = -p.y;
+              float r = length(p);
+              if (r >= 1.0) discard;
+
+              // 内核半径按“屏幕像素”算（而不是占精灵的比例）：无论放大缩小，白热核心始终是锐利的小点
+              float rpx = r * 0.5 * vPx;
+              float cr = clamp(0.5 * vPx * 1.9 / sqrt(vCoreK), 1.2, 15.0);
+              float q = rpx / cr;
+              float gaussCore = exp(-q * q);
+              float solidCore = 1.0 - smoothstep(0.65, 1.0, q);
+              // 光晕很弱的点（行星/卫星/小行星）画成实心小圆盘，不发辉光；有光晕的（恒星）画成高斯亮核
+              float core = mix(solidCore, gaussCore, smoothstep(0.10, 0.45, vHalo));
+
+              // 紧凑的指数式外晕 + 中间的柔和过渡，最后平滑归零（边缘导数为 0）
+              float edge = 1.0 - smoothstep(0.55, 1.0, r);
+              float glow = pow(1.0 - r, 3.6) * edge;
+              float mid = exp(-r * r * 26.0) * edge;
+              float breathe = 1.0 + 0.03 * sin(uTime * 1.7 + vSeed * 40.0);
+
+              vec3 white = mix(mix(vCol, vTint, 0.30), vec3(1.0), vWm * 0.55);
+              // 由内到外：白热 → 光谱色 → 主题色，平滑过渡
+              vec3 haloCol = mix(white, vCol, smoothstep(0.0, 0.16, r));
+
+              // 衍射十字：细、短、从中心向末端逐渐变细变淡（只给较亮的恒星）
+              float ax = abs(p.x);
+              float ay = abs(p.y);
+              float taper = 1.0 - smoothstep(0.10, 0.80, max(ax, ay));
+              float wH = 0.004 + 0.010 * ax;
+              float wV = 0.004 + 0.010 * ay;
+              float spikeH = exp(-(ay * ay) / (wH * wH)) * taper;
+              float spikeV = exp(-(ax * ax) / (wV * wV)) * taper;
+              vec2 d45 = vec2(p.x + p.y, p.x - p.y) * 0.70710678;
+              float diag = (exp(-(d45.y * d45.y) / 0.0004) + exp(-(d45.x * d45.x) / 0.0004))
+                         * (1.0 - smoothstep(0.05, 0.42, r)) * 0.18;
+              float spikes = (spikeH + spikeV + diag) * vSpike;
+              vec3 spikeCol = mix(white, vCol, smoothstep(0.0, 0.6, r));
+
+              float solidW = 1.0 - smoothstep(0.10, 0.45, vHalo);
+              vec2 pn = p * (0.5 * vPx / cr);
+              float zz = sqrt(max(0.0, 1.0 - dot(pn, pn)));
+              vec3 nrm = vec3(pn, zz);
+              float diff = max(dot(nrm, normalize(vec3(-0.55, 0.60, 0.58))), 0.0);
+              float rim = pow(1.0 - zz, 3.0) * 0.35;
+              vec3 planetCol = vCol * (0.20 + 1.15 * diff) + vCol * rim;
+              vec3 col = white * gaussCore * 1.40 * (1.0 - solidW)
+                       + planetCol * solidCore * solidW * 1.25
+                       + haloCol * (glow * 0.34 + mid * 0.34) * vHalo
+                       + spikeCol * spikes * 0.0;
+              col *= vA * breathe;
+              col = 1.0 - exp(-col * 1.35);
+              gl_FragColor = vec4(col, 1.0);
+            }
+          `
+        });
+
+        const points = new THREE.Points(geo, mat);
+        points.frustumCulled = false;
+        const layer = {
+          points: points, mat: mat, geo: geo, max: maxCount, k: 0,
+          begin() { this.k = 0; },
+          // pos: Vector3；col/tint: Color；size: 世界直径；alpha: 亮度；spike: 星芒强度；halo: 晕强度；coreK: 内核锐度（越大越小越亮）
+          add(pos, col, tint, size, alpha, spike, halo, coreK, seed, wm) {
+            if (this.k >= this.max) return;
+            const i = this.k++;
+            attrs.position.setXYZ(i, pos.x, pos.y, pos.z);
+            attrs.aCol.setXYZ(i, col.r, col.g, col.b);
+            attrs.aTint.setXYZ(i, tint.r, tint.g, tint.b);
+            attrs.aSize.setX(i, size);
+            attrs.aA.setX(i, alpha);
+            attrs.aSpike.setX(i, spike);
+            attrs.aHalo.setX(i, halo);
+            attrs.aCoreK.setX(i, coreK);
+            attrs.aSeed.setX(i, seed || 0);
+            attrs.aWm.setX(i, wm === undefined ? 0.65 : wm);
+          },
+          end() {
+            geo.setDrawRange(0, this.k);
+            Object.keys(attrs).forEach((k) => { attrs[k].needsUpdate = true; });
+          }
+        };
+        return layer;
+      }
+
+      // 行星彗尾渐隐轨道着色器
+      function createOrbitalTrailMaterial(colorHex) {
+        return new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+          uniforms: {
+            uColor: { value: new THREE.Color(colorHex) },
+            uAngle: { value: 0.0 },
+            uOpacity: { value: 0.42 }
+          },
+          vertexShader: `
+            attribute float aTheta;
+            varying float vTheta;
+            void main() {
+              vTheta = aTheta;
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+          `,
+          fragmentShader: `
+            uniform vec3 uColor;
+            uniform float uAngle;
+            uniform float uOpacity;
+            varying float vTheta;
+            void main() {
+              float diff = mod(uAngle - vTheta + 6.2831853, 6.2831853);
+              float tail = exp(-diff * 1.45);
+              float base = 0.14 + 0.86 * tail;
+              gl_FragColor = vec4(mix(uColor, vec3(1.0), tail * 0.35), base * uOpacity);
+            }
+          `
+        });
+      }
+
+      // 卡冈图雅风格黑洞相对论吸积盘着色器（多普勒聚束效应）
+      function createBlackholeDiskMaterial() {
+        return new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          blending: THREE.AdditiveBlending,
+          uniforms: {
+            uTime: { value: 0.0 },
+            uOpacity: { value: 1.0 }
+          },
+          vertexShader: `
+            varying vec2 vUv;
+            void main() {
+              vUv = uv;
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+          `,
+          fragmentShader: `
+            uniform float uTime;
+            uniform float uOpacity;
+            varying vec2 vUv;
+
+            void main() {
+              vec2 p = vUv * 2.0 - 1.0;
+              float r = length(p);
+              if (r < 0.24 || r > 1.0) discard;
+              float ang = atan(p.y, p.x);
+
+              // 高速涡旋差速条纹
+              float spiral1 = 0.55 + 0.45 * sin(ang * 5.0 - uTime * 3.4 + r * 16.0);
+              float spiral2 = 0.65 + 0.35 * cos(ang * 9.0 - uTime * 2.1 - r * 22.0);
+              float swirl = spiral1 * spiral2;
+
+              // 多普勒聚束：一侧炽白金红，另一侧暗红余烬
+              float doppler = 0.55 + 0.45 * cos(ang + 0.65);
+
+              float innerRing = smoothstep(0.24, 0.31, r) * (1.0 - smoothstep(0.32, 0.44, r));
+              float mainDisk = smoothstep(0.27, 0.38, r) * (1.0 - smoothstep(0.50, 1.0, r));
+
+              vec3 deepRed = vec3(0.55, 0.04, 0.06);
+              vec3 brightOrange = vec3(1.0, 0.34, 0.14);
+              vec3 hotWhite = vec3(1.0, 0.88, 0.72);
+
+              vec3 col = mix(deepRed, brightOrange, clamp(swirl * 0.75 + doppler * 0.45, 0.0, 1.0));
+              col = mix(col, hotWhite, innerRing * 0.85 + pow(doppler, 3.0) * mainDisk * 0.45);
+
+              float alpha = (innerRing * 0.98 + mainDisk * (0.52 + 0.48 * swirl) * (0.55 + 0.45 * doppler)) * uOpacity;
+              gl_FragColor = vec4(col, clamp(alpha, 0.0, 1.0));
+            }
+          `
+        });
+      }
+
+      // 黑洞面向镜头的引力透镜时空扭曲 + 上下弯折爱因斯坦光子环
+      function createBlackholeLensMaterial() {
+        return new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          blending: THREE.AdditiveBlending,
+          uniforms: {
+            uTime: { value: 0.0 },
+            uOpacity: { value: 1.0 }
+          },
+          vertexShader: `
+            varying vec2 vUv;
+            void main() {
+              vUv = uv;
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+          `,
+          fragmentShader: `
+            uniform float uTime;
+            uniform float uOpacity;
+            varying vec2 vUv;
+
+            void main() {
+              vec2 p = vUv * 2.0 - 1.0;
+              float r = length(p);
+              if (r > 1.0) discard;
+              float ang = atan(p.y, p.x);
+
+              // 锐利爱因斯坦光子环
+              float photonRing = exp(-pow((r - 0.34) * 28.0, 2.0));
+              // 上下引力弯折光拱（卡冈图雅经典剪影）
+              float archMask = pow(abs(sin(ang)), 1.6);
+              float bentArch = exp(-pow((r - 0.42) * 14.0, 2.0)) * archMask;
+              // 外围微弱时空涟漪畸变
+              float ripple = (0.5 + 0.5 * sin(r * 26.0 - uTime * 2.5 + sin(ang * 3.0)))
+                * smoothstep(0.36, 0.52, r) * (1.0 - smoothstep(0.62, 1.0, r)) * 0.24;
+
+              vec3 col = vec3(1.0, 0.42, 0.22) * (photonRing * 1.15 + bentArch * 0.85)
+                + vec3(1.0, 0.88, 0.76) * photonRing * 0.65
+                + vec3(0.88, 0.14, 0.18) * ripple;
+              float alpha = (photonRing * 0.95 + bentArch * 0.72 + ripple) * uOpacity;
+              gl_FragColor = vec4(col, clamp(alpha, 0.0, 1.0));
+            }
+          `
+        });
+      }
+
+      // 规划未实现（幽灵）全息虚线轮廓壳着色器
+      function createGhostShellMaterial(colorHex) {
+        return new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          uniforms: {
+            uColor: { value: new THREE.Color(colorHex) },
+            uAlpha: { value: 0.9 },
+            uTime: { value: 0.0 }
+          },
+          vertexShader: `
+            varying vec3 vNormalW;
+            varying vec3 vViewDir;
+            varying vec3 vLocal;
+            void main() {
+              vLocal = normalize(position);
+              vec4 wp = modelMatrix * vec4(position, 1.0);
+              vNormalW = normalize(mat3(modelMatrix) * normal);
+              vViewDir = normalize(cameraPosition - wp.xyz);
+              gl_Position = projectionMatrix * viewMatrix * wp;
+            }
+          `,
+          fragmentShader: `
+            uniform vec3 uColor;
+            uniform float uAlpha;
+            uniform float uTime;
+            varying vec3 vNormalW;
+            varying vec3 vViewDir;
+            varying vec3 vLocal;
+
+            void main() {
+              float ndv = abs(dot(normalize(vNormalW), normalize(vViewDir)));
+              float rim = pow(max(0.0001, 1.0 - ndv), 2.1);
+
+              float theta = atan(vLocal.z, vLocal.x);
+              float phi = asin(clamp(vLocal.y, -1.0, 1.0));
+              float dashA = step(0.0, sin(theta * 12.0 + uTime * 0.9));
+              float dashB = step(0.0, sin(phi * 10.0 - uTime * 0.6));
+              float gridRim = rim * (0.45 + 0.55 * max(dashA, dashB));
+              float faintFill = 0.07;
+
+              float alpha = (gridRim * 0.95 + faintFill) * uAlpha;
+              vec3 col = mix(uColor, vec3(1.0), rim * 0.25);
+              gl_FragColor = vec4(col, clamp(alpha, 0.0, 1.0));
+            }
+          `
+        });
+      }
+
+      // GPU 三次贝塞尔等离子管道（零每帧 CPU 几何体分配，支持内层球壳弯曲走线与光流脉冲）
+      let sharedPlasmaTubeGeo = null;
+      function getSharedPlasmaTubeGeometry() {
+        if (sharedPlasmaTubeGeo) return sharedPlasmaTubeGeo;
+        const segLen = 40;
+        const segRad = 6;
+        const positions = [];
+        const aT = [];
+        const aAngle = [];
+        const indices = [];
+
+        for (let i = 0; i <= segLen; i++) {
+          const t = i / segLen;
+          for (let j = 0; j <= segRad; j++) {
+            const ang = (j / segRad) * Math.PI * 2;
+            positions.push(0, 0, 0);
+            aT.push(t);
+            aAngle.push(ang);
+          }
+        }
+        const stride = segRad + 1;
+        for (let i = 0; i < segLen; i++) {
+          for (let j = 0; j < segRad; j++) {
+            const a = i * stride + j;
+            const b = (i + 1) * stride + j;
+            const c = (i + 1) * stride + (j + 1);
+            const d = i * stride + (j + 1);
+            indices.push(a, b, d, b, c, d);
+          }
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geo.setAttribute('aT', new THREE.Float32BufferAttribute(aT, 1));
+        geo.setAttribute('aAngle', new THREE.Float32BufferAttribute(aAngle, 1));
+        geo.setIndex(indices);
+        geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 120);
+        sharedPlasmaTubeGeo = geo;
+        return geo;
+      }
+
+      function createPlasmaArcMesh(colorHex, radius, speed) {
+        const mat = new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+          side: THREE.DoubleSide,
+          uniforms: {
+            uStart: { value: new THREE.Vector3() },
+            uCtrl1: { value: new THREE.Vector3() },
+            uCtrl2: { value: new THREE.Vector3() },
+            uEnd: { value: new THREE.Vector3() },
+            uColor: { value: new THREE.Color(colorHex) },
+            uRadius: { value: radius || 0.042 },
+            uTime: { value: 0.0 },
+            uSpeed: { value: speed || 2.4 },
+            uOpacity: { value: 0.85 }
+          },
+          vertexShader: `
+            attribute float aT;
+            attribute float aAngle;
+            uniform vec3 uStart;
+            uniform vec3 uCtrl1;
+            uniform vec3 uCtrl2;
+            uniform vec3 uEnd;
+            uniform float uRadius;
+            varying float vT;
+            varying float vRim;
+
+            vec3 bezierPos(float t) {
+              float it = 1.0 - t;
+              return it * it * it * uStart
+                + 3.0 * it * it * t * uCtrl1
+                + 3.0 * it * t * t * uCtrl2
+                + t * t * t * uEnd;
+            }
+            vec3 bezierDeriv(float t) {
+              float it = 1.0 - t;
+              return 3.0 * it * it * (uCtrl1 - uStart)
+                + 6.0 * it * t * (uCtrl2 - uCtrl1)
+                + 3.0 * t * t * (uEnd - uCtrl2);
+            }
+
+            void main() {
+              vT = aT;
+              vec3 center = bezierPos(aT);
+              vec3 deriv = bezierDeriv(aT);
+              float dLen = length(deriv);
+              vec3 tanDir = dLen > 0.0001 ? deriv / dLen : vec3(0.0, 1.0, 0.0);
+              vec3 refUp = abs(tanDir.y) > 0.92 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
+              vec3 side = normalize(cross(refUp, tanDir));
+              vec3 upVec = cross(tanDir, side);
+
+              float taper = sin(aT * 3.14159265) * 0.55 + 0.45;
+              vec3 radial = side * cos(aAngle) + upVec * sin(aAngle);
+              vec3 worldPos = center + radial * (uRadius * taper);
+
+              vec3 viewDir = normalize(cameraPosition - worldPos);
+              vRim = abs(dot(normalize(radial), viewDir));
+              gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);
+            }
+          `,
+          fragmentShader: `
+            uniform vec3 uColor;
+            uniform float uTime;
+            uniform float uSpeed;
+            uniform float uOpacity;
+            varying float vT;
+            varying float vRim;
+
+            void main() {
+              float headFade = smoothstep(0.0, 0.08, vT) * smoothstep(1.0, 0.92, vT);
+              float pulse1 = pow(0.5 + 0.5 * sin(vT * 14.0 - uTime * uSpeed), 5.0);
+              float pulse2 = exp(-pow(mod(vT - uTime * (uSpeed * 0.14) + 1.0, 1.0) - 0.5, 2.0) * 55.0);
+              float core = 0.40 + 0.60 * vRim;
+              vec3 col = mix(uColor, vec3(1.0, 0.97, 0.95), clamp(pulse2 * 0.85 + pulse1 * 0.35, 0.0, 1.0));
+              float alpha = (0.36 + 0.42 * pulse1 + 0.65 * pulse2) * core * headFade * uOpacity;
+              gl_FragColor = vec4(col, clamp(alpha, 0.0, 1.0));
+            }
+          `
+        });
+        const mesh = new THREE.Mesh(getSharedPlasmaTubeGeometry(), mat);
+        mesh.frustumCulled = false;
+        return mesh;
+      }
+
+      // 将三次贝塞尔弧线路由到指定的内层隐形球壳（优雅潜入球体内部，不遮挡表层星体）
+      function setInnerShellArcUniforms(mat, pA, pB, shellRadius) {
+        const c1 = pA.clone().lerp(pB, 0.32);
+        const c2 = pA.clone().lerp(pB, 0.68);
+        if (c1.lengthSq() < 0.01) c1.set(0, 1, 0);
+        if (c2.lengthSq() < 0.01) c2.set(0, -1, 0);
+        c1.normalize().multiplyScalar(shellRadius);
+        c2.normalize().multiplyScalar(shellRadius);
+        mat.uniforms.uStart.value.copy(pA);
+        mat.uniforms.uCtrl1.value.copy(c1);
+        mat.uniforms.uCtrl2.value.copy(c2);
+        mat.uniforms.uEnd.value.copy(pB);
+      }
+
+      // 赤道 AI 舰队全息轨道环着色器（克制精致的双轨 + 刻度 + 能量扫光）
+      function createEquatorialRingMaterial(innerR, outerR) {
+        return new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          blending: THREE.AdditiveBlending,
+          uniforms: {
+            uInnerR: { value: innerR },
+            uOuterR: { value: outerR },
+            uTime: { value: 0.0 },
+            uActiveRatio: { value: 0.6 },
+            uConflict: { value: 0.0 }
+          },
+          vertexShader: `
+            varying vec2 vXY;
+            void main() {
+              vXY = position.xy;
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+          `,
+          fragmentShader: `
+            uniform float uInnerR;
+            uniform float uOuterR;
+            uniform float uTime;
+            uniform float uActiveRatio;
+            uniform float uConflict;
+            varying vec2 vXY;
+
+            void main() {
+              float r = length(vXY);
+              float t = clamp((r - uInnerR) / max(uOuterR - uInnerR, 0.001), 0.0, 1.0);
+              float ang = atan(vXY.y, vXY.x);
+
+              float railInner = exp(-pow((t - 0.16) * 34.0, 2.0));
+              float railOuter = exp(-pow((t - 0.84) * 34.0, 2.0));
+              float laneGlow = exp(-pow((t - 0.50) * 5.2, 2.0)) * 0.14;
+              float ticks = pow(0.5 + 0.5 * cos(ang * 96.0), 18.0)
+                * smoothstep(0.18, 0.28, t) * smoothstep(0.82, 0.72, t);
+              float sweep = 0.62 + 0.38 * sin(ang * 4.0 - uTime * 1.15);
+
+              vec3 baseCol = mix(vec3(0.24, 0.74, 0.98), vec3(0.96, 0.30, 0.36), uConflict * 0.65);
+              vec3 col = mix(baseCol, vec3(0.92, 0.98, 1.0), (railInner + railOuter) * 0.42);
+              float alpha = (railInner * 0.42 + railOuter * 0.30 + laneGlow + ticks * 0.26)
+                * sweep * (0.24 + 0.76 * uActiveRatio);
+
+              gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.85));
+            }
+          `
+        });
+      }
+
+      // =========================================================================
+      // 3. 7 大椭圆星系 · 19 嵌套迷你子星系/星团 · 37 恒星系（全面打破线性排布）
+      // =========================================================================
+      const CLUSTERS_DEF = [
+        {
+          id: 'auth', name: '认证与网关椭圆星系', color: '#38c8ff', lat: 26, lon: -42,
+          scaleFactor: 1.12, ellipticity: 1.24, tilt: 0.32, starCount: 340,
+          internalLinks: [
+            ['sys-gateway', 'sys-oauth'],
+            ['sys-gateway', 'sys-rate'],
+            ['sys-oauth', 'sys-user'],
+            ['sys-oauth', 'sys-session'],
+            ['sys-session', 'sys-user'],
+            ['sys-rate', 'sys-waf']
+          ],
+          groups: [
+            {
+              id: 'auth-gw', name: '入口网关星团', dx: -0.16, dy: 0.11, dr: 0.72, subScale: 0.78, miniStars: 75,
+              systems: [
+                { id: 'sys-gateway', name: 'API Gateway', star: 'gateway.ts', size: 0.46, dx: -0.07, dy: 0.08, dr: 0.52,
+                  planets: ['routeTable.ts', 'corsGuard.ts', 'tlsBridge.ts'], planetLinks: [[0, 1], [1, 2], [0, 2]], skills: ['security-audit.skill'] },
+                { id: 'sys-rate', name: '限流熔断系', star: 'rateLimiter.ts', size: 0.38, dx: 0.09, dy: 0.02, dr: -0.46,
+                  planets: ['tokenBucket.ts', 'circuitBreaker.ts', 'ipFilter.ts'], planetLinks: [[0, 1], [2, 0]], skills: ['ddos-guard.skill'] },
+                { id: 'sys-waf', name: '边缘防火墙系', star: 'edgeWaf.ts', size: 0.35, dx: -0.04, dy: -0.08, dr: -0.18,
+                  planets: ['sigMatch.ts', 'geoBlock.ts'], planetLinks: [[0, 1]], skills: ['waf-rules.skill'] }
+              ]
+            },
+            {
+              id: 'auth-tok', name: '鉴权令牌星团', dx: 0.17, dy: 0.08, dr: -0.58, subScale: 0.66, miniStars: 60,
+              systems: [
+                { id: 'sys-oauth', name: 'JWT 鉴权系', star: 'authService.ts', size: 0.42, dx: 0.02, dy: 0.07, dr: 0.36,
+                  planets: ['tokenSigner.ts', 'oidcClient.ts', 'rbacPolicy.ts'], planetLinks: [[0, 1], [0, 2], [1, 2]], skills: ['jwt-rotation.skill'] }
+              ]
+            },
+            {
+              id: 'auth-id', name: '身份会话星团', dx: 0.02, dy: -0.17, dr: 0.25, subScale: 0.74, miniStars: 70,
+              systems: [
+                { id: 'sys-user', name: '用户身份系', star: 'userRepo.ts', size: 0.40, dx: -0.08, dy: -0.03, dr: -0.40,
+                  planets: ['profileModel.ts', 'auditLog.ts', 'mfaFactor.ts'], planetLinks: [[0, 1], [0, 2]], skills: ['pii-masking.skill'] },
+                { id: 'sys-session', name: '会话票据系', star: 'sessionHub.ts', size: 0.37, dx: 0.09, dy: -0.05, dr: 0.48,
+                  planets: ['redisSession.ts', 'revokeList.ts', 'refreshKey.ts'], planetLinks: [[0, 1], [1, 2]], skills: ['session-ttl.skill'] }
+              ]
+            }
+          ]
+        },
+        {
+          id: 'order', name: '交易与订单大椭圆星系', color: '#ffb347', lat: 4, lon: 22,
+          isGrand: true, scaleFactor: 1.50, ellipticity: 1.28, tilt: -0.22, starCount: 560,
+          internalLinks: [
+            ['sys-checkout', 'sys-pricing'],
+            ['sys-checkout', 'sys-inventory'],
+            ['sys-checkout', 'sys-payment'],
+            ['sys-payment', 'sys-risk'],
+            ['sys-payment', 'sys-settlement'],
+            ['sys-inventory', 'sys-fulfill'],
+            ['sys-checkout', 'sys-ghost-refund']
+          ],
+          groups: [
+            {
+              id: 'order-trade', name: '交易核心星团', dx: -0.14, dy: 0.02, dr: 0.20, subScale: 1.10, miniStars: 40,
+              systems: [],
+              groups: [
+
+                {
+                  id: 'order-core', name: '下单履约星团', dx: -0.22, dy: 0.14, dr: 0.82, subScale: 0.92, miniStars: 95,
+                  systems: [
+                    { id: 'sys-checkout', name: '订单编排系', star: 'checkoutFlow.ts', size: 0.48, dx: -0.08, dy: 0.08, dr: 0.62,
+                      planets: ['orderSchema.ts', 'stateMachine.ts', 'idempotency.ts', 'eventEmitter.ts'],
+                      planetLinks: [[0, 1], [1, 2], [1, 3], [2, 3]], skills: ['idempotency.skill'] },
+                    { id: 'sys-pricing', name: '计价促销系', star: 'pricingCore.ts', size: 0.40, dx: 0.10, dy: 0.05, dr: -0.52,
+                      planets: ['couponRule.ts', 'taxEngine.ts', 'currencyFx.ts'], planetLinks: [[0, 1], [1, 2]], skills: ['price-precision.skill'] },
+                    { id: 'sys-inventory', name: '库存锁扣系', star: 'inventoryLock.ts', size: 0.41, dx: -0.01, dy: -0.09, dr: 0.15,
+                      planets: ['stockLedger.ts', 'warehouseSync.ts', 'reservePool.ts'], planetLinks: [[0, 1], [0, 2], [1, 2]], skills: ['distributed-lock.skill'] }
+                  ]
+                },
+                {
+                  id: 'order-pay', name: '清算风控星团', dx: -0.06, dy: -0.21, dr: -0.76, subScale: 0.88, miniStars: 88,
+                  systems: [
+                    { id: 'sys-payment', name: '支付清算系', star: 'paymentBridge.ts', size: 0.45, dx: -0.09, dy: 0.06, dr: 0.42,
+                      planets: ['webhookVerify.ts', 'ledgerWriter.ts', 'channelMux.ts'], planetLinks: [[0, 1], [0, 2], [2, 1]], skills: ['stripe-retry.skill'] },
+                    { id: 'sys-risk', name: '反欺诈风控系', star: 'riskEngine.ts', size: 0.39, dx: 0.10, dy: 0.03, dr: -0.48,
+                      planets: ['velocityRule.ts', 'deviceHash.ts', 'blacklistSync.ts'], planetLinks: [[0, 1], [1, 2]], skills: ['fraud-guard.skill'] },
+                    { id: 'sys-settlement', name: '对账分账系', star: 'reconcileJob.ts', size: 0.38, dx: 0.02, dy: -0.09, dr: 0.58,
+                      planets: ['batchDiff.ts', 'payoutSplit.ts', 'clearingCsv.ts'], planetLinks: [[0, 1], [1, 2]], skills: ['ledger-audit.skill'] }
+                  ]
+                }
+              ]
+            },
+            {
+              id: 'order-fulfill', name: '履约物流星团', dx: 0.23, dy: 0.16, dr: 0.45, subScale: 0.72, miniStars: 68,
+              systems: [
+                { id: 'sys-fulfill', name: '物流履约系', star: 'fulfillRouter.ts', size: 0.40, dx: -0.06, dy: 0.05, dr: 0.48,
+                  planets: ['carrierApi.ts', 'parcelTrack.ts', 'etaCalc.ts'], planetLinks: [[0, 1], [1, 2]], skills: ['sla-monitor.skill'] },
+                { id: 'sys-ghost-refund', name: 'RefundSaga（规划中）', star: 'refundOrchestrator.ts', size: 0.41, dx: 0.09, dy: -0.05, dr: -0.35,
+                  isGhost: true,
+                  planets: ['compensateJob.ts', 'refundEvent.ts', 'notifyQueue.ts', 'auditTrail.ts'], planetLinks: [[0, 1], [1, 2], [2, 3]], skills: ['saga-spec.skill'] }
+              ]
+            },
+            {
+              id: 'order-legacy', name: '遗留畸变星团', dx: 0.21, dy: -0.14, dr: -0.42, subScale: 0.68, miniStars: 52,
+              systems: [
+                { id: 'sys-blackhole', name: 'LegacyOrderHub', star: 'monolithRouter.ts', size: 0.54, dx: 0.01, dy: -0.02, dr: -0.46,
+                  isBlackhole: true,
+                  planets: ['godController.ts', 'rawSqlPatch.ts', 'circRefAdapter.ts'], planetLinks: [[0, 1], [1, 2], [2, 0]], skills: ['refactor-plan.skill'] }
+              ]
+            }
+          ]
+        },
+        {
+          id: 'graph', name: '图谱与索引椭圆星系', color: '#5ee6b5', lat: -36, lon: -10,
+          scaleFactor: 1.18, ellipticity: 1.26, tilt: 0.20, starCount: 380,
+          internalLinks: [
+            ['sys-coco', 'sys-parser'],
+            ['sys-parser', 'sys-kgstore'],
+            ['sys-coco', 'sys-kgstore'],
+            ['sys-kgstore', 'sys-vector'],
+            ['sys-kgstore', 'sys-db']
+          ],
+          groups: [
+            {
+              id: 'graph-idx', name: 'CocoIndex 增量星团', dx: -0.16, dy: 0.11, dr: 0.68, subScale: 0.80, miniStars: 76,
+              systems: [
+                { id: 'sys-coco', name: '增量流水线系', star: 'cocoPipeline.py', size: 0.46, dx: -0.07, dy: 0.08, dr: 0.50,
+                  planets: ['fileWatcher.py', 'hashCache.py', 'deltaEmit.py'], planetLinks: [[0, 1], [1, 2], [0, 2]], skills: ['coco-incremental.skill'] },
+                { id: 'sys-parser', name: '多语言 AST 系', star: 'treeSitterHub.ts', size: 0.40, dx: 0.09, dy: 0.01, dr: -0.44,
+                  planets: ['tsExtractor.ts', 'pyExtractor.ts', 'importGraph.ts'], planetLinks: [[0, 2], [1, 2]], skills: ['ast-grammar.skill'] },
+                { id: 'sys-kgstore', name: '知识图谱库', star: 'graphStore.ts', size: 0.44, dx: -0.02, dy: -0.09, dr: 0.28,
+                  planets: ['leidenCluster.ts', 'impactQuery.ts', 'sqliteBridge.ts'], planetLinks: [[0, 1], [1, 2], [0, 2]], skills: ['graph-schema.skill'] }
+              ]
+            },
+            {
+              id: 'graph-vec', name: '语义检索星团', dx: 0.17, dy: 0.07, dr: -0.52, subScale: 0.66, miniStars: 58,
+              systems: [
+                { id: 'sys-vector', name: '语义向量系', star: 'embedIndex.py', size: 0.39, dx: 0.04, dy: 0.04, dr: 0.42,
+                  planets: ['hnswStore.py', 'hybridRank.py', 'reranker.py'], planetLinks: [[0, 1], [1, 2]], skills: ['embedding-budget.skill'] }
+              ]
+            },
+            {
+              id: 'graph-db', name: '事务持久星团', dx: 0.06, dy: -0.16, dr: -0.25, subScale: 0.68, miniStars: 62,
+              systems: [
+                { id: 'sys-db', name: '事务落库系', star: 'txPool.ts', size: 0.41, dx: -0.03, dy: -0.04, dr: -0.38,
+                  planets: ['orderTable.sql', 'outboxWorker.ts', 'snapshotIo.ts'], planetLinks: [[0, 1], [1, 2]], skills: ['migration-guard.skill'] }
+              ]
+            }
+          ]
+        },
+        {
+          id: 'agent', name: 'AI 编排与 Skill 星系', color: '#b388ff', lat: 24, lon: 108,
+          scaleFactor: 1.20, ellipticity: 1.25, tilt: -0.40, starCount: 390,
+          internalLinks: [
+            ['sys-acp', 'sys-skills'],
+            ['sys-acp', 'sys-mcp'],
+            ['sys-skills', 'sys-mcp'],
+            ['sys-acp', 'sys-sandbox'],
+            ['sys-acp', 'sys-ghost-mem']
+          ],
+          groups: [
+            {
+              id: 'agent-acp', name: 'ACP 接入星团', dx: -0.16, dy: 0.12, dr: 0.66, subScale: 0.80, miniStars: 78,
+              systems: [
+                { id: 'sys-acp', name: 'Agent 总线系', star: 'acpHost.ts', size: 0.46, dx: -0.08, dy: 0.06, dr: 0.46,
+                  planets: ['hookSpool.ts', 'ptyBridge.ts', 'contextPruner.ts'], planetLinks: [[0, 1], [1, 2], [0, 2]], skills: ['acp-protocol.skill'] },
+                { id: 'sys-skills', name: 'Skill 注册中心', star: 'skillRegistry.ts', size: 0.43, dx: 0.09, dy: 0.04, dr: -0.48,
+                  planets: ['skillLoader.ts', 'policyCheck.ts', 'versionPin.ts'], planetLinks: [[0, 1], [0, 2]], skills: ['skill-creator.skill'] },
+                { id: 'sys-mcp', name: 'MCP 工具网关', star: 'mcpRouter.ts', size: 0.40, dx: 0.00, dy: -0.09, dr: 0.30,
+                  planets: ['toolSchema.ts', 'streamRpc.ts', 'authScope.ts'], planetLinks: [[0, 1], [2, 1]], skills: ['mcp-interop.skill'] }
+              ]
+            },
+            {
+              id: 'agent-mem', name: '沙箱记忆星团', dx: 0.17, dy: -0.10, dr: -0.62, subScale: 0.74, miniStars: 68,
+              systems: [
+                { id: 'sys-sandbox', name: '执行沙箱系', star: 'diffGuard.ts', size: 0.39, dx: -0.06, dy: 0.07, dr: -0.34,
+                  planets: ['fileLock.ts', 'checkpointGit.ts', 'rollbackCli.ts'], planetLinks: [[0, 1], [1, 2]], skills: ['safe-edit.skill'] },
+                { id: 'sys-ghost-mem', name: 'MemoryCompactor（规划）', star: 'memoryFold.ts', size: 0.39, dx: 0.08, dy: -0.05, dr: 0.52,
+                  isGhost: true,
+                  planets: ['episodeMerge.ts', 'decayScorer.ts', 'vectorSnap.ts', 'evalHook.ts'], planetLinks: [[0, 1], [1, 2], [2, 3]], skills: ['memory-ttl.skill'] }
+              ]
+            }
+          ]
+        },
+        {
+          id: 'render', name: '3D 星图与 Archify 域', color: '#c6e65a', lat: -10, lon: -118,
+          scaleFactor: 1.12, ellipticity: 1.22, tilt: 0.28, starCount: 340,
+          internalLinks: [
+            ['sys-shell', 'sys-shader'],
+            ['sys-shell', 'sys-label'],
+            ['sys-shell', 'sys-archify'],
+            ['sys-label', 'sys-archify'],
+            ['sys-shader', 'sys-camera']
+          ],
+          groups: [
+            {
+              id: 'render-3d', name: '光学渲染星团', dx: -0.15, dy: 0.11, dr: 0.60, subScale: 0.76, miniStars: 72,
+              systems: [
+                { id: 'sys-shell', name: '球面流形布局', star: 'fisheyeLayout.ts', size: 0.45, dx: -0.07, dy: 0.07, dr: 0.44,
+                  planets: ['elasticPull.ts', 'orbitClamp.ts', 'innerShells.ts'], planetLinks: [[0, 1], [0, 2], [1, 2]], skills: ['webgl-budget.skill'] },
+                { id: 'sys-shader', name: '光学辉光管线', star: 'bloomPipeline.glsl', size: 0.40, dx: 0.09, dy: 0.01, dr: -0.44,
+                  planets: ['starCorona.glsl', 'blackholeLens.glsl', 'plasmaArc.glsl'], planetLinks: [[0, 2], [1, 2]], skills: ['shader-lint.skill'] },
+                { id: 'sys-camera', name: '运镜轨迹系', star: 'slerpCam.ts', size: 0.36, dx: -0.02, dy: -0.08, dr: -0.22,
+                  planets: ['dampingCtrl.ts', 'focusPull.ts'], planetLinks: [[0, 1]], skills: ['cam-easing.skill'] }
+              ]
+            },
+            {
+              id: 'render-2d', name: '2D 切片出口星团', dx: 0.16, dy: -0.10, dr: -0.55, subScale: 0.70, miniStars: 64,
+              systems: [
+                { id: 'sys-label', name: '防碰撞路标系', star: 'labelCuller.ts', size: 0.38, dx: -0.06, dy: 0.06, dr: 0.36,
+                  planets: ['boxCollision.ts', 'rearRadar.ts', 'fontScale.ts'], planetLinks: [[0, 1], [0, 2]], skills: ['a11y-contrast.skill'] },
+                { id: 'sys-archify', name: 'Archify 2D 桥', star: 'archifyBridge.ts', size: 0.41, dx: 0.08, dy: -0.05, dr: -0.36,
+                  planets: ['sliceExporter.ts', 'elkLayout.ts', 'sourceJump.ts'], planetLinks: [[0, 1], [1, 2]], skills: ['archify-sync.skill'] }
+              ]
+            }
+          ]
+        },
+        {
+          id: 'observability', name: '实时监控与事件总线域', color: '#ff7eb6', lat: -26, lon: 146,
+          scaleFactor: 1.08, ellipticity: 1.24, tilt: -0.20, starCount: 320,
+          internalLinks: [
+            ['sys-bus', 'sys-trace'],
+            ['sys-bus', 'sys-anomaly'],
+            ['sys-trace', 'sys-replay'],
+            ['sys-anomaly', 'sys-replay']
+          ],
+          groups: [
+            {
+              id: 'obs-stream', name: '状态流采集星团', dx: -0.15, dy: 0.10, dr: 0.56, subScale: 0.72, miniStars: 66,
+              systems: [
+                { id: 'sys-bus', name: 'WebSocket 态势总线', star: 'eventBus.ts', size: 0.44, dx: -0.07, dy: 0.06, dr: 0.42,
+                  planets: ['wsBroadcast.ts', 'throttleQueue.ts', 'heartbeat.ts'], planetLinks: [[0, 1], [0, 2]], skills: ['backpressure.skill'] },
+                { id: 'sys-trace', name: 'OpenTelemetry 追踪', star: 'otelIngest.ts', size: 0.39, dx: 0.08, dy: -0.05, dr: -0.44,
+                  planets: ['spanMapper.ts', 'hotPathAgg.ts', 'metricExport.ts'], planetLinks: [[0, 1], [1, 2]], skills: ['trace-sampling.skill'] }
+              ]
+            },
+            {
+              id: 'obs-diag', name: '异常诊断与回放星团', dx: 0.15, dy: -0.11, dr: -0.54, subScale: 0.72, miniStars: 66,
+              systems: [
+                { id: 'sys-anomaly', name: '架构腐化检测', star: 'driftDetector.ts', size: 0.41, dx: -0.06, dy: 0.06, dr: 0.35,
+                  planets: ['cycleFinder.ts', 'layerRule.ts', 'godClassScore.ts'], planetLinks: [[0, 1], [1, 2], [0, 2]], skills: ['arch-guard.skill'] },
+                { id: 'sys-replay', name: '时间轴快照系', star: 'spoolReplay.ts', size: 0.38, dx: 0.08, dy: -0.05, dr: -0.34,
+                  planets: ['jsonlSpool.ts', 'frameDiff.ts', 'timelineSeek.ts'], planetLinks: [[0, 1], [1, 2]], skills: ['audit-retention.skill'] }
+              ]
+            }
+          ]
+        },
+        {
+          id: 'infra', name: '基础设施与消息域', color: '#4d8dff', lat: 52, lon: 34,
+          scaleFactor: 1.05, ellipticity: 1.22, tilt: 0.48, starCount: 310,
+          internalLinks: [
+            ['sys-mq', 'sys-cache'],
+            ['sys-mq', 'sys-scheduler'],
+            ['sys-cache', 'sys-config'],
+            ['sys-scheduler', 'sys-config']
+          ],
+          groups: [
+            {
+              id: 'infra-msg', name: '消息与缓存星团', dx: -0.15, dy: 0.09, dr: 0.54, subScale: 0.70, miniStars: 62,
+              systems: [
+                { id: 'sys-mq', name: '事件队列系', star: 'brokerClient.ts', size: 0.42, dx: -0.06, dy: 0.07, dr: 0.38,
+                  planets: ['topicRouter.ts', 'deadLetter.ts', 'ackWorker.ts'], planetLinks: [[0, 1], [0, 2]], skills: ['mq-retry.skill'] },
+                { id: 'sys-cache', name: '多级缓存系', star: 'cacheLayer.ts', size: 0.38, dx: 0.08, dy: -0.05, dr: -0.42,
+                  planets: ['lruMemory.ts', 'invalidator.ts', 'warmLoader.ts'], planetLinks: [[0, 1], [2, 0]], skills: ['cache-stampede.skill'] }
+              ]
+            },
+            {
+              id: 'infra-ops', name: '调度与配置星团', dx: 0.15, dy: -0.10, dr: -0.52, subScale: 0.70, miniStars: 62,
+              systems: [
+                { id: 'sys-scheduler', name: '定时任务系', star: 'cronEngine.ts', size: 0.38, dx: -0.06, dy: 0.06, dr: 0.34,
+                  planets: ['leaderElect.ts', 'jobRunner.ts', 'retryPolicy.ts'], planetLinks: [[0, 1], [1, 2]], skills: ['cron-idempotent.skill'] },
+                { id: 'sys-config', name: '配置中心系', star: 'featureFlag.ts', size: 0.37, dx: 0.08, dy: -0.05, dr: -0.34,
+                  planets: ['envSchema.ts', 'secretVault.ts', 'hotReload.ts'], planetLinks: [[0, 1], [0, 2]], skills: ['zero-secret-leak.skill'] }
+              ]
+            }
+          ]
+        }
+      ];
+
+      // 严重偏差泛红分支（分别潜入内层 3 级隐形同心球壳穿行）
+      const RED_VIOLATIONS = [
+        { from: 'sys-blackhole', to: 'sys-user', shellIdx: 0, reason: '跨层越权：遗留路由直连认证数据层' },
+        { from: 'sys-blackhole', to: 'sys-db', shellIdx: 1, reason: '循环依赖：事务回调反向强耦合上帝模块' },
+        { from: 'sys-blackhole', to: 'sys-cache', shellIdx: 2, reason: '隐式状态污染：绕过缓存失效总线直写内存' }
+      ];
+
+      // 预设查询链路（验证大圆转向 + 前景弹性重排 + 静止高亮编号）
+      const QUERY_PRESETS = {
+        'order-flow': {
+          label: '下单鉴权与落库链路',
+          ids: ['sys-gateway', 'sys-oauth', 'sys-checkout', 'sys-payment', 'sys-db']
+        },
+        'skill-flow': {
+          label: 'Skill 触发与图谱增量同步',
+          ids: ['sys-skills', 'sys-acp', 'sys-coco', 'sys-kgstore', 'sys-shell']
+        },
+        'anomaly': {
+          label: '黑洞与越权红线影响面',
+          ids: ['sys-blackhole', 'sys-user', 'sys-db', 'sys-cache']
+        }
+      };
+
+      // 赤道 AI 飞船编队配置（支持 0~5 艘实时增减，指示当前正在修改代码库的 Agent 数）
+      const AI_FLEET_DEFS = [
+        { id: 'ship-1', name: 'Claude-01', color: '#38bdf8', targetId: 'sys-checkout', orbitAngle: 0.35, speed: 0.14 },
+        { id: 'ship-2', name: 'Codex-02', color: '#a78bfa', targetId: 'sys-coco', orbitAngle: 2.15, speed: 0.12 },
+        { id: 'ship-3', name: 'Gemini-03', color: '#34d399', targetId: 'sys-gateway', orbitAngle: 3.65, speed: 0.13 },
+        { id: 'ship-4', name: 'Cursor-04', color: '#22d3ee', targetId: 'sys-shell', orbitAngle: 4.95, speed: 0.11 },
+        { id: 'ship-5', name: 'Aider-05', color: '#818cf8', targetId: 'sys-acp', orbitAngle: 1.25, speed: 0.15 }
+      ];
+
+      // 多彩柔和行星双色调色板（避开纯红/纯琥珀/纯黑告警通道）
+      const PLANET_PALETTE = [
+        ['#ffd08a', '#8a5a1c'],
+        ['#8fd8ff', '#1d4ed8'],
+        ['#ff9f86', '#9a3412'],
+        ['#c4b5fd', '#5b21b6'],
+        ['#86efc0', '#047857'],
+        ['#f9a8d4', '#9d174d']
+      ];
+
+      // =========================================================================
+      // 4. 主入口初始化（含 WebGL 与 CDN 异常兜底）
+      // =========================================================================
+      let initialized = false;
+
+      function init() {
+        if (initialized) return;
+        initialized = true;
+
+        try {
+          if (typeof THREE === 'undefined') {
+            showToast('Three.js 库未能加载，请检查网络连接后刷新重试。');
+            return;
+          }
+
+          const container = document.getElementById('canvas-container');
+          const width = Math.max(container.clientWidth, window.innerWidth);
+          const height = Math.max(container.clientHeight, window.innerHeight);
+          const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+
+          const scene = new THREE.Scene();
+          const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 260);
+
+          const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+          renderer.setSize(width, height);
+          renderer.setPixelRatio(pixelRatio);
+          renderer.toneMapping = THREE.ACESFilmicToneMapping;
+          renderer.toneMappingExposure = 1.18;
+          container.appendChild(renderer.domElement);
+
+          // 画布保持不透明：此前 alpha:true 时，辉光片 alpha=1 的加法混合会把像素写成不透明纯黑，
+          // 在 CSS 渐变背景上形成每颗恒星周围一圈黑色圆盘。深空渐变改由场景背景绘制。
+          (function createSceneBackdrop() {
+            const bc = document.createElement('canvas');
+            bc.width = 512;
+            bc.height = 512;
+            const bctx = bc.getContext('2d');
+            const bg = bctx.createRadialGradient(268, 236, 0, 256, 256, 400);
+            bg.addColorStop(0.0, '#070b14');
+            bg.addColorStop(0.45, '#04060c');
+            bg.addColorStop(1.0, '#020307');
+            bctx.fillStyle = bg;
+            bctx.fillRect(0, 0, 512, 512);
+            scene.background = new THREE.CanvasTexture(bc);
+          })();
+
+          // 灯光体系（柔和全局光 + L3 动态局部恒星点光，用于照亮 90 颗 3D 灰球小行星带）
+          scene.add(new THREE.AmbientLight(0xdbeafe, 0.58));
+          const dirLight = new THREE.DirectionalLight(0xe0f2fe, 0.85);
+          dirLight.position.set(24, 32, 28);
+          scene.add(dirLight);
+          const localStarLight = new THREE.PointLight(0xffffff, 2.2, 22, 1.3);
+          scene.add(localStarLight);
+
+          const bloomTex = createBloomTexture();
+          // 点源渲染层：所有恒星/行星/卫星/小行星/星系中心亮星共用，一次绘制
+          const glCtx = renderer.getContext();
+          const pointRange = glCtx.getParameter(glCtx.ALIASED_POINT_SIZE_RANGE);
+          const pointLayer = createPointSourceLayer(1600, Math.min(pointRange ? pointRange[1] : 256, 900));
+          scene.add(pointLayer.points);
+
+          // =====================================================================
+          // 4.1 球心锁定阻尼轨道控制器（支持鼠标/滚轮与移动端单指旋转、双指缩放）
+          // =====================================================================
+          const orbit = {
+            theta: 0.12,
+            phi: Math.PI * 0.43,
+            radius: 38.0,
+            targetTheta: 0.12,
+            targetPhi: Math.PI * 0.43,
+            targetRadius: 38.0,
+            minRadius: R0 + 2.4,
+            maxRadius: 56.0,
+            isDragging: false,
+            lastX: 0,
+            lastY: 0,
+            pinchDist: 0
+          };
+
+          function applyOrbitToCamera() {
+            const sinP = Math.sin(orbit.phi);
+            camera.position.set(
+              orbit.radius * sinP * Math.sin(orbit.theta),
+              orbit.radius * Math.cos(orbit.phi),
+              orbit.radius * sinP * Math.cos(orbit.theta)
+            );
+            camera.lookAt(0, 0, 0);
+          }
+
+          function flyCameraTo(unitDir, dist) {
+            const d = unitDir.clone().normalize();
+            const desiredPhi = THREE.MathUtils.clamp(Math.acos(THREE.MathUtils.clamp(d.y, -0.97, 0.97)), 0.22, Math.PI - 0.22);
+            const desiredTheta = Math.atan2(d.x, d.z);
+
+            // 最短大圆方位角插值（避免跨 ±π 绕远路）
+            let delta = desiredTheta - orbit.targetTheta;
+            while (delta > Math.PI) delta -= Math.PI * 2;
+            while (delta < -Math.PI) delta += Math.PI * 2;
+
+            orbit.targetTheta += delta;
+            orbit.targetPhi = desiredPhi;
+            if (typeof dist === 'number') {
+              orbit.targetRadius = THREE.MathUtils.clamp(dist, orbit.minRadius, orbit.maxRadius);
+            }
+          }
+
+          applyOrbitToCamera();
+
+          const domEl = renderer.domElement;
+          let pointerDownPos = { x: 0, y: 0 };
+
+          domEl.addEventListener('pointerdown', (e) => {
+            if (e.button !== undefined && e.button !== 0) return;
+            orbit.isDragging = true;
+            orbit.lastX = e.clientX;
+            orbit.lastY = e.clientY;
+            pointerDownPos = { x: e.clientX, y: e.clientY };
+          });
+
+          window.addEventListener('pointermove', (e) => {
+            if (orbit.isDragging) {
+              const dx = e.clientX - orbit.lastX;
+              const dy = e.clientY - orbit.lastY;
+              orbit.lastX = e.clientX;
+              orbit.lastY = e.clientY;
+              orbit.targetTheta -= dx * 0.0055;
+              orbit.targetPhi = THREE.MathUtils.clamp(orbit.targetPhi - dy * 0.0055, 0.20, Math.PI - 0.20);
+            }
+          });
+
+          window.addEventListener('pointerup', (e) => {
+            if (!orbit.isDragging) return;
+            orbit.isDragging = false;
+            const moveDist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+            if (moveDist <= 5) {
+              handlePickClick(e.clientX, e.clientY);
+            }
+          });
+
+          domEl.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            orbit.targetRadius = THREE.MathUtils.clamp(
+              orbit.targetRadius + e.deltaY * 0.018,
+              orbit.minRadius,
+              orbit.maxRadius
+            );
+          }, { passive: false });
+
+          // 移动端双指捏合缩放
+          domEl.addEventListener('touchstart', (e) => {
+            if (e.touches.length === 2) {
+              orbit.isDragging = false;
+              orbit.pinchDist = Math.hypot(
+                e.touches[0].clientX - e.touches[1].clientX,
+                e.touches[0].clientY - e.touches[1].clientY
+              );
+            }
+          }, { passive: true });
+
+          domEl.addEventListener('touchmove', (e) => {
+            if (e.touches.length === 2) {
+              const dist = Math.hypot(
+                e.touches[0].clientX - e.touches[1].clientX,
+                e.touches[0].clientY - e.touches[1].clientY
+              );
+              const diff = orbit.pinchDist - dist;
+              orbit.pinchDist = dist;
+              orbit.targetRadius = THREE.MathUtils.clamp(
+                orbit.targetRadius + diff * 0.08,
+                orbit.minRadius,
+                orbit.maxRadius
+              );
+            }
+          }, { passive: true });
+
+          // =====================================================================
+          // 4.2 远景深空背景星群 + 反向稀疏分布的球面占位星尘
+          // =====================================================================
+          (function createDeepBackdrop() {
+            const count = 1400;
+            const pos = new Float32Array(count * 3);
+            for (let i = 0; i < count; i++) {
+              const r = 74 + Math.random() * 58;
+              const u = Math.random() * 2 - 1;
+              const th = Math.random() * Math.PI * 2;
+              const s = Math.sqrt(1 - u * u);
+              pos[i * 3] = r * s * Math.cos(th);
+              pos[i * 3 + 1] = r * u;
+              pos[i * 3 + 2] = r * s * Math.sin(th);
+            }
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+            scene.add(new THREE.Points(geo, new THREE.PointsMaterial({
+              color: 0x94a3b8,
+              size: 0.30,
+              transparent: true,
+              opacity: 0.26,
+              depthWrite: false
+            })));
+          })();
+
+          // =====================================================================
+          // 4.3 构建 7 大椭圆星系 -> 19 星团 -> 37 恒星系 -> 行星/卫星/灰球带
+          // =====================================================================
+          const clusters = [];
+          const subClusters = [];
+          const systems = [];
+          const systemById = new Map();
+          const pickables = [];
+
+          // ---------------------------------------------------------------------
+          // 星系布局：每个星系是“致密亮核 + 多层球面点云”的椭球星系。
+          // 星团落在同心球层上，恒星系环绕在各自星团旁。展开星系（L2）时整盘等比放大 GAL_L2 倍，
+          // 星团与恒星随星系一起放大，不再各自缩得很小。
+          // ---------------------------------------------------------------------
+          const GAL_L2 = 1.45;
+          const COMPACT_K = 0.5;  // 恒星在“缩略”状态下相对所属星团中心的紧凑系数
+          const SUB_K = 1.9;      // 进入星团后，恒星散开成主体时的系数
+          // 星系 = 多层球面点云（球面本身不画）：星团落在不同半径的同心球层上，略微压扁成椭球。
+          // 方向用黄金角螺旋铺在球面上，保证同层星团互相分开；不同星系用各自的种子错开。
+          const SHELL_R = [0.34, 0.58, 0.82];
+          const FLAT_Y = 0.62;
+          function galaxySlot(gIdx, n, phase, Rd) {
+            const f = SHELL_R[gIdx % 3] + (Math.floor(gIdx / 3) % 2) * 0.05;
+            const t = ((gIdx + 0.5) / n) * 2 - 1;                  // -1..1，沿极轴均匀
+            const az = gIdx * 2.399963 + phase;                    // 黄金角
+            const rxz = Math.sqrt(Math.max(0, 1 - t * t));
+            return { x: Math.cos(az) * rxz * f * Rd, y: t * f * Rd * FLAT_Y, z: Math.sin(az) * rxz * f * Rd };
+          }
+          const tmpV = new THREE.Vector3();
+          const WHITE = new THREE.Color(1, 1, 1);
+
+          CLUSTERS_DEF.forEach((cDef, cIdx) => {
+            const cColor = new THREE.Color(cDef.color);
+            const cUnit = sphToUnit(cDef.lat, cDef.lon);
+            const cDr = (seededRand(cDef.id) - 0.5) * 0.7;
+            const sf = cDef.scaleFactor || 1.0;
+            const Rd = 3.0 * sf;
+            const phase = seededRand(cDef.id + 'shell') * Math.PI * 2;
+            const centerPos = cUnit.clone().multiplyScalar(R0 + cDr);
+
+            // 切平面基：与运行时 group.quaternion = setFromUnitVectors(UP, unit) 一致
+            const qBasis = new THREE.Quaternion().setFromUnitVectors(UP, cUnit);
+            const axX = new THREE.Vector3(1, 0, 0).applyQuaternion(qBasis);
+            const axZ = new THREE.Vector3(0, 0, 1).applyQuaternion(qBasis);
+
+            const clusterGroup = new THREE.Group();
+            clusterGroup.position.copy(centerPos);
+            scene.add(clusterGroup);
+
+            const clusterObj = {
+              ...cDef,
+              baseColor: cColor,
+              homeUnit: cUnit.clone(),
+              currentUnit: cUnit.clone(),
+              targetUnit: cUnit.clone(),
+              cDr: cDr,
+              centerPos: centerPos.clone(),
+              Rd: Rd,
+              group: clusterGroup,
+              axX: axX.clone(),
+              axZ: axZ.clone(),
+              wCur: 1.0,
+              subClusters: [],
+              topSubs: [],
+              systems: [],
+              internalArcObjs: []
+            };
+
+            // 星系拾取热区（L1 直接点选进入 L2）
+            const cHit = new THREE.Mesh(
+              new THREE.SphereGeometry(Rd * 0.95, 16, 12),
+              new THREE.MeshBasicMaterial({ visible: false })
+            );
+            cHit.userData = { kind: 'cluster', ref: clusterObj };
+            clusterGroup.add(cHit);
+            pickables.push(cHit);
+
+            // 2) 星系内的星团（落在同心球层上，球对称 King 分布）-> 恒星系
+            //    层级：星系(多层球面点云、大尺度) ⊃ 星团(圆形致密) ⊃ 恒星系(点源) ⊃ 行星(点源) ⊃ 卫星(点源)
+            const buildGroup = (gDef, gIdx, parentSub) => {
+              let gHomePos;
+              if (!parentSub) {
+                const slot = galaxySlot(gIdx, cDef.groups.length, phase, Rd);
+                gHomePos = centerPos.clone()
+                  .addScaledVector(axX, slot.x)
+                  .addScaledVector(axZ, slot.z)
+                  .addScaledVector(cUnit, slot.y + (gDef.dr || 0) * 0.3);
+              } else {
+                // 嵌套星团：落在父星团周围的 3D 球状位置（方位沿用 dx,dy，仰角由 ID 稳定决定）
+                const nAz = Math.atan2(gDef.dy || 0.001, gDef.dx || 0.001);
+                const nR = Math.max(1.0, (Math.hypot(gDef.dx || 0, gDef.dy || 0) * R0 * 0.62 * 1.15 + Math.abs(gDef.dr || 0) * 0.35) * 0.55);
+                const nEl = (seededRand(gDef.id + 'el') - 0.5) * Math.PI * 0.8;
+                gHomePos = parentSub.homePos.clone()
+                  .addScaledVector(axX, Math.cos(nEl) * Math.cos(nAz) * nR)
+                  .addScaledVector(axZ, Math.cos(nEl) * Math.sin(nAz) * nR)
+                  .addScaledVector(cUnit, Math.sin(nEl) * nR);
+              }
+              const gUnit = gHomePos.clone().normalize();
+              const subSf = gDef.subScale || 0.72;
+              const subTilt = seededRand(gDef.id) * Math.PI;
+
+              const subGroup = new THREE.Group();
+              subGroup.position.copy(gHomePos);
+              scene.add(subGroup);
+
+
+              const subObj = {
+                ...gDef,
+                cluster: clusterObj,
+                homeUnit: gUnit.clone(),
+                homePos: gHomePos.clone(),
+                currentPos: gHomePos.clone(),
+                targetPos: gHomePos.clone(),
+                subScale: subSf,
+                group: subGroup,
+                parent: parentSub || null,
+                depth: parentSub ? parentSub.depth + 1 : 1,
+                children: [],
+                directSystems: [],
+                allSystems: [],
+                wCur: 0.8,
+                cloudScale: 1.0
+              };
+              subObj.chainSubs = parentSub ? parentSub.chainSubs.concat([subObj]) : [subObj];
+              if (parentSub) parentSub.children.push(subObj); else clusterObj.topSubs.push(subObj);
+              clusterObj.subClusters.push(subObj);
+              subClusters.push(subObj);
+              // 星团命中体（不可见）：在星系展开时点击星团 → 进入星团层
+              const subHit = new THREE.Mesh(new THREE.SphereGeometry(1.25 * subSf * (gDef.groups ? 1.8 : 1.0), 12, 10), new THREE.MeshBasicMaterial({ visible: false }));
+              subHit.userData = { kind: 'sub', ref: subObj };
+              subGroup.add(subHit);
+              pickables.push(subHit);
+
+              // 星团内部恒星系：环绕在星团中心周围（含少量径向起伏）
+              (gDef.systems || []).forEach((sDef) => {
+                // 方位角沿用 (dx,dy) 的方向，距离用 (dx,dy,dr) 的长度，仰角由恒星 ID 稳定决定，
+                // 得到围绕星团中心的球状（而不是一张平盘）分布
+                const sAz = Math.atan2(sDef.dy || 0.001, sDef.dx || 0.001);
+                let sRr = Math.max(0.55, Math.hypot(sDef.dx || 0, sDef.dy || 0) * R0 * 0.62 * 1.15 + Math.abs(sDef.dr || 0) * 0.35);
+                if (sDef.id === 'sys-blackhole') sRr *= 2.6; // 黑洞放在星团外缘，不压在其他恒星前面
+                const sEl = (seededRand(sDef.id + 'el') - 0.5) * Math.PI * 0.95;
+                let offX = Math.cos(sEl) * Math.cos(sAz) * sRr;
+                let offZ = Math.cos(sEl) * Math.sin(sAz) * sRr;
+                let offY = Math.sin(sEl) * sRr;
+                // 黑洞沉向球心一侧（远离外部镜头），不挡在其他恒星前面
+                if (sDef.id === 'sys-blackhole') { offX *= 0.35; offZ *= 0.35; offY = -sRr; }
+                const homePos = gHomePos.clone()
+                  .addScaledVector(axX, offX)
+                  .addScaledVector(axZ, offZ)
+                  .addScaledVector(cUnit, offY);
+                const sUnit = homePos.clone().normalize();
+                const sRadial = homePos.length();
+
+                const sysGroup = new THREE.Group();
+                sysGroup.position.copy(homePos);
+                scene.add(sysGroup);
+
+                // 光谱色温：蓝白 → 白 → 黄 → 橙，按恒星 ID 稳定分配；仅微调内核色，主题色仍标识所属星系
+                const SPECTRAL = ['#ffffff', '#fff1d6', '#ffe0a8', '#ffd0a0', '#e6f0ff'];
+                const starTint = new THREE.Color(SPECTRAL[Math.floor(seededRand(sDef.id + 'T') * SPECTRAL.length) % SPECTRAL.length]);
+
+                const sysObj = {
+                  ...sDef,
+                  cluster: clusterObj,
+                  subCluster: subObj,
+                  groupName: gDef.name,
+                  baseColor: cColor.clone(),
+                  starTint: starTint,
+                  seed: seededRand(sDef.id),
+                  homeUnit: sUnit.clone(),
+                  homeRadial: sRadial,
+                  homePos: homePos.clone(),
+                  currentPos: homePos.clone(),
+                  targetPos: homePos.clone(),
+                  group: sysGroup,
+                  planetsObjs: [],
+                  planetArcObjs: [],
+                  ghostFillCount: sDef.isGhost ? 1 : 4,
+                  ghostSubMeshes: [],
+                  beltRot: 0
+                };
+
+                // 恒星形态：黑洞（保留相对论吸积盘） / 幽灵（全息轮廓壳 + 点源种子） / 普通恒星（纯点源，无网格）
+                if (sDef.isBlackhole) {
+                  const coreMesh = new THREE.Mesh(
+                    new THREE.SphereGeometry(sDef.size * 0.85, 28, 28),
+                    new THREE.MeshBasicMaterial({ color: 0x010104 })
+                  );
+                  sysGroup.add(coreMesh);
+
+                  const bhDiskMat = createBlackholeDiskMaterial();
+                  const bhDiskMesh = new THREE.Mesh(
+                    new THREE.PlaneGeometry(sDef.size * 5.6, sDef.size * 5.6),
+                    bhDiskMat
+                  );
+                  bhDiskMesh.rotation.x = -Math.PI * 0.5 + 0.34;
+                  sysGroup.add(bhDiskMesh);
+
+                  const bhLensMat = createBlackholeLensMaterial();
+                  const bhLensMesh = new THREE.Mesh(
+                    new THREE.PlaneGeometry(sDef.size * 5.2, sDef.size * 5.2),
+                    bhLensMat
+                  );
+                  bhLensMesh.renderOrder = 4;
+                  sysGroup.add(bhLensMesh);
+
+                  sysObj.bhDiskMat = bhDiskMat;
+                  sysObj.bhLensMat = bhLensMat;
+                  sysObj.bhLensMesh = bhLensMesh;
+                } else if (sDef.isGhost) {
+                  const ghostMat = createGhostShellMaterial(cDef.color);
+                  const ghostSphere = new THREE.Mesh(
+                    new THREE.SphereGeometry(sDef.size * 1.45, 24, 24),
+                    ghostMat
+                  );
+                  sysGroup.add(ghostSphere);
+
+                  // 内部 4 颗待逐个落盘点亮的点源种子星（只存局部偏移，渲染走点源层）
+                  [[-0.19, 0.09, -0.13], [0.19, -0.06, 0.14], [-0.11, -0.15, 0.17], [0.13, 0.16, -0.14]].forEach((o) => {
+                    sysObj.ghostSubMeshes.push(new THREE.Vector3(o[0], o[1], o[2]));
+                  });
+
+                  sysObj.ghostMat = ghostMat;
+                  sysObj.ghostSphere = ghostSphere;
+                }
+
+                // 恒星系拾取热区
+                const sHit = new THREE.Mesh(
+                  new THREE.SphereGeometry(Math.max(sDef.size * 2.1, 0.72), 12, 12),
+                  new THREE.MeshBasicMaterial({ visible: false })
+                );
+                sHit.userData = { kind: 'system', ref: sysObj };
+                sysGroup.add(sHit);
+                pickables.push(sHit);
+
+                // ===============================================================
+                // 行星系容器：行星 / 卫星 / 小行星全部是点源（L2 紧绕 -> L3 全尺寸 + 小行星带 + 行星关系弧）
+                // ===============================================================
+                const detailGroup = new THREE.Group();
+                detailGroup.visible = false;
+                sysGroup.add(detailGroup);
+                sysObj.detailGroup = detailGroup;
+
+                const planetList = sDef.planets || [];
+                // 模块越大，展开（行星轨道、小行星带）的范围越大：size 0.34 → 0.6，0.54 → 1.4
+                const szK = 0.6 + THREE.MathUtils.clamp(((sDef.size || 0.4) - 0.34) / 0.20, 0, 1) * 0.8;
+                sysObj.szK = szK;
+                planetList.forEach((pName, pIdx) => {
+                  const fullOrbitR = (1.12 + pIdx * 0.46) * szK;
+                  const compactOrbitR = (0.50 + pIdx * 0.16) * (0.75 + 0.25 * szK);
+                  const [palA, palB] = PLANET_PALETTE[(cIdx + pIdx * 2) % PLANET_PALETTE.length];
+                  const colA = new THREE.Color(palA);
+                  const colB = new THREE.Color(palB);
+
+                  // 彗尾渐隐轨道圆环
+                  const seg = 72;
+                  const tPos = new Float32Array((seg + 1) * 3);
+                  const tTheta = new Float32Array(seg + 1);
+                  for (let k = 0; k <= seg; k++) {
+                    const ang = (k / seg) * Math.PI * 2;
+                    tPos[k * 3] = Math.cos(ang);
+                    tPos[k * 3 + 1] = 0;
+                    tPos[k * 3 + 2] = Math.sin(ang);
+                    tTheta[k] = ang;
+                  }
+                  const trailGeo = new THREE.BufferGeometry();
+                  trailGeo.setAttribute('position', new THREE.BufferAttribute(tPos, 3));
+                  trailGeo.setAttribute('aTheta', new THREE.BufferAttribute(tTheta, 1));
+                  const trailMat = createOrbitalTrailMaterial(palA);
+                  const trailLine = new THREE.Line(trailGeo, trailMat);
+                  trailLine.scale.setScalar(compactOrbitR);
+                  detailGroup.add(trailLine);
+
+                  // 行星：空容器（承载位置/缩放/热区），外观由点源层绘制
+                  const pRadius = 0.165 + (pIdx % 2) * 0.045;
+                  const pMesh = new THREE.Group();
+                  detailGroup.add(pMesh);
+
+                  // 第 2 颗行星带一圈淡淡的光环线
+                  let planetRingMesh = null;
+                  if (pIdx === 1) {
+                    planetRingMesh = createCircleRing(pRadius * 2.0, palA, 0.34, 56);
+                    planetRingMesh.rotation.x = Math.PI * 0.42;
+                    pMesh.add(planetRingMesh);
+                  }
+
+                  // L4 卫星容器（关键符号 + 绑定 SKILL.md，仅在 L4 展开；卫星是点源）
+                  const satGroup = new THREE.Group();
+                  satGroup.visible = false;
+                  pMesh.add(satGroup);
+                  const satCount = pIdx === 0 ? 3 : 2;
+                  for (let m = 0; m < satCount; m++) {
+                    const satOrbit = pRadius * 2.3 + m * 0.11;
+                    const satMarker = new THREE.Object3D();
+                    satMarker.userData.orbitR = satOrbit;
+                    satMarker.userData.angle = (m / satCount) * Math.PI * 2;
+                    satMarker.userData.speed = 1.6 - m * 0.25;
+                    satMarker.userData.color = m === 0 ? new THREE.Color('#e0f2fe') : new THREE.Color('#c4b5fd');
+                    satGroup.add(satMarker);
+                    satGroup.add(createCircleRing(satOrbit, m === 0 ? '#7dd3fc' : '#c4b5fd', 0.28, 32));
+                  }
+
+                  // 行星点击热区
+                  const pHit = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.28, 10, 10),
+                    new THREE.MeshBasicMaterial({ visible: false })
+                  );
+                  pMesh.add(pHit);
+
+                  const initAngle = seededRand(sDef.id + pName) * Math.PI * 2;
+                  const planetObj = {
+                    index: pIdx,
+                    name: pName,
+                    system: sysObj,
+                    colorHex: palA,
+                    colA: colA,
+                    colB: colB,
+                    pRadius: pRadius,
+                    seed: seededRand(sDef.id + pName + 'P'),
+                    fullOrbitR: fullOrbitR,
+                    compactOrbitR: compactOrbitR,
+                    currentOrbitR: compactOrbitR,
+                    angle: initAngle,
+                    orbitSpeed: 0.26 / (1.0 + pIdx * 0.35),
+                    mesh: pMesh,
+                    trailLine: trailLine,
+                    trailMat: trailMat,
+                    ringMesh: planetRingMesh,
+                    satGroup: satGroup,
+                    worldPos: new THREE.Vector3()
+                  };
+                  pHit.userData = { kind: 'planet', ref: planetObj };
+                  pickables.push(pHit);
+                  sysObj.planetsObjs.push(planetObj);
+                });
+
+                // L3 专属：行星间动态关系弧（随行星公转实时弯曲连接）
+                const pLinks = sDef.planetLinks || [];
+                pLinks.forEach(([idxA, idxB]) => {
+                  if (idxA < sysObj.planetsObjs.length && idxB < sysObj.planetsObjs.length) {
+                    const arcMesh = createPlasmaArcMesh(cDef.color, 0.022, 3.0);
+                    arcMesh.visible = false;
+                    scene.add(arcMesh);
+                    sysObj.planetArcObjs.push({ idxA: idxA, idxB: idxB, mesh: arcMesh });
+                  }
+                });
+
+                // L3 专属：90 颗小行星带（点源，收编 utils/types/config 杂鱼碎片）。只存极坐标，渲染走点源层。
+                const beltCount = 90;
+                const beltInnerR = (1.25 + planetList.length * 0.46 + 0.18) * szK;
+                const ROCK_TINTS = ['#9aa6b4', '#b0a290', '#8e99a8', '#b8aa98', '#a2a8b0'];
+                sysObj.belt = [];
+                for (let b = 0; b < beltCount; b++) {
+                  sysObj.belt.push({
+                    a: (b / beltCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.22,
+                    r: beltInnerR + (Math.random() - 0.5) * 0.46,
+                    y: (Math.random() - 0.5) * 0.18,
+                    size: 0.07 + Math.random() * 0.09,
+                    col: new THREE.Color(ROCK_TINTS[Math.floor(Math.random() * ROCK_TINTS.length)]).multiplyScalar(0.7 + Math.random() * 0.4)
+                  });
+                }
+
+                // 查询态静止外圈 + 回溯原生星团锚点虚线
+                const qRing = createCircleRing(sDef.size * 2.1, '#38bdf8', 0.0, 48);
+                sysGroup.add(qRing);
+                sysObj.queryRingMat = qRing.material;
+
+                const tetherGeo = new THREE.BufferGeometry().setFromPoints([homePos.clone(), homePos.clone()]);
+                const tetherMat = new THREE.LineDashedMaterial({
+                  color: cDef.color,
+                  dashSize: 0.24,
+                  gapSize: 0.18,
+                  transparent: true,
+                  opacity: 0.0,
+                  depthWrite: false
+                });
+                const tetherLine = new THREE.Line(tetherGeo, tetherMat);
+                tetherLine.computeLineDistances();
+                scene.add(tetherLine);
+                sysObj.tetherLine = tetherLine;
+                sysObj.tetherMat = tetherMat;
+
+                // 多 Agent 写冲突红色警戒圈
+                const conflictRing = createCircleRing(sDef.size * 2.8, '#ef4444', 0.0, 48);
+                sysGroup.add(conflictRing);
+                sysObj.conflictRingMat = conflictRing.material;
+
+                sysObj.chainSubs = subObj.chainSubs;
+                sysObj.wCur = 0.5;
+                sysObj.dustScale = 1.0;
+                subObj.directSystems.push(sysObj);
+                subObj.chainSubs.forEach((cs) => cs.allSystems.push(sysObj));
+                clusterObj.systems.push(sysObj);
+                systems.push(sysObj);
+                systemById.set(sDef.id, sysObj);
+              });
+              (gDef.groups || []).forEach((g2, i2) => buildGroup(g2, i2, subObj));
+            };
+            cDef.groups.forEach((gDef, gIdx) => buildGroup(gDef, gIdx, null));
+
+            clusters.push(clusterObj);
+          });
+
+
+          // =====================================================================
+          // 引力场占位点云（统一所有占位星：外围球面 / 星系 / 星团 / 恒星周围）
+          //   密度 ρ(x) = min( ρ_cap , ρ_均匀 + Σ_i m_i · Plummer(|x − x_i| ; h_i) )
+          //   · 每个节点（星系、星团、恒星，以及星系里的星云团块）有“质量”m（决定点数）和“半径”h；
+          //   · 均匀部分铺在大球面上，质量再把附近的点“拉”向自己，因此只有少数地方集中；
+          //   · 密度上限：空间格子里最多容纳 K 个点，核心因此成为平台，不会糊成一个白团；
+          //   · 每个点只归属一个节点（引力最强者），随该节点移动/缩放；嵌套的星团因此不会重复叠加点云；
+          //   · 增删模块 = 改节点列表（质量、半径），重新采样即可。
+          // =====================================================================
+          const gravityField = (function buildGravityField() {
+            const CELL = 0.30, CAP = 6;
+            const grid = new Map();
+            const cellKey = (x, y, z) => ((Math.floor(x / CELL) + 512) * 1024 + (Math.floor(y / CELL) + 512)) * 1024 + (Math.floor(z / CELL) + 512);
+            const tryPlace = (x, y, z) => {
+              const k = cellKey(x, y, z);
+              const n = grid.get(k) || 0;
+              if (n >= CAP) return false;
+              grid.set(k, n + 1);
+              return true;
+            };
+
+            // 1) 节点表
+            const nodes = [];
+            const nodeOf = new Map();
+            const addNode = (kind, ref, home, h, pts, col, warm, flat, owner, axes) => {
+              const idx = nodes.length;
+              nodes.push({ kind, ref, home, h, pts, col, warm, flat, owner: owner === undefined ? idx : owner, axes });
+              if (owner === undefined) nodeOf.set(ref, idx);
+              return idx;
+            };
+            clusters.forEach((c) => {
+              const gi = addNode('g', c, c.centerPos.clone(), c.Rd * 0.36, Math.round((c.starCount || 340) * 3.4), c.baseColor, 1.0, true, undefined, c);
+              // 星云团块：星系里的低质量小团（体积质感），归属星系，随星系移动
+              for (let k = 0; k < 12; k++) {
+                const f = SHELL_R[k % 3] + (seededRand(c.id + 'cl' + k) - 0.5) * 0.12;
+                const u = seededRand(c.id + 'cu' + k) * 2 - 1, a = seededRand(c.id + 'ca' + k) * Math.PI * 2, r = Math.sqrt(1 - u * u);
+                const home = c.centerPos.clone()
+                  .addScaledVector(c.axX, Math.cos(a) * r * f * c.Rd)
+                  .addScaledVector(c.homeUnit, u * f * c.Rd * FLAT_Y)
+                  .addScaledVector(c.axZ, Math.sin(a) * r * f * c.Rd);
+                addNode('c', c, home, c.Rd * (0.05 + seededRand(c.id + 'ch' + k) * 0.04), 26, c.baseColor, 0.2, false, gi);
+              }
+            });
+            subClusters.forEach((sc) => {
+              const kids = sc.children.length;
+              const pts = Math.round(((sc.miniStars || 65) + kids * 30) * 8);
+              addNode('s', sc, sc.homePos.clone(), (0.52 + kids * 0.15) * (sc.subScale || 0.72), pts, sc.cluster.baseColor, 0.35, false);
+            });
+            systems.forEach((sys) => {
+              addNode('y', sys, sys.homePos.clone(), 0.20 + 0.30 * sys.size, Math.round(sys.size * 90), sys.cluster.baseColor, 0.2, false);
+            });
+
+            // 2) 采样
+            const BASE = 5600;
+            const maxN = BASE + nodes.reduce((a, n) => a + n.pts, 0) + 16;
+            const posArr = new Float32Array(maxN * 3);
+            const colArr = new Float32Array(maxN * 3);
+            const sizeArr = new Float32Array(maxN);
+            const aArr = new Float32Array(maxN);
+            const phaseArr = new Float32Array(maxN);
+            const ownerArr = new Int16Array(maxN);      // 节点下标，-1 = 静止的外围球面
+            const offArr = new Float32Array(maxN * 3);   // 相对归属节点 home 的偏移（静止时的世界系）
+            const unitArr = new Float32Array(maxN * 3);  // 静止点的单位方向（用于背面渐隐）
+            const baseF = new Float32Array(maxN);        // 亮度系数（大点更亮）
+            let N = 0;
+            const WARM = new THREE.Color(1.0, 0.78, 0.44);
+            const col = new THREE.Color();
+            const push = (x, y, z, owner, home, size, color, bright) => {
+              const i = N++;
+              posArr[i * 3] = x; posArr[i * 3 + 1] = y; posArr[i * 3 + 2] = z;
+              colArr[i * 3] = color.r * bright; colArr[i * 3 + 1] = color.g * bright; colArr[i * 3 + 2] = color.b * bright;
+              sizeArr[i] = size;
+              phaseArr[i] = Math.random() * Math.PI * 2;
+              ownerArr[i] = owner;
+              if (owner >= 0) {
+                offArr[i * 3] = x - home.x; offArr[i * 3 + 1] = y - home.y; offArr[i * 3 + 2] = z - home.z;
+              } else {
+                const L = Math.hypot(x, y, z) || 1;
+                unitArr[i * 3] = x / L; unitArr[i * 3 + 1] = y / L; unitArr[i * 3 + 2] = z / L;
+              }
+              baseF[i] = 0.55 + 0.45 * THREE.MathUtils.smoothstep(size, 0.20, 0.70) + 0.5 * THREE.MathUtils.smoothstep(size, 0.70, 1.10);
+            };
+
+            // 2a) 质量点：Plummer 球（归属各自节点）；随机顺序交错放置，让密度上限对所有节点公平
+            const order = [];
+            nodes.forEach((n, i) => { for (let k = 0; k < n.pts; k++) order.push(i); });
+            for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = order[i]; order[i] = order[j]; order[j] = t; }
+            const sampleOffset = (n) => {
+              for (let tries = 0; tries < 8; tries++) {
+                const u = Math.max(0.02, Math.random());
+                const r = n.h / Math.sqrt(Math.pow(u, -2 / 3) - 1);
+                if (r > 3.2 * n.h) continue;
+                const a = Math.random() * Math.PI * 2, v = Math.random() * 2 - 1, rr = Math.sqrt(1 - v * v);
+                let dx = Math.cos(a) * rr * r, dy = v * r, dz = Math.sin(a) * rr * r;
+                if (n.flat) dy *= FLAT_Y;
+                return { r, dx, dy, dz };
+              }
+              return null;
+            };
+            order.forEach((ni) => {
+              const n = nodes[ni];
+              const own = nodes[n.owner];
+              for (let attempt = 0; attempt < 6; attempt++) {
+                const o = sampleOffset(n);
+                if (!o) return;
+                let x = n.home.x, y = n.home.y, z = n.home.z;
+                if (n.axes) {      // 星系：椭球局部坐标 → 世界
+                  x += n.axes.axX.x * o.dx + n.axes.homeUnit.x * o.dy + n.axes.axZ.x * o.dz;
+                  y += n.axes.axX.y * o.dx + n.axes.homeUnit.y * o.dy + n.axes.axZ.y * o.dz;
+                  z += n.axes.axX.z * o.dx + n.axes.homeUnit.z * o.dy + n.axes.axZ.z * o.dz;
+                } else if (n.kind === 'c') {
+                  const g = n.axes || own;
+                  x += o.dx; y += o.dy; z += o.dz;
+                } else { x += o.dx; y += o.dy; z += o.dz; }
+                if (!tryPlace(x, y, z)) continue;
+                const core = Math.exp(-Math.pow(o.r / n.h, 2) * 1.2);
+                col.copy(n.col).lerp(WARM, n.warm * core * 0.8).lerp(WHITE, Math.random() * 0.12);
+                const size = (0.14 + Math.pow(Math.random(), 3.4) * 0.85) * (n.kind === 's' ? 1.7 : (n.kind === 'y' ? 1.0 : 1.0));
+                push(x, y, z, n.owner, own.home, size, col, 0.55 + 0.45 * Math.random());
+                return;
+              }
+            });
+
+            // 2b) 均匀球面 + 引力吸引：均匀铺在大球面上，质量把附近的点拉向自己（引力越强拉得越多）
+            const heavy = nodes.map((n, i) => ({ n, i })).filter((e) => e.n.kind === 'g' || e.n.kind === 's');
+            const palette = ['#94a3b8', '#8fd8ff', '#ffd9a0', '#c4b5fd', '#9be8c8'].map((c) => new THREE.Color(c));
+            const golden = Math.PI * (3 - Math.sqrt(5));
+            const P = new THREE.Vector3();
+            for (let k = 0; k < BASE; k++) {
+              const yy = 1 - ((k + 0.5) / BASE) * 2;
+              const rr = Math.sqrt(Math.max(0, 1 - yy * yy));
+              const th = golden * k;
+              const jit = 0.035;
+              P.set(Math.cos(th) * rr + (Math.random() - 0.5) * jit, yy + (Math.random() - 0.5) * jit, Math.sin(th) * rr + (Math.random() - 0.5) * jit)
+                .normalize().multiplyScalar(R0 + randGauss() * 0.42);
+              // 引力：找拉力最强的节点
+              let best = -1, bestW = 0;
+              for (let e = 0; e < heavy.length; e++) {
+                const hn = heavy[e].n;
+                const d = P.distanceTo(hn.home);
+                const mass = Math.min(1, hn.pts / 2200);
+                const w = mass * 0.62 * Math.exp(-Math.pow(d / (3.2 * hn.h), 2));
+                if (w > bestW) { bestW = w; best = heavy[e].i; }
+              }
+              let owner = -1, home = null;
+              if (best >= 0 && bestW > 0.04) {
+                const hn = nodes[best];
+                P.lerp(hn.home, bestW);
+                if (bestW > 0.14) { owner = best; home = hn.home; }
+              }
+              if (!tryPlace(P.x, P.y, P.z)) continue;
+              const size = 0.30 + Math.pow(Math.random(), 2.6) * 0.90;
+              push(P.x, P.y, P.z, owner, home, size, palette[Math.floor(Math.random() * palette.length)], 0.40 + 0.60 * Math.random());
+            }
+
+            // 3) 几何与材质
+            const geo = new THREE.BufferGeometry();
+            const posAttr = new THREE.BufferAttribute(posArr.subarray(0, N * 3), 3).setUsage(THREE.DynamicDrawUsage);
+            const aAttr = new THREE.BufferAttribute(aArr.subarray(0, N), 1).setUsage(THREE.DynamicDrawUsage);
+            geo.setAttribute('position', posAttr);
+            geo.setAttribute('aCol', new THREE.BufferAttribute(colArr.subarray(0, N * 3), 3));
+            geo.setAttribute('aSize', new THREE.BufferAttribute(sizeArr.subarray(0, N), 1));
+            geo.setAttribute('aA', aAttr);
+            geo.setAttribute('aPhase', new THREE.BufferAttribute(phaseArr.subarray(0, N), 1));
+            const mat = createFieldMaterial(pixelRatio);
+            const points = new THREE.Points(geo, mat);
+            points.frustumCulled = false;
+            scene.add(points);
+
+            const nodeX = new Float32Array(nodes.length), nodeY = new Float32Array(nodes.length), nodeZ = new Float32Array(nodes.length);
+            const nodeS = new Float32Array(nodes.length), nodeW = new Float32Array(nodes.length);
+            const nodePos = (n) => {
+              const r = n.ref;
+              if (n.kind === 'g' || n.kind === 'c') return { p: r.group.position, s: r.group.scale.x };
+              if (n.kind === 's') return { p: r.currentPos, s: r.cloudScale };
+              return { p: r.currentPos, s: r.dustScale };
+            };
+
+            // 每帧：写入位置与亮度。dustG = 占位星尘亮度滑块；ambientDim = 展开后外围球面的整体压暗
+            function update(t, camDir, dustG, ambientDim) {
+              mat.uniforms.uTime.value = t;
+              for (let i = 0; i < nodes.length; i++) {
+                const n = nodes[i];
+                if (n.kind === 'c') continue;
+                const np = nodePos(n);
+                nodeX[i] = np.p.x; nodeY[i] = np.p.y; nodeZ[i] = np.p.z; nodeS[i] = np.s;
+                const L = Math.hypot(np.p.x, np.p.y, np.p.z) || 1;
+                const facing = (np.p.x * camDir.x + np.p.y * camDir.y + np.p.z * camDir.z) / L;
+                const hemi = THREE.MathUtils.smoothstep(facing, -0.22, 0.28);
+                nodeW[i] = n.ref.wCur * hemi;
+              }
+              for (let i = 0; i < nodes.length; i++) {      // 团块跟随所属星系
+                const n = nodes[i];
+                if (n.kind !== 'c') continue;
+                const o = n.owner;
+                nodeX[i] = nodeX[o]; nodeY[i] = nodeY[o]; nodeZ[i] = nodeZ[o]; nodeS[i] = nodeS[o]; nodeW[i] = nodeW[o];
+              }
+              const cloudGain = 0.45 + 0.35 * dustG;
+              const pa = posAttr.array, aa = aAttr.array;
+              for (let i = 0; i < N; i++) {
+                const o = ownerArr[i];
+                if (o >= 0) {
+                  const s = nodeS[o];
+                  pa[i * 3] = nodeX[o] + offArr[i * 3] * s;
+                  pa[i * 3 + 1] = nodeY[o] + offArr[i * 3 + 1] * s;
+                  pa[i * 3 + 2] = nodeZ[o] + offArr[i * 3 + 2] * s;
+                  aa[i] = (0.10 + 0.78 * nodeW[o]) * baseF[i] * cloudGain;
+                } else {
+                  const f = unitArr[i * 3] * camDir.x + unitArr[i * 3 + 1] * camDir.y + unitArr[i * 3 + 2] * camDir.z;
+                  const hemi = THREE.MathUtils.smoothstep(f, -0.28, 0.35);
+                  aa[i] = (0.17 + 0.35 * hemi) * dustG * ambientDim * baseF[i];
+                }
+              }
+              posAttr.needsUpdate = true;
+              aAttr.needsUpdate = true;
+            }
+            return { nodes, update, count: () => N };
+          })();
+
+          // L2 展开：以星系中心为原点整体放大（星团、恒星系随星系等比放大）
+          function expandAboutCenter(cluster, homePos) {
+            return cluster.centerPos.clone().addScaledVector(homePos.clone().sub(cluster.centerPos), GAL_L2);
+          }
+
+          // 为每个椭圆星系建立 L2 专属内部关系连线（沿内层隐形球壳穿行）
+          clusters.forEach((c) => {
+            (c.internalLinks || []).forEach(([fromId, toId], idx) => {
+              const fromSys = systemById.get(fromId);
+              const toSys = systemById.get(toId);
+              if (!fromSys || !toSys) return;
+              const arcMesh = createPlasmaArcMesh(c.color, 0.032, 2.2);
+              arcMesh.visible = false;
+              scene.add(arcMesh);
+              c.internalArcObjs.push({
+                fromSys: fromSys,
+                toSys: toSys,
+                shellR: INNER_SHELLS[idx % INNER_SHELLS.length] * 1.12,
+                mesh: arcMesh
+              });
+            });
+          });
+
+          // =====================================================================
+          // 4.4 内层隐形球壳泛红越权分支 + 查询定向光流管道池
+          // =====================================================================
+          const redArcObjects = RED_VIOLATIONS.map((v) => {
+            const fromSys = systemById.get(v.from);
+            const toSys = systemById.get(v.to);
+            const arcMesh = createPlasmaArcMesh('#ef4444', 0.052, 3.2);
+            scene.add(arcMesh);
+            return {
+              ...v,
+              fromSys: fromSys,
+              toSys: toSys,
+              shellR: INNER_SHELLS[v.shellIdx % INNER_SHELLS.length],
+              mesh: arcMesh
+            };
+          });
+
+          const queryArcGroup = new THREE.Group();
+          scene.add(queryArcGroup);
+          let queryArcObjects = [];
+
+          function rebuildQueryArcs(orderedSystems) {
+            queryArcObjects.forEach((o) => {
+              queryArcGroup.remove(o.mesh);
+              o.mesh.material.dispose();
+            });
+            queryArcObjects = [];
+            for (let i = 0; i < orderedSystems.length - 1; i++) {
+              const mesh = createPlasmaArcMesh('#38bdf8', 0.044, 3.8);
+              queryArcGroup.add(mesh);
+              queryArcObjects.push({ a: orderedSystems[i], b: orderedSystems[i + 1], mesh: mesh });
+            }
+          }
+
+          // =====================================================================
+          // 4.5 球体外部赤道圆环带 + 巡航 AI 飞船编队（实时指示修改中的 Agent 数量）
+          // =====================================================================
+          const equatorGroup = new THREE.Group();
+          scene.add(equatorGroup);
+
+          const eqRingMat = createEquatorialRingMaterial(R_EQUATOR_RING - 0.55, R_EQUATOR_RING + 0.55);
+          const eqRingMesh = new THREE.Mesh(
+            new THREE.RingGeometry(R_EQUATOR_RING - 0.55, R_EQUATOR_RING + 0.55, 180, 1),
+            eqRingMat
+          );
+          eqRingMesh.rotation.x = -Math.PI * 0.5;
+          equatorGroup.add(eqRingMesh);
+
+          equatorGroup.add(createCircleRing(R_EQUATOR_RING - 0.36, '#38bdf8', 0.20, 144));
+          equatorGroup.add(createCircleRing(R_EQUATOR_RING + 0.36, '#38bdf8', 0.14, 144));
+
+          function createAIShipUnit(def) {
+            const shipGroup = new THREE.Group();
+            const baseCol = new THREE.Color(def.color);
+
+            // 流线型三角翼机身
+            const hullMat = new THREE.MeshStandardMaterial({
+              color: 0xe2e8f0,
+              emissive: baseCol.clone(),
+              emissiveIntensity: 0.35,
+              roughness: 0.25,
+              metalness: 0.78
+            });
+            const nose = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.05, 4), hullMat);
+            nose.rotation.x = Math.PI * 0.5;
+            nose.scale.set(1.25, 1.0, 0.38);
+            shipGroup.add(nose);
+
+            // 后掠双翼与垂直尾鳍
+            const wing = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.04, 0.34), hullMat);
+            wing.position.set(0, 0, -0.18);
+            shipGroup.add(wing);
+
+            const fin = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.28, 0.34), hullMat);
+            fin.position.set(0, 0.12, -0.24);
+            shipGroup.add(fin);
+
+            // 能量驾驶舱光条
+            const cockpitMat = new THREE.MeshBasicMaterial({ color: def.color });
+            const cockpit = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.06, 0.36), cockpitMat);
+            cockpit.position.set(0, 0.07, 0.12);
+            shipGroup.add(cockpit);
+
+            // 双推进器光学尾焰
+            const engineLeftMat = new THREE.SpriteMaterial({
+              map: bloomTex,
+              color: def.color,
+              transparent: true,
+              opacity: 0.92,
+              blending: THREE.AdditiveBlending,
+              depthWrite: false
+            });
+            const engineRightMat = engineLeftMat.clone();
+            const engL = new THREE.Sprite(engineLeftMat);
+            const engR = new THREE.Sprite(engineRightMat);
+            engL.position.set(-0.22, 0, -0.56);
+            engR.position.set(0.22, 0, -0.56);
+            engL.scale.setScalar(0.68);
+            engR.scale.setScalar(0.68);
+            shipGroup.add(engL, engR);
+
+            // 飞船外部微型状态光环
+            const haloRing = createCircleRing(0.68, def.color, 0.42, 32);
+            shipGroup.add(haloRing);
+
+            // 飞船可点击热区（点击直接飞镜到它正在修改的恒星系）
+            const shipHit = new THREE.Mesh(
+              new THREE.SphereGeometry(0.95, 10, 10),
+              new THREE.MeshBasicMaterial({ visible: false })
+            );
+            shipGroup.add(shipHit);
+            scene.add(shipGroup);
+
+            // 从赤道飞船射向目标恒星系的弯曲等离子作业光束
+            const beamArc = createPlasmaArcMesh(def.color, 0.036, 3.6);
+            scene.add(beamArc);
+
+            const targetSys = systemById.get(def.targetId);
+            const shipObj = {
+              ...def,
+              baseColor: baseCol,
+              defaultTargetSys: targetSys,
+              targetSys: targetSys,
+              group: shipGroup,
+              hullMat: hullMat,
+              cockpitMat: cockpitMat,
+              engineMats: [engineLeftMat, engineRightMat],
+              engineSprites: [engL, engR],
+              haloRingMat: haloRing.material,
+              beamArc: beamArc,
+              pos: new THREE.Vector3(Math.cos(def.orbitAngle) * R_EQUATOR_RING, 0, Math.sin(def.orbitAngle) * R_EQUATOR_RING),
+              angle: def.orbitAngle,
+              active: false
+            };
+            shipHit.userData = { kind: 'ship', ref: shipObj };
+            pickables.push(shipHit);
+            return shipObj;
+          }
+
+          const aiShips = AI_FLEET_DEFS.map(createAIShipUnit);
+
+          // =====================================================================
+          // 4.6 交互状态机：严格 4 级递归 + 弹性前景重排 + 统一光学与赤道 AI 舰队
+          // =====================================================================
+          const state = {
+            level: 'galaxy', // 'galaxy'(L1 全局) | 'cluster'(L2 星系) | 'sub'(L3 星团) | 'system'(L4 恒星) | 'planet'(L5 行星)
+            activeCluster: null,
+            activeSub: null,
+            activeSystem: null,
+            activePlanet: null,
+            queryIds: [],
+            queryLabel: '',
+            activeAgentCount: 2,
+            writeConflict: false,
+            ghostTurns: 2,
+            historyProgress: 0.85,
+            bloomGain: 1.00,
+            dustGain: 1.59
+          };
+
+
+          // 当前“容器”：星系层 = 该星系，星团层 = 该星团（可嵌套），其余层级 = 无
+          function activeContainer() {
+            if (state.queryIds.length) return null;
+            if (state.level === 'cluster' && state.activeCluster) return state.activeCluster;
+            if (state.level === 'sub' && state.activeSub) return state.activeSub;
+            return null;
+          }
+          const isGalaxyObj = (o) => o && o.centerPos !== undefined;
+          // 一个节点相对当前容器的关系：in（在容器内，d = 相对深度）/ self / anc（祖先）/ side（同星系的旁支）/ out（别的星系）/ none（无容器）
+          function tierInfo(kind, ref) {
+            const act = activeContainer();
+            const depth = kind === 'g' ? 0 : (kind === 's' ? ref.depth : ref.subCluster.depth + 1);
+            if (!act) return { rel: 'none', d: depth };
+            const gal = kind === 'g' ? ref : ref.cluster;
+            if (isGalaxyObj(act)) {
+              if (gal !== act) return { rel: 'out', d: depth };
+              return { rel: depth === 0 ? 'self' : 'in', d: depth };
+            }
+            if (gal !== act.cluster) return { rel: 'out', d: depth };
+            if (kind === 'g') return { rel: 'anc', d: -act.depth };
+            const chain = ref.chainSubs;
+            if (chain.includes(act)) return { rel: (kind === 's' && ref === act) ? 'self' : 'in', d: depth - act.depth };
+            if (kind === 's' && act.chainSubs.includes(ref)) return { rel: 'anc', d: depth - act.depth };
+            return { rel: 'side', d: depth };
+          }
+          // 占位点云与节点的“显示权重”：当前一级为主体，下一级缩略，更深的更淡，祖先与旁支被压暗
+          function nodeWeight(kind, ref) {
+            if (state.queryIds.length) return kind === 'y' ? (state.queryIds.includes(ref.id) ? 0.9 : 0.08) : (kind === 'g' ? 0.12 : 0.10);
+            if (state.level === 'system' || state.level === 'planet') return kind === 'y' ? (ref === state.activeSystem ? 0.8 : 0.08) : 0.10;
+            const ti = tierInfo(kind, ref);
+            if (ti.rel === 'none') return kind === 'g' ? 1.0 : (kind === 's' ? (ref.parent ? 0.6 : 0.95) : 0.45);
+            if (ti.rel === 'out') return kind === 'g' ? 0.10 : (kind === 's' ? 0.08 : 0.06);
+            if (ti.rel === 'self') return kind === 'g' ? 0.18 : 0.28;
+            if (ti.rel === 'anc') return kind === 'g' ? 0.10 : 0.12;
+            if (ti.rel === 'side') return kind === 'y' ? 0.22 : 0.25;
+            return ti.d <= 1 ? 1.0 : (ti.d === 2 ? 0.65 : 0.30);
+          }
+          // 相对父级的展开系数：容器的直接子级散开成主体，下一级紧凑缩略，更深更紧
+          function offsetMult(kind, ref) {
+            const act = activeContainer();
+            const ti = tierInfo(kind, ref);
+            if (ti.rel === 'in') {
+              if (ti.d === 1) return isGalaxyObj(act) ? 1.0 : SUB_K;
+              if (ti.d === 2) return COMPACT_K;
+              return 0.4;
+            }
+            if (kind === 'y') return ref.isBlackhole ? 1.0 : COMPACT_K;
+            if (kind === 's' && !act && ref.parent) return 0.6;
+            return 1.0;
+          }
+          // 点击某个节点时，应该进入“当前容器的哪个直接子级”
+          function childOfActive(kind, ref) {
+            const act = activeContainer();
+            const actDepth = !act ? 0 : (isGalaxyObj(act) ? 0 : act.depth);
+            const chain = kind === 's' ? ref.chainSubs : ref.subCluster.chainSubs;
+            const ti = tierInfo(kind, ref);
+            if (ti.rel === 'in') {
+              if (kind === 'y' && ref.subCluster.depth === actDepth) return { type: 'y', node: ref };
+              return { type: 's', node: chain[actDepth] };
+            }
+            return { type: 's', node: kind === 's' ? ref : ref.subCluster };
+          }
+
+          function syncFleetState() {
+            const cnt = state.activeAgentCount;
+            aiShips.forEach((ship, idx) => {
+              ship.active = idx < cnt;
+              ship.group.visible = ship.active;
+              ship.beamArc.visible = ship.active;
+
+              // 写冲突模式：若至少 2 艘飞船在线，2 号船改道汇入 sys-checkout 并亮红
+              const isConflictShip = state.writeConflict && idx === 1 && cnt >= 2;
+              ship.targetSys = isConflictShip ? systemById.get('sys-checkout') : ship.defaultTargetSys;
+              const col = isConflictShip ? RED_COLOR : ship.baseColor;
+              ship.hullMat.emissive.copy(col);
+              ship.cockpitMat.color.copy(col);
+              ship.haloRingMat.color.copy(col);
+              ship.engineMats.forEach((m) => m.color.copy(col));
+              ship.beamArc.material.uniforms.uColor.value.copy(col);
+            });
+
+            const countEl = document.getElementById('agent-count-val');
+            if (countEl) countEl.textContent = `${cnt} 艘`;
+          }
+          syncFleetState();
+
+          function recomputeTargets() {
+            const hasQuery = state.queryIds.length > 0;
+            const isL2 = !hasQuery && (state.level === 'cluster' || state.level === 'sub') && state.activeCluster;
+            const isL3orL4 = !hasQuery && (state.level === 'system' || state.level === 'planet') && state.activeSystem;
+            const isSubLv = !hasQuery && state.level === 'sub' && state.activeSub;
+
+            let qCenter = null;
+            let qRight = null;
+            let qUp = null;
+            if (hasQuery) {
+              qCenter = new THREE.Vector3();
+              state.queryIds.forEach((id) => {
+                const s = systemById.get(id);
+                if (s) qCenter.add(s.homeUnit);
+              });
+              if (qCenter.lengthSq() < 0.001) qCenter.copy(camera.position).normalize();
+              qCenter.normalize();
+
+              const ref = Math.abs(qCenter.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : UP;
+              qRight = new THREE.Vector3().crossVectors(ref, qCenter).normalize();
+              qUp = new THREE.Vector3().crossVectors(qCenter, qRight).normalize();
+
+              flyCameraTo(qCenter, 30.5);
+            }
+
+            // 1) 更新 7 大椭圆星系目标位（仅 L2 触发邻域退让；进入 L3 后其余星团立刻恢复原位）
+            clusters.forEach((c) => {
+              if (isL2 && c !== state.activeCluster) {
+                const C = state.activeCluster.homeUnit;
+                const dot = THREE.MathUtils.clamp(c.homeUnit.dot(C), -1, 1);
+                const ang = Math.acos(dot);
+                if (ang > 0.001 && ang < 1.75) {
+                  const tan = c.homeUnit.clone().addScaledVector(C, -dot).normalize();
+                  const pushed = Math.min(ang + (1.75 - ang) * 0.28, Math.PI - 0.12);
+                  c.targetUnit.copy(C).multiplyScalar(Math.cos(pushed)).addScaledVector(tan, Math.sin(pushed)).normalize();
+                } else {
+                  c.targetUnit.copy(c.homeUnit);
+                }
+              } else {
+                c.targetUnit.copy(c.homeUnit);
+              }
+            });
+
+            // 2) 更新 19 个星团位置
+            subClusters.forEach((sc) => {
+              if (isL2 && sc.cluster === state.activeCluster) {
+                const parT = sc.parent ? sc.parent.targetPos : sc.cluster.centerPos;
+                const parH = sc.parent ? sc.parent.homePos : sc.cluster.centerPos;
+                sc.targetPos.copy(parT).addScaledVector(tmpV.copy(sc.homePos).sub(parH), GAL_L2 * offsetMult('s', sc));
+              } else if (isL2) {
+                const C = state.activeCluster.homeUnit;
+                const dot = THREE.MathUtils.clamp(sc.homeUnit.dot(C), -1, 1);
+                const ang = Math.acos(dot);
+                if (ang < 0.0005) {
+                  sc.targetPos.copy(sc.homePos);
+                } else {
+                  const tan = sc.homeUnit.clone().addScaledVector(C, -dot).normalize();
+                  let newAng = ang;
+                  if (sc.cluster === state.activeCluster) {
+                    newAng = Math.min(ang * 1.65, 0.72);
+                  } else if (ang < 1.72) {
+                    newAng = Math.min(ang + (1.72 - ang) * 0.28, Math.PI - 0.12);
+                  }
+                  const unit = C.clone().multiplyScalar(Math.cos(newAng)).addScaledVector(tan, Math.sin(newAng)).normalize();
+                  sc.targetPos.copy(unit.multiplyScalar(sc.homePos.length()));
+                }
+              } else if (sc.parent) {
+                sc.targetPos.copy(sc.parent.targetPos).addScaledVector(tmpV.copy(sc.homePos).sub(sc.parent.homePos), offsetMult('s', sc));
+              } else {
+                sc.targetPos.copy(sc.homePos);
+              }
+            });
+
+            // 3) 更新 37 个恒星系目标位置
+            systems.forEach((sys) => {
+              const qIdx = state.queryIds.indexOf(sys.id);
+              if (hasQuery && qIdx !== -1) {
+                // 查询前景弹性重排：浮离球壳并排成从左至右的有序弧列
+                const n = state.queryIds.length;
+                const t = n === 1 ? 0 : (qIdx / (n - 1)) * 2 - 1;
+                const span = Math.min(0.46, 0.138 * (n - 1));
+                const theta = t * span;
+                const arcUp = (Math.cos(t * Math.PI * 0.5) - 0.52) * 0.10;
+                const dir = qCenter.clone().multiplyScalar(Math.cos(theta))
+                  .addScaledVector(qRight, Math.sin(theta))
+                  .addScaledVector(qUp, arcUp)
+                  .normalize();
+                sys.targetPos.copy(dir.multiplyScalar(R0 + 1.65));
+              } else if (isL2 && sys.cluster === state.activeCluster) {
+                // 当前星系内：星团为主体，恒星只是紧凑缩略；进入某个星团后，该星团的恒星散开成主体
+                const par = sys.subCluster;
+                sys.targetPos.copy(par.targetPos)
+                  .addScaledVector(tmpV.copy(sys.homePos).sub(par.homePos), GAL_L2 * offsetMult('y', sys));
+              } else if (isL2) {
+                const C = state.activeCluster.homeUnit;
+                const U = sys.homeUnit;
+                const dot = THREE.MathUtils.clamp(U.dot(C), -1, 1);
+                const ang = Math.acos(dot);
+                if (ang < 0.0005) {
+                  sys.targetPos.copy(sys.homePos);
+                } else {
+                  const tan = U.clone().addScaledVector(C, -dot).normalize();
+                  let newAng = ang;
+                  if (sys.cluster === state.activeCluster) {
+                    newAng = Math.min(ang * 1.72, 0.78);
+                  } else if (ang < 1.72) {
+                    newAng = Math.min(ang + (1.72 - ang) * 0.28, Math.PI - 0.12);
+                  }
+                  const unit = C.clone().multiplyScalar(Math.cos(newAng)).addScaledVector(tan, Math.sin(newAng)).normalize();
+                  sys.targetPos.copy(unit.multiplyScalar(sys.homeRadial));
+                }
+              } else if (isL3orL4 && state.activeSystem === sys) {
+                // L3/L4 聚焦恒星系微微向观察者抬升，营造干净的独立观察视窗
+                sys.targetPos.copy(sys.homeUnit).multiplyScalar(R0 + 1.15);
+              } else {
+                // L1 全览或 L4 中非聚焦恒星：恒星紧凑地缩在所属星团里（缩略）
+                const par = sys.subCluster;
+                sys.targetPos.copy(par.targetPos).addScaledVector(tmpV.copy(sys.homePos).sub(par.homePos), offsetMult('y', sys));
+              }
+            });
+
+            if (hasQuery) {
+              rebuildQueryArcs(state.queryIds.map((id) => systemById.get(id)).filter(Boolean));
+            } else {
+              rebuildQueryArcs([]);
+            }
+
+            updateHUD();
+          }
+
+          function selectGalaxy() {
+            state.level = 'galaxy';
+            state.activeCluster = null;
+            state.activeSub = null;
+            state.activeSystem = null;
+            state.activePlanet = null;
+            state.queryIds = [];
+            state.queryLabel = '';
+            closeDrawer();
+            orbit.targetRadius = 38.0;
+            recomputeTargets();
+          }
+
+          function selectCluster(cluster) {
+            state.level = 'cluster';
+            state.activeCluster = cluster;
+            state.activeSub = null;
+            state.activeSystem = null;
+            state.activePlanet = null;
+            state.queryIds = [];
+            state.queryLabel = '';
+            closeDrawer();
+            flyCameraTo(cluster.homeUnit, cluster.isGrand ? 28.5 : 25.5);
+            recomputeTargets();
+          }
+
+          function selectSub(sc) {
+            state.level = 'sub';
+            state.activeCluster = sc.cluster;
+            state.activeSub = sc;
+            state.activeSystem = null;
+            state.activePlanet = null;
+            state.queryIds = [];
+            state.queryLabel = '';
+            closeDrawer();
+            recomputeTargets();
+            flyCameraTo(sc.targetPos.clone().normalize(), 22.0 - Math.min(3, (sc.depth - 1) * 2));
+          }
+
+          function selectSystem(sys) {
+            state.level = 'system';
+            state.activeCluster = sys.cluster;
+            state.activeSub = sys.subCluster;
+            state.activeSystem = sys;
+            state.activePlanet = null;
+            if (state.queryIds.length === 0) {
+              recomputeTargets();
+              flyCameraTo(sys.homeUnit, 20.6);
+            } else {
+              updateHUD();
+            }
+            openArchifyDrawer(sys, null, null);
+          }
+
+          function selectPlanet(planet) {
+            state.level = 'planet';
+            state.activeCluster = planet.system.cluster;
+            state.activeSystem = planet.system;
+            state.activePlanet = planet;
+            recomputeTargets();
+            flyCameraTo(planet.system.homeUnit, 18.4);
+            openArchifyDrawer(planet.system, planet, null);
+          }
+
+          function runQuery(keyOrText) {
+            let matched = [];
+            let label = '';
+            if (QUERY_PRESETS[keyOrText]) {
+              matched = QUERY_PRESETS[keyOrText].ids;
+              label = QUERY_PRESETS[keyOrText].label;
+            } else {
+              const q = (keyOrText || '').trim().toLowerCase();
+              if (!q) return;
+              matched = systems
+                .filter((s) =>
+                  s.name.toLowerCase().includes(q) ||
+                  s.star.toLowerCase().includes(q) ||
+                  s.cluster.name.toLowerCase().includes(q) ||
+                  s.groupName.toLowerCase().includes(q) ||
+                  s.planets.some((p) => p.toLowerCase().includes(q)) ||
+                  s.skills.some((sk) => sk.toLowerCase().includes(q))
+                )
+                .slice(0, 5)
+                .map((s) => s.id);
+              label = `检索：${keyOrText}`;
+            }
+
+            if (matched.length === 0) {
+              showToast(`未找到与 “${keyOrText}” 匹配的模块、文件或 Skill`);
+              return;
+            }
+
+            state.level = 'galaxy';
+            state.activeSub = null;
+            state.queryIds = matched;
+            state.queryLabel = label;
+            state.activeCluster = null;
+            state.activeSystem = null;
+            state.activePlanet = null;
+            recomputeTargets();
+            openArchifyDrawer(
+              systemById.get(matched[0]),
+              null,
+              matched.map((id) => systemById.get(id)).filter(Boolean)
+            );
+          }
+
+          // =====================================================================
+          // 4.7 右侧 Archify 2D 局部切片出口（3D 定方位 -> 2D 精读逻辑）
+          // =====================================================================
+          const drawer = document.getElementById('archify-drawer');
+          const drawerTitle = document.getElementById('drawer-title');
+          const drawerMeta = document.getElementById('drawer-meta');
+          const drawerSvg = document.getElementById('archify-svg-wrap');
+          const drawerList = document.getElementById('drawer-list');
+
+          function closeDrawer() {
+            drawer.classList.remove('open');
+          }
+
+          function openArchifyDrawer(sys, planet, queryChain) {
+            if (!sys) return;
+            drawer.classList.add('open');
+
+            if (queryChain && queryChain.length > 1) {
+              drawerTitle.textContent = 'Archify 2D 链路切片';
+              drawerMeta.textContent = `${state.queryLabel} · 命中 ${queryChain.length} 个核心节点`;
+              const h = 44 * queryChain.length + 12;
+              const nodesSvg = queryChain.map((s, idx) => {
+                const y = 10 + idx * 44;
+                const stroke = s.isBlackhole ? '#ef4444' : s.cluster.color;
+                const arrow = idx < queryChain.length - 1
+                  ? `<line x1="150" y1="${y + 30}" x2="150" y2="${y + 44}" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="3 2"/>`
+                  : '';
+                return `
+                  <rect x="20" y="${y}" width="260" height="30" rx="7" fill="#0f172a" stroke="${stroke}" stroke-width="1.2"/>
+                  <circle cx="38" cy="${y + 15}" r="8.5" fill="#38bdf8"/>
+                  <text x="38" y="${y + 19}" text-anchor="middle" font-size="10" font-weight="700" fill="#04101d">${idx + 1}</text>
+                  <text x="54" y="${y + 19}" font-size="11" fill="#f8fafc">${s.name} · ${s.star}</text>
+                  ${arrow}
+                `;
+              }).join('');
+              drawerSvg.innerHTML = `<svg viewBox="0 0 300 ${h}" width="100%">${nodesSvg}</svg>`;
+              drawerList.innerHTML = queryChain.map((s, idx) => `
+                <div class="p-2.5 rounded-xl bg-slate-900/75 border border-slate-700/40 text-xs">
+                  <div class="font-semibold text-slate-100">#${idx + 1} ${s.name}（${s.star}）</div>
+                  <div class="text-[11px] text-slate-400 mt-0.5">${s.cluster.name} / ${s.groupName}</div>
+                  <div class="text-[11px] text-sky-300/90 mt-0.5">Skill：${s.skills.join(', ')}</div>
+                </div>
+              `).join('');
+              return;
+            }
+
+            drawerTitle.textContent = planet ? `${planet.name}` : `${sys.name}`;
+            drawerMeta.textContent = `${sys.cluster.name} / ${sys.groupName} · Archify 2D 平面图`;
+
+            const strokeCol = sys.isBlackhole
+              ? '#ef4444'
+              : (sys.isGhost && state.ghostTurns >= 5 && sys.ghostFillCount < 4 ? '#f59e0b' : sys.cluster.color);
+
+            const pCount = Math.min(sys.planets.length, 4);
+            const pCoords = [];
+            for (let i = 0; i < pCount; i++) {
+              const w = Math.floor((280 - (pCount - 1) * 8) / pCount);
+              const x = 10 + i * (w + 8);
+              pCoords.push({ x: x, y: 80, w: w, cx: x + w * 0.5 });
+            }
+
+            const pBoxes = pCoords.map((c, i) => {
+              const pName = sys.planets[i];
+              const isActive = planet && planet.index === i;
+              return `
+                <line x1="150" y1="46" x2="${c.cx}" y2="${c.y}" stroke="${isActive ? '#38bdf8' : '#475569'}" stroke-width="1.2"/>
+                <rect x="${c.x}" y="${c.y}" width="${c.w}" height="28" rx="5" fill="${isActive ? '#164e63' : '#0f172a'}" stroke="${isActive ? '#38bdf8' : '#64748b'}" stroke-width="1.2"/>
+                <text x="${c.cx}" y="${c.y + 18}" text-anchor="middle" font-size="8.8" fill="#e2e8f0">${pName.replace(/\.(ts|py|sql|glsl)$/, '')}</text>
+              `;
+            }).join('');
+
+            // 同步绘制行星之间的内部依赖弧
+            const pArcLines = (sys.planetLinks || []).map(([a, b]) => {
+              if (!pCoords[a] || !pCoords[b]) return '';
+              const x1 = pCoords[a].cx;
+              const x2 = pCoords[b].cx;
+              const midX = (x1 + x2) * 0.5;
+              const activeLink = planet && (planet.index === a || planet.index === b);
+              return `<path d="M ${x1} 108 Q ${midX} 126 ${x2} 108" fill="none" stroke="${activeLink ? '#38bdf8' : strokeCol}" stroke-width="${activeLink ? 1.8 : 1.1}" stroke-dasharray="3 2" opacity="${activeLink ? 1 : 0.7}"/>`;
+            }).join('');
+
+            drawerSvg.innerHTML = `
+              <svg viewBox="0 0 300 132" width="100%">
+                <rect x="74" y="10" width="152" height="36" rx="7" fill="#0f172a" stroke="${strokeCol}" stroke-width="1.6" ${sys.isGhost ? 'stroke-dasharray="4 3"' : ''}/>
+                <text x="150" y="32" text-anchor="middle" font-size="11" font-weight="600" fill="#f8fafc">${sys.star}</text>
+                ${pBoxes}
+                ${pArcLines}
+              </svg>
+            `;
+
+            const statusBanner = sys.isBlackhole
+              ? `<div class="p-2.5 rounded-xl bg-red-950/55 border border-red-500/50 text-xs">
+                  <div class="font-semibold text-red-200">严重架构偏差（黑洞腐化核）</div>
+                  <div class="text-[11px] text-red-200/80 mt-0.5">检测到 3 条潜入内层球壳的越权与循环依赖红线，建议拆解。</div>
+                </div>`
+              : sys.isGhost
+                ? `<div class="p-2.5 rounded-xl bg-amber-950/45 border border-amber-500/50 text-xs">
+                    <div class="font-semibold text-amber-200">幽灵规划节点（${sys.ghostFillCount}/4 已实现）</div>
+                    <div class="text-[11px] text-amber-200/80 mt-0.5">当前挂起 ${state.ghostTurns} 轮对话${state.ghostTurns >= 5 && sys.ghostFillCount < 4 ? ' · 已转琥珀色提示可能遗漏' : ''}</div>
+                  </div>`
+                : '';
+
+            drawerList.innerHTML = statusBanner + `
+              <div class="p-2.5 rounded-xl bg-slate-900/75 border border-slate-700/40 text-xs">
+                <div class="font-semibold text-slate-100">恒星主入口 · ${sys.star}</div>
+                <div class="text-[11px] text-sky-300 mt-0.5">绑定 Skill：${sys.skills.join(' / ')}</div>
+              </div>
+              ${sys.planets.map((p, idx) => `
+                <div class="p-2.5 rounded-xl ${planet && planet.index === idx ? 'bg-sky-950/60 border-sky-400/60' : 'bg-slate-900/70 border-slate-700/40'} border text-xs">
+                  <div class="font-semibold text-slate-100">行星文件 · ${p}</div>
+                  <div class="text-[11px] text-slate-400 mt-0.5">${planet && planet.index === idx ? 'L4 卫星已展开：导出接口符号 & 规范 Skill' : '点击 3D 行星进入 L4 展开卫星与关联弧'}</div>
+                </div>
+              `).join('')}
+              <div class="p-2.5 rounded-xl bg-slate-900/60 border border-slate-800 text-xs">
+                <div class="font-semibold text-slate-300">90 颗 3D 灰球小行星带（长尾碎片）</div>
+                <div class="text-[11px] text-slate-500 mt-0.5">已收编 utils / types / config 零散引用，杜绝毛线球干扰</div>
+              </div>
+            `;
+          }
+
+          // =====================================================================
+          // 4.8 HUD 刷新与控制台事件绑定
+          // =====================================================================
+          function updateHUD() {
+            const pill = document.getElementById('mode-pill');
+            if (state.queryIds.length > 0) {
+              pill.textContent = `查询重排 · ${state.queryIds.length} 节点`;
+            } else if (state.level === 'planet' && state.activePlanet) {
+              pill.textContent = `L5 行星卫星 · ${state.activePlanet.name}`;
+            } else if (state.level === 'system' && state.activeSystem) {
+              pill.textContent = `L4 恒星 · ${state.activeSystem.name}`;
+            } else if (state.level === 'sub' && state.activeSub) {
+              pill.textContent = `L3 星团 · ${state.activeSub.name}`;
+            } else if (state.level === 'cluster' && state.activeCluster) {
+              pill.textContent = `L2 星系 · ${state.activeCluster.name}`;
+            } else {
+              pill.textContent = `L1 全览 · ${state.activeAgentCount} 艘 AI 飞船`;
+            }
+
+            const bc = document.getElementById('breadcrumb');
+            const items = [{ label: 'L1 星系全览', fn: selectGalaxy }];
+            if (state.activeCluster) items.push({ label: `L2 ${state.activeCluster.name}`, fn: () => selectCluster(state.activeCluster) });
+            if (state.activeSub) state.activeSub.chainSubs.forEach((cs) => items.push({ label: `L3 ${cs.name}`, fn: () => selectSub(cs) }));
+            if (state.activeSystem) items.push({ label: `L4 ${state.activeSystem.name}`, fn: () => selectSystem(state.activeSystem) });
+            if (state.activePlanet) items.push({ label: `L5 ${state.activePlanet.name}`, fn: null });
+
+            bc.innerHTML = '';
+            items.forEach((it, idx) => {
+              if (idx > 0) {
+                const sep = document.createElement('span');
+                sep.className = 'text-slate-600';
+                sep.textContent = '/';
+                bc.appendChild(sep);
+              }
+              const el = document.createElement('span');
+              const isLast = idx === items.length - 1;
+              el.className = isLast
+                ? 'px-1.5 py-0.5 rounded bg-slate-800/80 text-slate-100 font-medium'
+                : 'px-1.5 py-0.5 rounded text-sky-300 hover:bg-sky-500/20 cursor-pointer transition';
+              el.textContent = it.label;
+              if (!isLast && it.fn) el.onclick = it.fn;
+              bc.appendChild(el);
+            });
+
+            document.querySelectorAll('.chip').forEach((ch) => {
+              const key = ch.dataset.query;
+              const active = state.queryLabel === QUERY_PRESETS[key].label;
+              ch.className = active
+                ? 'chip px-2.5 py-1 rounded-lg text-[11px] bg-sky-500/25 border-sky-400 text-white border transition cursor-pointer'
+                : 'chip px-2.5 py-1 rounded-lg text-[11px] bg-slate-900/75 hover:border-sky-400 text-slate-300 border border-slate-700/60 transition cursor-pointer';
+            });
+          }
+
+          document.querySelectorAll('.chip').forEach((ch) => {
+            ch.addEventListener('click', () => {
+              const key = ch.dataset.query;
+              if (state.queryLabel === QUERY_PRESETS[key].label) selectGalaxy();
+              else runQuery(key);
+            });
+          });
+
+          const searchInput = document.getElementById('search-input');
+          document.getElementById('search-btn').onclick = () => runQuery(searchInput.value);
+          searchInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') runQuery(searchInput.value); });
+          document.getElementById('reset-btn').onclick = selectGalaxy;
+          document.getElementById('close-drawer').onclick = closeDrawer;
+
+          const mobileToggle = document.getElementById('mobile-toggle');
+          const bottomPanel = document.getElementById('bottom-left-panel');
+          mobileToggle.onclick = () => {
+            bottomPanel.classList.toggle('hidden');
+          };
+
+          const bloomSlider = document.getElementById('bloom-slider');
+          const bloomVal = document.getElementById('bloom-val');
+          bloomSlider.oninput = () => {
+            state.bloomGain = Number(bloomSlider.value) / 100;
+            bloomVal.textContent = `${state.bloomGain.toFixed(2)}x`;
+          };
+
+          const dustSlider = document.getElementById('dust-slider');
+          const dustVal = document.getElementById('dust-val');
+          dustSlider.oninput = () => {
+            state.dustGain = Number(dustSlider.value) / 100;
+            dustVal.textContent = `${dustSlider.value}%`;
+          };
+
+          document.getElementById('agent-minus').onclick = () => {
+            state.activeAgentCount = Math.max(0, state.activeAgentCount - 1);
+            if (state.activeAgentCount < 2 && state.writeConflict) {
+              state.writeConflict = false;
+              const btn = document.getElementById('toggle-conflict');
+              btn.className = 'ml-1 px-2 py-1 rounded-lg text-[11px] font-medium bg-slate-800/80 border border-slate-600/60 text-slate-300 hover:border-red-400 transition cursor-pointer';
+            }
+            syncFleetState();
+            updateHUD();
+          };
+
+          document.getElementById('agent-plus').onclick = () => {
+            state.activeAgentCount = Math.min(aiShips.length, state.activeAgentCount + 1);
+            syncFleetState();
+            updateHUD();
+          };
+
+          const toggleConflictBtn = document.getElementById('toggle-conflict');
+          toggleConflictBtn.onclick = () => {
+            state.writeConflict = !state.writeConflict;
+            if (state.writeConflict && state.activeAgentCount < 2) {
+              state.activeAgentCount = 2;
+            }
+            toggleConflictBtn.className = state.writeConflict
+              ? 'ml-1 px-2 py-1 rounded-lg text-[11px] font-medium bg-red-500/30 border border-red-400 text-red-100 transition cursor-pointer'
+              : 'ml-1 px-2 py-1 rounded-lg text-[11px] font-medium bg-slate-800/80 border border-slate-600/60 text-slate-300 hover:border-red-400 transition cursor-pointer';
+            syncFleetState();
+            updateHUD();
+          };
+
+          const stepGhostBtn = document.getElementById('step-ghost');
+          stepGhostBtn.onclick = () => {
+            const gSys = systemById.get('sys-ghost-refund');
+            if (!gSys) return;
+            gSys.ghostFillCount = (gSys.ghostFillCount + 1) % 5;
+            stepGhostBtn.textContent = gSys.ghostFillCount === 4
+              ? '已实心完工（4/4）· 重置'
+              : `填充 +1（${gSys.ghostFillCount}/4）`;
+          };
+
+          const ghostTurnsSlider = document.getElementById('ghost-turns');
+          const ghostTurnsVal = document.getElementById('ghost-turns-val');
+          ghostTurnsSlider.oninput = () => {
+            state.ghostTurns = Number(ghostTurnsSlider.value);
+            ghostTurnsVal.textContent = state.ghostTurns >= 5 ? `${state.ghostTurns} 轮·预警` : `${state.ghostTurns} 轮`;
+            ghostTurnsVal.className = state.ghostTurns >= 5
+              ? 'text-[11px] text-amber-400 font-semibold tabular-nums w-14 text-right'
+              : 'text-[11px] text-sky-300 tabular-nums w-14 text-right';
+          };
+
+          const historySlider = document.getElementById('history-slider');
+          const historyVal = document.getElementById('history-val');
+          historySlider.oninput = () => {
+            state.historyProgress = Number(historySlider.value) / 100;
+            historyVal.textContent = `v${(1.0 + state.historyProgress * 2.8).toFixed(1)}`;
+          };
+
+          // =====================================================================
+          // 4.9 严格按当前递归层级的射线拾取（杜绝跨层误触）
+          // =====================================================================
+          const raycaster = new THREE.Raycaster();
+          const pointerNDC = new THREE.Vector2();
+
+          function getActivePickables() {
+            const hasQuery = state.queryIds.length > 0;
+            return pickables.filter((mesh) => {
+              const kind = mesh.userData.kind;
+              const ref = mesh.userData.ref;
+              if (kind === 'ship') return ref.active;
+              if (hasQuery) {
+                return kind === 'system' && state.queryIds.includes(ref.id);
+              }
+              if (state.level === 'galaxy') {
+                if (kind === 'cluster') return true;
+                if (kind === 'system') return Boolean(ref.isBlackhole || ref.isGhost);
+                return false;
+              }
+              if (state.level === 'cluster' || state.level === 'sub') {
+                if (kind === 'cluster') return ref !== state.activeCluster;
+                if (kind === 'planet') return state.level === 'sub' && ref.system.subCluster === state.activeSub;
+                if (ref.cluster !== state.activeCluster) return false;
+                if (kind === 'system' && (ref.isBlackhole || ref.isGhost)) return true;
+                const ti = tierInfo(kind === 'sub' ? 's' : 'y', ref);
+                return (ti.rel === 'in' && ti.d <= 2) || ti.rel === 'side';
+              }
+              if (state.level === 'system' || state.level === 'planet') {
+                if (kind === 'planet' && ref.system === state.activeSystem) return true;
+                if (kind === 'system' && ref === state.activeSystem) return true;
+                return false;
+              }
+              return false;
+            });
+          }
+
+          function castRay(clientX, clientY) {
+            const rect = domEl.getBoundingClientRect();
+            pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+            pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+            raycaster.setFromCamera(pointerNDC, camera);
+            return raycaster.intersectObjects(getActivePickables(), false);
+          }
+
+          function handlePickClick(clientX, clientY) {
+            const hits = castRay(clientX, clientY);
+            if (hits.length === 0) return;
+
+            const shipHit = hits.find((h) => h.object.userData.kind === 'ship');
+            if (shipHit) {
+              const ship = shipHit.object.userData.ref;
+              if (ship && ship.targetSys) {
+                selectSystem(ship.targetSys);
+                showToast(`${ship.name} 正在写入：${ship.targetSys.name}`);
+              }
+              return;
+            }
+
+            const planetHit = hits.find((h) => h.object.userData.kind === 'planet');
+            if (planetHit) {
+              const pObj = planetHit.object.userData.ref;
+              if (state.level === 'system' || state.level === 'planet') {
+                selectPlanet(pObj);
+              } else {
+                // 在 L2 误点到微缩行星时，优雅进入其所属的 L3 恒星系
+                selectSystem(pObj.system);
+              }
+              return;
+            }
+
+            const sysHit = hits.find((h) => h.object.userData.kind === 'system');
+            if (sysHit) {
+              const sRef = sysHit.object.userData.ref;
+              // 星系层里恒星只是缩略，点它等于点开所属星团；星团层里才点进恒星
+              if ((state.level === 'cluster' || state.level === 'sub') && !sRef.isBlackhole && !sRef.isGhost) {
+                const c = childOfActive('y', sRef);
+                if (c.type === 'y') selectSystem(c.node); else selectSub(c.node);
+              } else selectSystem(sRef);
+              return;
+            }
+
+            const subHit = hits.find((h) => h.object.userData.kind === 'sub');
+            if (subHit) {
+              selectSub(childOfActive('s', subHit.object.userData.ref).node);
+              return;
+            }
+
+            const clusterHit = hits.find((h) => h.object.userData.kind === 'cluster');
+            if (clusterHit) {
+              selectCluster(clusterHit.object.userData.ref);
+            }
+          }
+
+          domEl.addEventListener('pointermove', (e) => {
+            if (orbit.isDragging) return;
+            const hits = castRay(e.clientX, e.clientY);
+            domEl.style.cursor = hits.length > 0 ? 'pointer' : 'grab';
+          });
+
+          window.addEventListener('resize', () => {
+            const w = Math.max(container.clientWidth, window.innerWidth);
+            const h = Math.max(container.clientHeight, window.innerHeight);
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+            renderer.setSize(w, h);
+          });
+
+          // =====================================================================
+          // 4.10 复用的 2D 防碰撞路标池 + 持久背面方位雷达池（避免每帧销毁 DOM）
+          // =====================================================================
+          const labelLayer = document.getElementById('label-layer');
+          const radarLayer = document.getElementById('radar-layer');
+          const MAX_LABELS = 24;
+          const labelPool = [];
+          for (let i = 0; i < MAX_LABELS; i++) {
+            const div = document.createElement('div');
+            div.className = 'space-label';
+            div.style.display = 'none';
+            labelLayer.appendChild(div);
+            labelPool.push(div);
+          }
+
+          const radarDefs = [
+            { id: 'bh', label: '◉ 黑洞异常', color: '#ef4444', getSys: () => systemById.get('sys-blackhole'), isOn: () => state.historyProgress > 0.35 },
+            { id: 'gh', label: '◉ 超时幽灵', color: '#f59e0b', getSys: () => systemById.get('sys-ghost-refund'), isOn: () => state.ghostTurns >= 5 && systemById.get('sys-ghost-refund').ghostFillCount < 4 },
+            { id: 'ai', label: '◉ AI 作业目标', color: '#38bdf8', getSys: () => aiShips[0].targetSys, isOn: () => state.activeAgentCount > 0 }
+          ];
+          const radarEls = radarDefs.map((rd) => {
+            const pip = document.createElement('div');
+            pip.className = 'radar-pip';
+            pip.style.color = rd.color;
+            pip.style.display = 'none';
+            pip.textContent = rd.label;
+            pip.onclick = () => {
+              const target = rd.getSys();
+              if (target) flyCameraTo(target.homeUnit, 28.0);
+            };
+            radarLayer.appendChild(pip);
+            return { def: rd, el: pip };
+          });
+
+          const projVec = new THREE.Vector3();
+          function projectToScreen(worldPos) {
+            projVec.copy(worldPos).project(camera);
+            return {
+              x: (projVec.x * 0.5 + 0.5) * window.innerWidth,
+              y: (-projVec.y * 0.5 + 0.5) * window.innerHeight,
+              z: projVec.z
+            };
+          }
+
+          function updateOverlayLabels(camDir) {
+            const hasQuery = state.queryIds.length > 0;
+            const candidates = [];
+
+            // 1) 查询命中序号标签（最高优先级）
+            state.queryIds.forEach((id, idx) => {
+              const s = systemById.get(id);
+              if (!s) return;
+              const p = projectToScreen(s.currentPos);
+              candidates.push({
+                prio: 100 - idx, x: p.x, y: p.y - 18, w: 148, h: 24,
+                cls: 'space-label query-tag',
+                html: `<span class="seq-badge">${idx + 1}</span><span>${s.name}</span>`
+              });
+            });
+
+            // 2) 黑洞与超时琥珀幽灵（始终穿透可见）
+            systems.forEach((s) => {
+              if (state.queryIds.includes(s.id)) return;
+              const facing = s.currentPos.clone().normalize().dot(camDir);
+              if (facing < 0.04) return;
+              const p = projectToScreen(s.currentPos);
+
+              if (s.isBlackhole && state.historyProgress > 0.35) {
+                candidates.push({
+                  prio: 90, x: p.x, y: p.y - 22, w: 158, h: 24,
+                  cls: 'space-label alert-red',
+                  html: `<span class="dot-swatch" style="background:#ef4444"></span><span>黑洞 · ${s.name}</span>`
+                });
+              } else if (s.isGhost && s.ghostFillCount < 4) {
+                const stale = state.ghostTurns >= 5;
+                candidates.push({
+                  prio: stale ? 84 : 50, x: p.x, y: p.y - 18, w: 162, h: 24,
+                  cls: stale ? 'space-label alert-amber' : 'space-label',
+                  html: `<span class="dot-swatch" style="border:1.5px dashed ${stale ? '#f59e0b' : s.cluster.color}"></span><span>${s.name}${stale ? ' · 疑遗漏' : ''}</span>`
+                });
+              } else if (state.level === 'sub' && s.subCluster === state.activeSub) {
+                candidates.push({
+                  prio: 62, x: p.x, y: p.y - 15, w: 124, h: 22,
+                  cls: 'space-label',
+                  html: `<span class="dot-swatch" style="background:${s.cluster.color}"></span><span>${s.name}</span>`
+                });
+              }
+            });
+
+            // 3) L3/L4 聚焦恒星系与行星标签
+            if (!hasQuery && (state.level === 'system' || state.level === 'planet') && state.activeSystem) {
+              const s = state.activeSystem;
+              const sp = projectToScreen(s.currentPos);
+              candidates.push({
+                prio: 92, x: sp.x, y: sp.y - 20, w: 146, h: 24,
+                cls: 'space-label query-tag',
+                html: `<span class="dot-swatch" style="background:${s.cluster.color}"></span><span>${s.name}</span>`
+              });
+              s.planetsObjs.forEach((po) => {
+                const pp = projectToScreen(po.worldPos);
+                candidates.push({
+                  prio: state.activePlanet === po ? 95 : 74, x: pp.x, y: pp.y - 12, w: 118, h: 20,
+                  cls: state.activePlanet === po ? 'space-label query-tag' : 'space-label',
+                  html: `<span class="dot-swatch" style="background:${po.colorHex}"></span><span>${po.name}</span>`
+                });
+              });
+            }
+
+            // 4) L1 椭圆星系大标题 & L2 星系内星团名称
+            if (!hasQuery && state.level === 'galaxy') {
+              clusters.forEach((c) => {
+                const facing = c.currentUnit.dot(camDir);
+                if (facing < 0.12) return;
+                const pos = c.currentUnit.clone().multiplyScalar(R0 + 0.9);
+                const p = projectToScreen(pos);
+                candidates.push({
+                  prio: c.isGrand ? 64 : 46, x: p.x, y: p.y - 14, w: 152, h: 24,
+                  cls: 'space-label cluster-tag',
+                  html: `<span class="dot-swatch" style="background:${c.color}"></span><span>${c.name}</span>`
+                });
+              });
+            } else if (!hasQuery && (state.level === 'cluster' || state.level === 'sub') && state.activeCluster) {
+              state.activeCluster.subClusters.forEach((sc) => {
+                const ti = tierInfo('s', sc);
+                if (!((ti.rel === 'in' && ti.d <= 2) || ti.rel === 'side')) return;
+                const facing = sc.currentPos.clone().normalize().dot(camDir);
+                if (facing < 0.05) return;
+                const p = projectToScreen(sc.currentPos);
+                candidates.push({
+                  prio: (ti.rel === 'in' && ti.d === 1) ? 58 : 36, x: p.x, y: p.y - 16, w: 126, h: 20,
+                  cls: 'space-label sub-tag',
+                  html: `<span class="dot-swatch" style="background:${sc.cluster.color};opacity:0.7"></span><span>${sc.name}</span>`
+                });
+              });
+            }
+
+            // 4.5) 赤道 AI 飞船标签
+            aiShips.forEach((ship, sIdx) => {
+              if (!ship.active) return;
+              const facing = ship.pos.clone().normalize().dot(camDir);
+              if (facing < -0.05) return;
+              const p = projectToScreen(ship.pos);
+              const isConflictShip = state.writeConflict && sIdx === 1;
+              candidates.push({
+                prio: 66 - sIdx, x: p.x, y: p.y - 14, w: 136, h: 20,
+                cls: isConflictShip ? 'space-label alert-red' : 'space-label ship-tag',
+                html: `<span class="dot-swatch" style="background:${isConflictShip ? '#ef4444' : ship.color}"></span><span>✈ ${ship.name}</span>`
+              });
+            });
+
+            // 碰撞剔除并复写到 DOM 池
+            candidates.sort((a, b) => b.prio - a.prio);
+            const placedBoxes = [];
+            let poolIdx = 0;
+
+            for (let i = 0; i < candidates.length && poolIdx < MAX_LABELS; i++) {
+              const c = candidates[i];
+              if (c.x < 24 || c.x > window.innerWidth - 24 || c.y < 24 || c.y > window.innerHeight - 24) continue;
+              const box = { l: c.x - c.w * 0.5, r: c.x + c.w * 0.5, t: c.y - c.h, b: c.y + 4 };
+              let overlaps = false;
+              for (let j = 0; j < placedBoxes.length; j++) {
+                const b = placedBoxes[j];
+                if (!(box.r < b.l || box.l > b.r || box.b < b.t || box.t > b.b)) {
+                  overlaps = true;
+                  break;
+                }
+              }
+              if (overlaps) continue;
+              placedBoxes.push(box);
+
+              const el = labelPool[poolIdx++];
+              el.style.display = 'inline-flex';
+              el.className = c.cls;
+              el.style.left = `${c.x.toFixed(1)}px`;
+              el.style.top = `${c.y.toFixed(1)}px`;
+              if (el.dataset.lastHtml !== c.html) {
+                el.innerHTML = c.html;
+                el.dataset.lastHtml = c.html;
+              }
+            }
+            for (let k = poolIdx; k < MAX_LABELS; k++) {
+              labelPool[k].style.display = 'none';
+            }
+
+            // 背面异常与活跃目标外缘方位雷达更新
+            const camDist = camera.position.length();
+            const halfFov = THREE.MathUtils.degToRad(camera.fov * 0.5);
+            const projR = Math.min(window.innerWidth, window.innerHeight) * 0.5 * ((R0 / camDist) / Math.tan(halfFov));
+            const rimR = Math.min(projR + 30, Math.min(window.innerWidth, window.innerHeight) * 0.43);
+            const cx = window.innerWidth * 0.5;
+            const cy = window.innerHeight * 0.5;
+
+            radarEls.forEach((rItem, idx) => {
+              const targetSys = rItem.def.getSys();
+              if (!rItem.def.isOn() || !targetSys) {
+                rItem.el.style.display = 'none';
+                return;
+              }
+              const facing = targetSys.currentPos.clone().normalize().dot(camDir);
+              if (facing >= 0.0) {
+                rItem.el.style.display = 'none';
+                return;
+              }
+              const localDir = targetSys.currentPos.clone().applyMatrix4(camera.matrixWorldInverse);
+              let dx = localDir.x;
+              let dy = -localDir.y;
+              const len = Math.hypot(dx, dy) || 1;
+              dx /= len;
+              dy /= len;
+              const ang = Math.atan2(dy, dx) + idx * 0.14;
+              rItem.el.style.display = 'inline-flex';
+              rItem.el.style.left = `${(cx + Math.cos(ang) * rimR).toFixed(1)}px`;
+              rItem.el.style.top = `${(cy + Math.sin(ang) * rimR).toFixed(1)}px`;
+            });
+          }
+
+          // =====================================================================
+          // 4.11 主渲染循环
+          // =====================================================================
+          recomputeTargets();
+          const clock = new THREE.Clock();
+
+          function animate() {
+            requestAnimationFrame(animate);
+            const dt = Math.min(clock.getDelta(), 0.05);
+            const t = clock.getElapsedTime();
+
+            // 1) 相机轨道阻尼更新
+            orbit.theta += (orbit.targetTheta - orbit.theta) * 0.09;
+            orbit.phi += (orbit.targetPhi - orbit.phi) * 0.09;
+            orbit.radius += (orbit.targetRadius - orbit.radius) * 0.09;
+            applyOrbitToCamera();
+
+            const camDir = camera.position.clone().normalize();
+            const hasQuery = state.queryIds.length > 0;
+            const isL1 = !hasQuery && state.level === 'galaxy';
+            const isL2 = !hasQuery && (state.level === 'cluster' || state.level === 'sub');
+            const isSubLv = !hasQuery && state.level === 'sub';
+            const isL3orL4 = !hasQuery && (state.level === 'system' || state.level === 'planet');
+            const hist = state.historyProgress;
+            const bloomG = state.bloomGain;
+            const dustG = state.dustGain;
+            const slowBreath = 0.5 + 0.5 * Math.sin(t * 2.8);
+
+
+            // 点源层：每帧重建（≈ 数百个点），统一一次绘制
+            pointLayer.begin();
+            pointLayer.mat.uniforms.uTime.value = t;
+            pointLayer.mat.uniforms.uScale.value = renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)));
+
+            // 2) 更新 7 大椭圆星系及 L2 内部关系连线
+            clusters.forEach((c) => {
+              c.currentUnit.lerp(c.targetUnit, 0.085).normalize();
+              c.group.position.copy(c.currentUnit).multiplyScalar(R0 + c.cDr);
+              c.group.quaternion.setFromUnitVectors(UP, c.currentUnit);
+
+              const facing = c.currentUnit.dot(camDir);
+              const hemi = THREE.MathUtils.smoothstep(facing, -0.22, 0.28);
+              let focus = 1.0;
+              if (hasQuery) focus = 0.0;
+              else if (isL2) focus = c === state.activeCluster ? 1.0 : 0.0;
+              else if (isL3orL4) focus = 0.0; // 进入 L3 后所有椭圆底雾与其余星团均压暗
+              const vis = clamp01(focus * hemi);
+
+              c.wCur += (nodeWeight('g', c) - c.wCur) * 0.10;
+              const isActiveGalaxy = isL2 && c === state.activeCluster;
+              const targetScale = isActiveGalaxy ? GAL_L2 : 1.0;
+              c.group.scale.lerp(new THREE.Vector3(targetScale, 1.0, targetScale), 0.08);
+
+              // 星系中心亮星（点源）：螺旋银河的“核”，随焦点明暗；展开时随星系等比变大
+              const cs = c.group.scale.x;
+              const centerEnergy = (isL1 ? 0.95 : (isActiveGalaxy ? 0.85 : 0.42)) * bloomG;
+              tmpV.copy(c.group.position);
+              pointLayer.add(
+                tmpV,
+                c.baseColor.clone().lerp(DIM_COLOR, (1 - vis) * 0.88),
+                new THREE.Color('#fff1d6').lerp(DIM_COLOR, (1 - vis) * 0.8),
+                1.5 * (c.scaleFactor || 1.0) * Math.sqrt(cs),
+                THREE.MathUtils.lerp(0.10, centerEnergy, vis),
+                0.55, 0.6, 360, seededRand(c.id)
+              );
+
+              // 星系内部关系连线：严格仅在 L2 展开该星系时沿内层隐形球壳浮现
+              const showInternal = isL2 && c === state.activeCluster;
+              c.internalArcObjs.forEach((arcObj) => {
+                arcObj.mesh.visible = showInternal;
+                if (showInternal) {
+                  setInnerShellArcUniforms(arcObj.mesh.material, arcObj.fromSys.currentPos, arcObj.toSys.currentPos, arcObj.shellR);
+                  arcObj.mesh.material.uniforms.uTime.value = t;
+                  arcObj.mesh.material.uniforms.uOpacity.value = 0.72 * Math.max(0.35, hemi);
+                }
+              });
+            });
+
+            // 3) 更新 19 个星团
+            subClusters.forEach((sc) => {
+              sc.currentPos.lerp(sc.targetPos, 0.085);
+              sc.group.position.copy(sc.currentPos);
+              const scNormal = sc.currentPos.clone().normalize();
+              sc.group.quaternion.setFromUnitVectors(UP, scNormal);
+
+              const facing = scNormal.dot(camDir);
+              const hemi = THREE.MathUtils.smoothstep(facing, -0.22, 0.28);
+              const isInActiveL2 = isL2 && sc.cluster === state.activeCluster;
+              const isActiveSub = isSubLv && sc === state.activeSub;
+              sc.wCur += (nodeWeight('s', sc) - sc.wCur) * 0.10;
+              const vis = clamp01(Math.max(0.05, sc.wCur) * hemi);
+
+              // 星团中心：柔和的暖白点源（无星芒），标示“这里是一个星团”
+              pointLayer.add(
+                sc.currentPos,
+                sc.cluster.baseColor.clone().lerp(DIM_COLOR, (1 - vis) * 0.88),
+                new THREE.Color('#fff3dc').lerp(DIM_COLOR, (1 - vis) * 0.8),
+                0.62 * sc.subScale * (isInActiveL2 ? Math.min(GAL_L2 * 0.9 * 1.6, sc.cloudScale) : 1.0),
+                THREE.MathUtils.lerp(0.05, isL1 ? 0.62 : 0.70, vis) * (0.6 + dustG * 0.5),
+                0.28, 0.5, 300, 0.5
+              );
+
+              // 星团点云的扩散尺度：当前容器内的星团随展开系数变化；容器自身整体撑大
+              const targetSubScale = isInActiveL2 ? GAL_L2 * 0.9 * (isActiveSub ? 2.0 : Math.max(0.85, offsetMult('s', sc))) : 1.0;
+              sc.cloudScale += (targetSubScale - sc.cloudScale) * 0.085;
+              sc.group.scale.set(sc.cloudScale, 1.0, sc.cloudScale);
+            });
+
+            // 统计当前正被活跃 AI 飞船写入的目标恒星系集合
+            const aiEditedSet = new Set();
+            aiShips.forEach((sh) => {
+              if (sh.active && sh.targetSys) aiEditedSet.add(sh.targetSys.id);
+            });
+
+            // 4) 更新 37 个恒星系（统一光学亮度基准 + 严格 4 级递归展收）
+            systems.forEach((sys) => {
+              sys.currentPos.lerp(sys.targetPos, 0.09);
+              sys.group.position.copy(sys.currentPos);
+              const normal = sys.currentPos.clone().normalize();
+              sys.group.quaternion.setFromUnitVectors(UP, normal);
+
+              const facing = normal.dot(camDir);
+              const hemi = THREE.MathUtils.smoothstep(facing, -0.18, 0.26);
+
+              const inQuery = state.queryIds.includes(sys.id);
+              const inL2Active = isL2 && sys.cluster === state.activeCluster;
+              const inSubActive = isSubLv && sys.subCluster === state.activeSub;
+              const sysTier = inL2Active ? tierInfo('y', sys) : null;
+              const deepSys = Boolean(sysTier && sysTier.rel === 'in' && sysTier.d >= 3);
+              sys.wCur += (nodeWeight('y', sys) - sys.wCur) * 0.10;
+              sys.dustScale += ((inSubActive ? 1.8 : (inL2Active ? 0.9 : 1.0)) - sys.dustScale) * 0.08;
+              const isL3Focus = isL3orL4 && state.activeSystem === sys;
+              const isAiTarget = aiEditedSet.has(sys.id);
+              const isConflictTarget = state.writeConflict && state.activeAgentCount >= 2 && sys.id === 'sys-checkout';
+
+              let focusWeight = 1.0;
+              if (hasQuery) {
+                focusWeight = inQuery ? 1.0 : 0.0;
+              } else if (isL3orL4) {
+                focusWeight = isL3Focus ? 1.0 : 0.0;
+              } else if (isL2) {
+                focusWeight = inL2Active ? (deepSys ? 0.55 : 1.0) : 0.0;
+              } else {
+                focusWeight = 1.0;
+              }
+              const vis = clamp01(focusWeight * hemi);
+              const finalOpacity = THREE.MathUtils.lerp(0.15, 1.0, vis);
+              const displayColor = sys.baseColor.clone().lerp(DIM_COLOR, (1 - vis) * 0.88);
+              const growthScale = 0.80 + hist * 0.26;
+
+              if (isL3Focus) {
+                localStarLight.position.copy(sys.currentPos);
+                localStarLight.color.copy(sys.baseColor).lerp(new THREE.Color('#fff6e8'), 0.6);
+              }
+
+              // 形态分支：黑洞 / 幽灵 / 精细光球 + GPU 程序化光学衍射星芒
+              if (sys.isBlackhole) {
+                const bhScale = THREE.MathUtils.lerp(0.38, 1.24, Math.max(0, (hist - 0.2) / 0.8));
+                sys.group.scale.setScalar(bhScale);
+                sys.bhDiskMat.uniforms.uTime.value = t;
+                sys.bhLensMat.uniforms.uTime.value = t;
+                const bhAlpha = Math.max(0.40, hemi) * (hist > 0.25 ? 1.0 : 0.22);
+                sys.bhDiskMat.uniforms.uOpacity.value = bhAlpha;
+                sys.bhLensMat.uniforms.uOpacity.value = bhAlpha;
+                sys.bhLensMesh.lookAt(camera.position);
+              } else if (sys.isGhost) {
+                sys.group.scale.setScalar(growthScale);
+                const completed = sys.ghostFillCount >= 4;
+                const stale = !completed && state.ghostTurns >= 5;
+                const outlineColor = stale ? AMBER_COLOR.clone() : displayColor;
+                sys.ghostMat.uniforms.uTime.value = t;
+                sys.ghostMat.uniforms.uColor.value.copy(outlineColor);
+                sys.ghostMat.uniforms.uAlpha.value = completed ? 0.0 : Math.max(0.24, finalOpacity * 0.94);
+
+                sys.ghostSubMeshes.forEach((off, idx) => {
+                  if (idx >= sys.ghostFillCount) return;
+                  tmpV.copy(off).applyQuaternion(sys.group.quaternion).multiplyScalar(sys.group.scale.x).add(sys.currentPos);
+                  pointLayer.add(
+                    tmpV,
+                    displayColor.clone().lerp(WHITE, 0.35),
+                    WHITE,
+                    0.55 * sys.group.scale.x,
+                    finalOpacity * 0.9,
+                    0.0, 0.8, 120, 0.3 + idx * 0.2
+                  );
+                });
+              } else {
+                const starBodyScale = isL1
+                  ? growthScale * 0.80
+                  : (inSubActive ? growthScale * 1.0 : (inL2Active ? growthScale * 0.78 : (isL3Focus ? growthScale * 1.0 : growthScale * 0.72)));
+                sys.group.scale.setScalar(starBodyScale);
+
+                const baseEnergy = isL1
+                  ? 0.55
+                  : (inSubActive ? 1.10 : (inL2Active ? 0.80 : (isL3Focus ? 1.18 : (inQuery ? 1.20 : 0.42))));
+                const energy = (isAiTarget ? baseEnergy * (0.95 + slowBreath * 0.52) : baseEnergy) * bloomG;
+
+                const opticalDiameter = sys.size * (
+                  (isL1 ? 2.8 : (inSubActive ? 7.2 : (inL2Active ? (deepSys ? 2.0 : 3.2) : (isL3Focus ? 8.0 : (inQuery ? 7.0 : 3.0)))))
+                ) * (isAiTarget ? (1.0 + slowBreath * 0.18) : 1.0);
+
+                // 相机贴近恒星时自动收敛辉光，避免整屏过曝
+                const camD = camera.position.distanceTo(sys.currentPos);
+                const nearFade = THREE.MathUtils.clamp((camD - 0.8) / 6.0, 0.0, 1.0);
+                const spike = isL1 ? 0.50 : (inL2Active ? 0.70 : 0.85);
+                pointLayer.add(
+                  sys.currentPos,
+                  displayColor,
+                  sys.starTint.clone().lerp(DIM_COLOR, (1 - vis) * 0.85),
+                  opticalDiameter * starBodyScale * (0.50 + 0.50 * nearFade),
+                  THREE.MathUtils.lerp(0.12, energy, vis) * (0.45 + 0.55 * nearFade),
+                  spike * vis, isL3Focus ? 0.8 : 0.55, 520, sys.seed
+                );
+              }
+
+              // 查询静止外环与原生星团锚点回溯虚线
+              sys.queryRingMat.opacity = inQuery ? 0.90 : 0.0;
+              if (inQuery) {
+                const arr = sys.tetherLine.geometry.attributes.position.array;
+                arr[0] = sys.homePos.x; arr[1] = sys.homePos.y; arr[2] = sys.homePos.z;
+                arr[3] = sys.currentPos.x; arr[4] = sys.currentPos.y; arr[5] = sys.currentPos.z;
+                sys.tetherLine.geometry.attributes.position.needsUpdate = true;
+                sys.tetherLine.computeLineDistances();
+                sys.tetherMat.opacity = 0.28;
+              } else {
+                sys.tetherMat.opacity = 0.0;
+              }
+
+              // 多 Agent 写冲突红色警戒环
+              sys.conflictRingMat.opacity = isConflictTarget
+                ? (0.45 + 0.55 * Math.abs(Math.sin(t * 7.2)))
+                : 0.0;
+
+              // 递归行星与灰球小行星带控制：
+              // L1：完全隐藏；L2：微缩紧密环绕（无灰球带、无行星弧）；L3/L4：全尺寸展开 + 90 颗灰球带 + 行星动态弧
+              const showPlanets = !hasQuery && (inSubActive || isL3Focus);
+              sys.detailGroup.visible = showPlanets;
+
+              if (showPlanets) {
+                const isCompactL2 = inSubActive && !isL3Focus;
+                sys.planetsObjs.forEach((p) => {
+                  const targetOrbitR = isCompactL2 ? p.compactOrbitR : p.fullOrbitR;
+                  p.currentOrbitR += (targetOrbitR - p.currentOrbitR) * 0.10;
+                  p.angle += p.orbitSpeed * dt * (isCompactL2 ? 1.25 : 0.85);
+
+                  p.mesh.position.set(
+                    Math.cos(p.angle) * p.currentOrbitR,
+                    0,
+                    Math.sin(p.angle) * p.currentOrbitR
+                  );
+                  const targetPScale = isCompactL2 ? 0.56 : (state.activePlanet === p ? 1.32 : 1.0);
+                  p.mesh.scale.lerp(new THREE.Vector3(targetPScale, targetPScale, targetPScale), 0.10);
+                  p.mesh.getWorldPosition(p.worldPos);
+
+                  // 行星：点源（色彩来自调色板，激活时更亮更大）
+                  const isActiveP = state.activePlanet === p;
+                  pointLayer.add(
+                    p.worldPos,
+                    p.colA,
+                    p.colA.clone(),
+                    p.pRadius * 2.3 * p.mesh.scale.x * sys.group.scale.x * (isActiveP ? 1.25 : 1.0),
+                    (isCompactL2 ? 0.80 * Math.max(0.35, hemi) : 1.0) * (isActiveP ? 1.35 : 1.0),
+                    0.0, 0.04, 46, p.seed, 0.08
+                  );
+
+                  p.trailLine.scale.setScalar(p.currentOrbitR);
+                  p.trailMat.uniforms.uAngle.value = p.angle;
+                  p.trailMat.uniforms.uOpacity.value = isCompactL2 ? 0.22 * hemi : 0.54;
+
+                  if (p.ringMesh) {
+                    p.ringMesh.visible = !isCompactL2;
+                  }
+
+                  // L4 卫星：仅在聚焦该行星时展开
+                  const showSat = (state.level === 'planet' && state.activePlanet === p) || (state.level === 'system' && isL3Focus);
+                  p.satGroup.visible = showSat;
+                  if (showSat) {
+                    p.satGroup.children.forEach((child) => {
+                      if (child.userData.orbitR) {
+                        child.userData.angle += child.userData.speed * dt;
+                        const lx = Math.cos(child.userData.angle) * child.userData.orbitR;
+                        const lz = Math.sin(child.userData.angle) * child.userData.orbitR;
+                        child.position.set(lx, 0, lz);
+                        tmpV.set(lx, 0, lz).applyQuaternion(sys.group.quaternion)
+                          .multiplyScalar(sys.group.scale.x * p.mesh.scale.x).add(p.worldPos);
+                        pointLayer.add(tmpV, child.userData.color, child.userData.color, 0.09 * sys.group.scale.x, 0.95, 0.0, 0.04, 40, child.userData.angle, 0.15);
+                      }
+                    });
+                  }
+                });
+
+                // 90 颗小行星（点源）：严格仅在 L3/L4 聚焦恒星系时展现，整体缓慢公转
+                if (isL3Focus) {
+                  sys.beltRot += dt * 0.08;
+                  const ca = Math.cos(sys.beltRot), sa = Math.sin(sys.beltRot);
+                  for (let bi = 0; bi < sys.belt.length; bi++) {
+                    const rock = sys.belt[bi];
+                    const ang = rock.a + sys.beltRot;
+                    tmpV.set(Math.cos(ang) * rock.r, rock.y, Math.sin(ang) * rock.r)
+                      .applyQuaternion(sys.group.quaternion)
+                      .multiplyScalar(sys.group.scale.x)
+                      .add(sys.currentPos);
+                    pointLayer.add(tmpV, rock.col, rock.col, rock.size * sys.group.scale.x * 1.0, 0.85, 0.0, 0.10, 18, rock.a, 0.12);
+                  }
+                }
+              }
+
+              // L3/L4 行星间动态发光关系弧（实时跟随公转行星世界坐标）
+              sys.planetArcObjs.forEach((pArc) => {
+                pArc.mesh.visible = isL3Focus;
+                if (isL3Focus) {
+                  const pA = sys.planetsObjs[pArc.idxA].worldPos;
+                  const pB = sys.planetsObjs[pArc.idxB].worldPos;
+                  const mid = pA.clone().add(pB).multiplyScalar(0.5);
+                  const liftDir = sys.currentPos.clone().normalize();
+                  const lift = 0.28 + pA.distanceTo(pB) * 0.14;
+                  const c1 = pA.clone().lerp(mid, 0.65).addScaledVector(liftDir, lift);
+                  const c2 = pB.clone().lerp(mid, 0.65).addScaledVector(liftDir, lift);
+
+                  pArc.mesh.material.uniforms.uStart.value.copy(pA);
+                  pArc.mesh.material.uniforms.uCtrl1.value.copy(c1);
+                  pArc.mesh.material.uniforms.uCtrl2.value.copy(c2);
+                  pArc.mesh.material.uniforms.uEnd.value.copy(pB);
+                  pArc.mesh.material.uniforms.uTime.value = t;
+
+                  const isRelatedL4 = state.level !== 'planet'
+                    || (state.activePlanet && (state.activePlanet.index === pArc.idxA || state.activePlanet.index === pArc.idxB));
+                  pArc.mesh.material.uniforms.uOpacity.value = isRelatedL4 ? 0.88 : 0.16;
+                }
+              });
+            });
+
+            // 引力场占位点云：统一更新位置与亮度（展开后外围球面整体压暗）
+            gravityField.update(t, camDir, dustG, isL1 ? 1.0 : 0.6);
+
+            // 5) 更新潜入内层隐形球壳的泛红严重偏差分支
+            const redVis = THREE.MathUtils.smoothstep(hist, 0.30, 0.72);
+            redArcObjects.forEach((arc) => {
+              setInnerShellArcUniforms(arc.mesh.material, arc.fromSys.currentPos, arc.toSys.currentPos, arc.shellR);
+              arc.mesh.material.uniforms.uTime.value = t;
+              const dimRed = (hasQuery && !state.queryIds.includes(arc.fromSys.id)) || (isL3orL4 && state.activeSystem !== arc.fromSys);
+              arc.mesh.material.uniforms.uOpacity.value = (dimRed ? 0.18 : 0.90) * redVis;
+            });
+
+            // 6) 更新查询前景定向光流弧
+            queryArcObjects.forEach((qa) => {
+              const pA = qa.a.currentPos;
+              const pB = qa.b.currentPos;
+              const c1 = pA.clone().lerp(pB, 0.33).normalize().multiplyScalar(R0 + 1.2);
+              const c2 = pA.clone().lerp(pB, 0.67).normalize().multiplyScalar(R0 + 1.2);
+              qa.mesh.material.uniforms.uStart.value.copy(pA);
+              qa.mesh.material.uniforms.uCtrl1.value.copy(c1);
+              qa.mesh.material.uniforms.uCtrl2.value.copy(c2);
+              qa.mesh.material.uniforms.uEnd.value.copy(pB);
+              qa.mesh.material.uniforms.uTime.value = t;
+              qa.mesh.material.uniforms.uOpacity.value = 0.90;
+            });
+
+            // 7) 更新赤道 AI 舰队环带、巡航飞船与弯曲作业光束
+            eqRingMat.uniforms.uTime.value = t;
+            eqRingMat.uniforms.uActiveRatio.value = state.activeAgentCount / aiShips.length;
+            eqRingMat.uniforms.uConflict.value = state.writeConflict ? 1.0 : 0.0;
+
+            const activeShipList = aiShips.filter((s) => s.active);
+            const activeCount = Math.max(activeShipList.length, 1);
+            aiShips.forEach((ship, idx) => {
+              if (!ship.active || !ship.targetSys) return;
+
+              const slotIndex = activeShipList.indexOf(ship);
+              const baseAngle = (slotIndex / activeCount) * Math.PI * 2 + t * ship.speed;
+              const bobY = Math.sin(t * 1.8 + idx * 1.7) * 0.24;
+              const nextAngle = baseAngle + 0.04;
+
+              ship.pos.set(
+                Math.cos(baseAngle) * R_EQUATOR_RING,
+                bobY,
+                Math.sin(baseAngle) * R_EQUATOR_RING
+              );
+              const aheadPos = new THREE.Vector3(
+                Math.cos(nextAngle) * R_EQUATOR_RING,
+                Math.sin(t * 1.8 + idx * 1.7 + 0.08) * 0.24,
+                Math.sin(nextAngle) * R_EQUATOR_RING
+              );
+
+              ship.group.position.copy(ship.pos);
+              ship.group.lookAt(aheadPos);
+              ship.group.rotateZ(0.18);
+
+              const thrusterPulse = 0.62 + 0.26 * Math.sin(t * 9.0 + idx * 2.1);
+              ship.engineSprites.forEach((sp) => sp.scale.setScalar(thrusterPulse));
+
+              const targetPos = ship.targetSys.currentPos;
+              const c1 = ship.pos.clone().lerp(targetPos, 0.34).normalize().multiplyScalar(R0 + 3.4);
+              const c2 = ship.pos.clone().lerp(targetPos, 0.72).normalize().multiplyScalar(R0 + 2.2);
+              ship.beamArc.material.uniforms.uStart.value.copy(ship.pos);
+              ship.beamArc.material.uniforms.uCtrl1.value.copy(c1);
+              ship.beamArc.material.uniforms.uCtrl2.value.copy(c2);
+              ship.beamArc.material.uniforms.uEnd.value.copy(targetPos);
+              ship.beamArc.material.uniforms.uTime.value = t;
+              const dimBeam = isL3orL4 && state.activeSystem !== ship.targetSys;
+              ship.beamArc.material.uniforms.uOpacity.value = dimBeam ? 0.16 : (0.58 + slowBreath * 0.34);
+            });
+
+            pointLayer.end();
+
+            // 8) 刷新防碰撞路标与背面雷达
+            updateOverlayLabels(camDir);
+            renderer.render(scene, camera);
+          }
+
+          animate();
+        } catch (err) {
+          console.error('Celestial KG init error:', err);
+          showToast('渲染初始化失败：' + (err && err.message ? err.message : '未知错误'));
+        }
+      }
+
+      if (document.readyState === 'complete') {
+        init();
+      } else {
+        window.addEventListener('load', init);
+      }
+    })();
+  </script>
+</body>
+</html>

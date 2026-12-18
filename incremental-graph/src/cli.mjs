@@ -19,7 +19,7 @@ import { explainArchitecture } from './lib/archify-explainer.mjs';
 import { buildDriftRemediationTask, buildEntryQuestion } from './lib/remediation-task.mjs';
 import { buildIncrementalScope, buildWatchFocusDiagram } from './lib/incremental-scope.mjs';
 import { enrichGalaxyWithFunctionalLayer } from './lib/galaxy-3d.mjs';
-import { tintForDiagram, tintForFunctionalArchitecture, tintForTree, driftFindingsForAtlas, emptyTint } from './lib/view-tint.mjs';
+import { tintForDiagram, tintForFunctionalArchitecture, tintForTree, overlayGalaxyCycles, driftFindingsForAtlas, emptyTint } from './lib/view-tint.mjs';
 import { resolveDrill, tintForDrill } from './lib/drill-diagrams.mjs';
 import { SessionActivityStore } from './lib/session-activity.mjs';
 import { AiWindowsMonitor } from './lib/ai-windows-monitor.mjs';
@@ -113,7 +113,13 @@ async function decoratedDiagram(name) {
 
 // Which nodes / edges of a 2D view are red, by the ids that view's DOM carries.
 async function tintForView(name) {
-  const overlays = driftEngine.getOverlays();
+  let overlays = driftEngine.getOverlays();
+  if (name === 'functional-architecture' || name === 'file-tree') {
+    try {
+      const galaxy = JSON.parse(await fs.promises.readFile(path.join(dataRoot, 'diagrams', 'galaxy-3d.json'), 'utf8'));
+      overlays = overlayGalaxyCycles(overlays, galaxy, index.graph);
+    } catch { /* keep the ordinary drift tint when no galaxy data is available */ }
+  }
   if (name === 'functional-architecture') {
     return tintForFunctionalArchitecture({ graph: index.graph, features: index.effectiveFeatures(), overlays });
   }
@@ -1485,7 +1491,7 @@ function startServer(onShutdown = () => {}) {
       res.end(aiWindows3dHtml());
       return;
     }
-function injectDriftOverlayIntoHtml(html, overlays, tint = null) {
+function injectDriftOverlayIntoHtml(html, overlays, tint = null, viewName = '') {
   if (!html || !overlays) return html;
   const payload = JSON.stringify({
     branch: overlays.branch,
@@ -1531,11 +1537,15 @@ function injectDriftOverlayIntoHtml(html, overlays, tint = null) {
     badge.textContent=(alerts>0?'深红偏离 '+alerts+' 处':'')+(alerts&&deferred?' · ':'')+(deferred>0?'浅红暂缓 '+deferred+' 处':'');
     document.body.appendChild(badge);
     var COLOR={red:'#ef4444',light_red:'#fca5a5'};
-    function paint(el,state){
+    function paint(el,state,fill){
       var c=COLOR[state];
       if(!el||!c)return;
       el.style.setProperty('stroke',c,'important');
       el.style.setProperty('stroke-width',state==='red'?'3px':'2px','important');
+      if(fill){
+        el.style.setProperty('fill',c,'important');
+        el.style.setProperty('fill-opacity',state==='red'?'0.38':'0.24','important');
+      }
       if(state==='light_red')el.style.setProperty('stroke-dasharray','5 3','important');
       if(state==='red')el.style.setProperty('filter','drop-shadow(0 0 6px rgba(239,68,68,.85))','important');
       el.setAttribute('data-drift-state',state);
@@ -1548,7 +1558,7 @@ function injectDriftOverlayIntoHtml(html, overlays, tint = null) {
       for(var i=0;i<els.length;i++){
         var st=nodes[els[i].getAttribute('data-node-id')];
         if(!st)continue;
-        paint(els[i].querySelector('rect:not(.c-mask), circle, ellipse, polygon')||els[i],st);
+        paint(els[i].querySelector('rect:not(.c-mask), circle, ellipse, polygon')||els[i],st,true);
       }
       var paths=document.querySelectorAll('svg path[data-edge-from][data-edge-to]');
       for(var j=0;j<paths.length;j++){
@@ -1560,8 +1570,34 @@ function injectDriftOverlayIntoHtml(html, overlays, tint = null) {
     else applyTint();
     setTimeout(applyTint,450);
   })();</script>`;
-  if (/<\/body>/i.test(html)) return html.replace(/<\/body>/i, script + '</body>');
-  return html + script;
+  const architectureStatus = viewName === 'celesketch-3d' ? `<script>(function(){
+    if(document.getElementById('repospace-architecture-status'))return;
+    var panel=document.createElement('aside');
+    panel.id='repospace-architecture-status';
+    panel.style.cssText='position:fixed;z-index:2147483644;right:12px;top:52px;width:min(310px,calc(100vw - 24px));max-height:62vh;overflow:auto;padding:11px 13px;border:1px solid rgba(148,163,184,.35);border-radius:11px;background:rgba(2,6,23,.9);backdrop-filter:blur(8px);box-shadow:0 8px 28px rgba(0,0,0,.42);color:#e2e8f0;font:12px/1.5 system-ui,sans-serif';
+    function add(tag,text,css){var n=document.createElement(tag);n.textContent=text;if(css)n.style.cssText=css;panel.appendChild(n);return n;}
+    add('div','架构跟踪','font-size:14px;font-weight:700;color:#f8fafc');
+    var drift=(window.__REPOSPACE_DRIFT_OVERLAY&&window.__REPOSPACE_DRIFT_OVERLAY.entries||[]).filter(function(e){return e.status==='alert'||e.status==='deferred'});
+    add('div','当前分支偏离 '+drift.length+' 项','margin-top:7px;color:'+(drift.length?'#fca5a5':'#94a3b8'));
+    var plans=add('div','正在读取理想架构…','margin-top:8px;color:#94a3b8');
+    var link=add('a','打开架构审查与蓝图','display:inline-block;margin-top:10px;color:#7dd3fc;text-decoration:none');link.href='/reviews';link.target='_top';
+    document.body.appendChild(panel);
+    function refresh(){fetch('/api/blueprints/alignment',{cache:'no-store'}).then(function(r){if(!r.ok)throw Error('HTTP '+r.status);return r.json()}).then(function(data){
+      while(plans.firstChild)plans.removeChild(plans.firstChild);
+      plans.style.color='#cbd5e1';
+      if(!data.total){plans.textContent='尚未登记理想架构';plans.style.color='#94a3b8';return;}
+      (data.blueprints||[]).forEach(function(plan){var s=plan.summary||{};var section=document.createElement('div');section.style.cssText='margin-top:9px;padding-top:8px;border-top:1px solid rgba(148,163,184,.2)';
+        var title=document.createElement('div');title.textContent=plan.title||plan.id;title.style.fontWeight='650';section.appendChild(title);
+        var pct=Math.round((s.coverageRatio||0)*100);var track=document.createElement('div');track.style.cssText='height:4px;margin:6px 0;border-radius:5px;background:#334155;overflow:hidden';var fill=document.createElement('div');fill.style.cssText='height:100%;width:'+Math.max(0,Math.min(100,pct))+'%;background:#38bdf8';track.appendChild(fill);section.appendChild(track);
+        var stats=document.createElement('div');stats.textContent='覆盖 '+pct+'% · 已实现 '+(s.implementedCount||0)+' · 部分 '+(s.partialCount||0)+' · 待实现 '+(s.plannedCount||0);stats.style.color='#94a3b8';section.appendChild(stats);
+        if(s.violationCount||s.unplannedModuleCount){var warning=document.createElement('div');warning.textContent='偏离 '+(s.violationCount||0)+' · 未规划模块 '+(s.unplannedModuleCount||0);warning.style.color='#fca5a5';section.appendChild(warning)}plans.appendChild(section);
+      });
+    }).catch(function(){plans.textContent='暂时无法读取理想架构对照';plans.style.color='#fca5a5'})}
+    refresh();window.setInterval(refresh,30000);
+  })();</script>` : '';
+  const scripts = script + architectureStatus;
+  if (/<\/body>/i.test(html)) return html.replace(/<\/body>/i, scripts + '</body>');
+  return html + scripts;
 }
 
 const drillMatch = /^\/view\/(drill-[gm]-[a-f0-9]{12}\.html)$/.exec(url.pathname);
@@ -1588,6 +1624,12 @@ const drillMatch = /^\/view\/(drill-[gm]-[a-f0-9]{12}\.html)$/.exec(url.pathname
       const file = path.join(dataRoot, 'views', `${match[1]}.html`);
       try {
         let body = await fs.promises.readFile(file, 'utf8');
+        // Make the configured sample explicit in the page. The flow itself is outside this
+        // presentation layer and is not evidence of a trace through the current source tree.
+        if (match[1] === 'local-sequence' && path.resolve(flowFile) === path.join(APP_ROOT, 'flows/checkout.json')) {
+          const notice = '<aside id="sequence-source-notice" role="note" style="position:fixed;z-index:2147483645;left:12px;bottom:12px;max-width:min(620px,calc(100vw - 24px));padding:9px 12px;border:1px solid rgba(251,191,36,.65);border-radius:9px;background:rgba(69,39,8,.94);color:#fef3c7;font:12px/1.5 system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.35)">当前流程配置为 flows/checkout.json 示例，尚未连接到当前仓库的实际入口调用追踪。</aside>';
+          body = body.replace(/<body([^>]*)>/i, '<body$1>' + notice);
+        }
         // The stored galaxy page was rendered before any drift existed; rebuild it from the decorated data.
         if (match[1] === 'galaxy-3d') {
           try { body = await buildGalaxy3dHtml(await decoratedDiagram('galaxy-3d')); }
@@ -1601,7 +1643,7 @@ const drillMatch = /^\/view\/(drill-[gm]-[a-f0-9]{12}\.html)$/.exec(url.pathname
           } catch (error) { console.error(`Dependency 3D drift render failed, serving stored page: ${error.stack || error}`); }
         }
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
-        res.end(injectDriftOverlayIntoHtml(body, driftEngine.getOverlays(), await tintForView(match[1])));
+        res.end(injectDriftOverlayIntoHtml(body, driftEngine.getOverlays(), await tintForView(match[1]), match[1]));
       }
       catch { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('视图尚未生成'); }
       return;

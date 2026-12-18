@@ -7,7 +7,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parseSourceFile, CodeGraph, buildArchitectureDiagram, functionalComponentOfModule, unclassifiedLabel, featureRuleFor } from '../src/lib/source-index.mjs';
-import { tintForFunctionalArchitecture, tintForDiagram, tintForTree, driftFindingsForAtlas } from '../src/lib/view-tint.mjs';
+import { tintForFunctionalArchitecture, tintForDiagram, tintForTree, overlayGalaxyCycles, driftFindingsForAtlas } from '../src/lib/view-tint.mjs';
 import vm from 'node:vm';
 import os from 'node:os';
 import { buildTreeDiagram } from '../src/lib/source-index.mjs';
@@ -50,7 +50,7 @@ test('classified features name the functional view and carry the explanation; a 
   assert.deepEqual(winner.filter(f => f.paths[0] === 'src/ui').map(f => f.label), ['我的界面']);
 });
 
-test('2D tint: red only on the components and the edge of the violating modules', () => {
+test('2D tint: red reaches node surfaces and only the affected components and edge', () => {
   const graph = graphOf(SAMPLE);
   const features = [];
   const overlays = overlayFor({ 'src/ui': 'red', 'src/data': 'light_red' }, { 'src/ui\0src/data': 'red' });
@@ -70,6 +70,34 @@ test('2D tint: red only on the components and the edge of the violating modules'
 
   const generic = tintForDiagram({ components: [{ id: 'a', path: 'src/ui' }, { id: 'b', path: 'src/api' }], connections: [] }, overlayFor({ 'src/ui': 'red' }));
   assert.deepEqual(generic.nodes, { a: 'red' });
+});
+
+test('galaxy cycle findings use the same red nodes and edges in both 2D architecture views', () => {
+  const graph = graphOf({
+    'src/ui/cart.ts': "import { queryDb } from '../data/db.ts'; export function renderCart() { return queryDb(); }",
+    'src/data/db.ts': "import { renderCart } from '../ui/cart.ts'; export function queryDb() { return renderCart(); }",
+  });
+  const galaxy = { liveDataset: {
+    clustersDef: [{ groups: [{ systems: [
+      { id: 'ui', star: 'src/ui/cart.ts', companionFiles: [] },
+      { id: 'data', star: 'src/data/db.ts', companionFiles: [] },
+    ] }] }],
+    redViolations: [{ from: 'ui', to: 'data', reason: '依赖循环' }],
+  } };
+  const overlays = overlayGalaxyCycles(overlayFor({}), galaxy, graph);
+  const functional = tintForFunctionalArchitecture({ graph, overlays });
+  const tree = tintForTree(buildTreeDiagram(['src/ui/cart.ts', 'src/data/db.ts']), overlays);
+  const moduleOf = file => graph.moduleOf(file);
+  const componentOf = functionalComponentOfModule([]);
+
+  for (const file of ['src/ui/cart.ts', 'src/data/db.ts']) {
+    assert.equal(overlays.byFile[file].visualState, 'red');
+    assert.equal(functional.nodes[componentOf(moduleOf(file))], 'red');
+  }
+  assert.equal(functional.edges[`${componentOf('src/ui')}\0${componentOf('src/data')}`], 'red');
+  const id = (prefix, value) => prefix + createHash('sha256').update(value).digest('hex').slice(0, 16);
+  assert.equal(tree.nodes[id('file-', 'src/ui/cart.ts')], 'red');
+  assert.equal(tree.nodes[id('file-', 'src/data/db.ts')], 'red');
 });
 
 test('the galaxy panel never writes HTML from data and is part of the page', async () => {
@@ -115,7 +143,7 @@ test('E2E web wiring: classification renames the views, drift is red on exactly 
   const base = `http://127.0.0.1:${port}`;
   const child = spawn(process.execPath, [
     path.join(appRoot, 'src', 'cli.mjs'), 'watch', '--source', repo, '--out', path.join(workspace, 'data'),
-    '--port', String(port), '--views', 'functional-architecture,galaxy-3d,file-tree',
+    '--port', String(port), '--views', 'functional-architecture,galaxy-3d,file-tree,celesketch-3d,local-sequence',
     '--drift-grace-ms', '0', '--drift-grace-turns', '1',
   ], { cwd: appRoot, stdio: 'ignore', windowsHide: true });
   t.after(async () => { try { await fetch(base + '/api/shutdown', { method: 'POST', signal: AbortSignal.timeout(500) }); } catch { /* ignore */ } child.kill(); });
@@ -135,6 +163,12 @@ test('E2E web wiring: classification renames the views, drift is red on exactly 
   assert.deepEqual(Object.keys(arch.tint.edges), [`${idOfLabel('待归类 · src/ui')}\0${idOfLabel('待归类 · src/data')}`]);
   assert.equal(arch.entries[0].title, '禁止依赖违规：src/ui -> src/data');
   assert.ok(archHtml.includes("setProperty('stroke'"), 'the page paints by exact id');
+  assert.ok(archHtml.includes("setProperty('fill-opacity'"), 'affected nodes receive a translucent surface tint');
+  const celesketchHtml = await (await fetch(base + '/view/celesketch-3d.html')).text();
+  assert.ok(celesketchHtml.includes('repospace-architecture-status'), 'the active 3D frontend includes ideal architecture tracking');
+  assert.ok(celesketchHtml.includes('尚未登记理想架构'), 'missing blueprint data is stated explicitly');
+  const sequenceHtml = await (await fetch(base + '/view/local-sequence.html')).text();
+  assert.ok(sequenceHtml.includes('sequence-source-notice'), 'the checkout flow is identified as an example in the sequence view');
 
   // 2. the AI classifies src/ui once: the functional view and the galaxy are renamed, the tint follows
   const saved = await fetch(base + '/api/workspace/features', { method: 'POST', headers: { 'content-type': 'application/json' },
