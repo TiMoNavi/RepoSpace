@@ -1,0 +1,220 @@
+{
+  "schema_version": 1,
+  "diagram_type": "tree",
+  "meta": {
+    "title": "源码目录概览",
+    "subtitle": "沿用 Archify 的精选式结构，展示关键目录与代码入口；全部文件名仍保存在本地索引中。",
+    "output": "file-tree.html",
+    "locale": "zh-CN",
+    "animation": "trace",
+    "quality_profile": "standard"
+  },
+  "layout": {
+    "direction": "down"
+  },
+  "nodes": [
+    {
+      "id": "root",
+      "label": "incremental-graph 源码",
+      "sublabel": "5214 个文件 · 10 个顶层目录"
+    },
+    {
+      "id": "dir-27bf025903b14c7d",
+      "label": ".vscode/",
+      "parent": "root",
+      "sublabel": "1 个文件 · 0 个子目录"
+    },
+    {
+      "id": "dir-3a6eb0790f39ac87",
+      "label": "data/",
+      "parent": "root",
+      "sublabel": "475 个文件 · 7 个子目录 · 数据访问"
+    },
+    {
+      "id": "dir-17b3a3aaccb15682",
+      "label": "data-self/",
+      "parent": "root",
+      "sublabel": "685 个文件 · 7 个子目录"
+    },
+    {
+      "id": "dir-8e7833b0f19e699a",
+      "label": "diagrams/",
+      "parent": "dir-17b3a3aaccb15682",
+      "sublabel": "6 个文件 · 0 个子目录"
+    },
+    {
+      "id": "dir-e39651bd58ed62da",
+      "label": "facts/",
+      "parent": "dir-17b3a3aaccb15682",
+      "sublabel": "589 个文件 · 0 个子目录"
+    },
+    {
+      "id": "dir-e1ebac4eeda0c21b",
+      "label": "history/",
+      "parent": "dir-17b3a3aaccb15682",
+      "sublabel": "80 个文件 · 2 个子目录"
+    },
+    {
+      "id": "dir-df30892ebe0c0d46",
+      "label": "views/",
+      "parent": "dir-17b3a3aaccb15682",
+      "sublabel": "6 个文件 · 0 个子目录"
+    },
+    {
+      "id": "dir-6ebee6a1c795869c",
+      "label": "diagrams/",
+      "parent": "dir-3a6eb0790f39ac87",
+      "sublabel": "6 个文件 · 0 个子目录"
+    },
+    {
+      "id": "dir-66bc67a8e31022a6",
+      "label": "facts/",
+      "parent": "dir-3a6eb0790f39ac87",
+      "sublabel": "438 个文件 · 0 个子目录"
+    },
+    {
+      "id": "dir-4333e435d2f0a8ba",
+      "label": "history/",
+      "parent": "dir-3a6eb0790f39ac87",
+      "sublabel": "21 个文件 · 2 个子目录"
+    },
+    {
+      "id": "dir-78248f3597d13eda",
+      "label": "views/",
+      "parent": "dir-3a6eb0790f39ac87",
+      "sublabel": "7 个文件 · 0 个子目录"
+    },
+    {
+      "id": "dir-5b4818f81c7256e6",
+      "label": "fixtures/",
+      "parent": "root",
+      "sublabel": "4 个文件 · 5 个子目录"
+    },
+    {
+      "id": "dir-2e9ecdb7a13c77ad",
+      "label": "flows/",
+      "parent": "root",
+      "sublabel": "3 个文件 · 0 个子目录"
+    },
+    {
+      "id": "dir-93114378706f2af8",
+      "label": "frontends/",
+      "parent": "root",
+      "sublabel": "3304 个文件 · 1002 个子目录"
+    },
+    {
+      "id": "dir-f9ddc5b4fb8ca854",
+      "label": "android/",
+      "parent": "dir-93114378706f2af8",
+      "sublabel": "1100 个文件 · 257 个子目录"
+    },
+    {
+      "id": "dir-732274448bfd3cc4",
+      "label": "pico/",
+      "parent": "dir-93114378706f2af8",
+      "sublabel": "2170 个文件 · 723 个子目录"
+    },
+    {
+      "id": "dir-d9ba380e28c9de2d",
+      "label": "shared-kotlin-client/",
+      "parent": "dir-93114378706f2af8",
+      "sublabel": "4 个文件 · 6 个子目录"
+    },
+    {
+      "id": "dir-cc81f031869ae4ff",
+      "label": "web/",
+      "parent": "dir-93114378706f2af8",
+      "sublabel": "28 个文件 · 12 个子目录"
+    },
+    {
+      "id": "dir-8c5967fd8486f344",
+      "label": "scripts/",
+      "parent": "root",
+      "sublabel": "3 个文件 · 0 个子目录 · 构建与验证"
+    },
+    {
+      "id": "dir-25a6634263c1b1f6",
+      "label": "src/",
+      "parent": "root",
+      "sublabel": "29 个文件 · 1 个子目录 · 核心源码"
+    },
+    {
+      "id": "dir-91be6cfb7c9129b9",
+      "label": "lib/",
+      "parent": "dir-25a6634263c1b1f6",
+      "sublabel": "25 个文件 · 0 个子目录 · 共享库"
+    },
+    {
+      "id": "dir-9f86d081884c7d65",
+      "label": "test/",
+      "parent": "root",
+      "sublabel": "20 个文件 · 0 个子目录 · 测试套件"
+    },
+    {
+      "id": "dir-e1846fbb86eb4dd6",
+      "label": "vscode-extension/",
+      "parent": "root",
+      "sublabel": "686 个文件 · 117 个子目录"
+    },
+    {
+      "id": "dir-e5ac2b5d3466febe",
+      "label": "backend/",
+      "parent": "dir-e1846fbb86eb4dd6",
+      "sublabel": "44 个文件 · 17 个子目录"
+    },
+    {
+      "id": "dir-8afb82f42d10669c",
+      "label": "resources/",
+      "parent": "dir-e1846fbb86eb4dd6",
+      "sublabel": "1 个文件 · 0 个子目录"
+    },
+    {
+      "id": "dir-d3bcc59f56a871e9",
+      "label": "skills/",
+      "parent": "dir-e1846fbb86eb4dd6",
+      "sublabel": "636 个文件 · 97 个子目录"
+    },
+    {
+      "id": "file-1c0486b58208f7c4",
+      "label": "build.gradle.kts",
+      "parent": "dir-f9ddc5b4fb8ca854",
+      "sublabel": "frontends/android/build.gradle.kts"
+    },
+    {
+      "id": "file-f788bcb8d9ca9e27",
+      "label": "build.gradle.kts",
+      "parent": "dir-732274448bfd3cc4",
+      "sublabel": "frontends/pico/build.gradle.kts"
+    },
+    {
+      "id": "file-d6688b70385226be",
+      "label": "galaxy-showcase.mjs",
+      "parent": "dir-8c5967fd8486f344",
+      "sublabel": "scripts/galaxy-showcase.mjs"
+    },
+    {
+      "id": "file-9eee0db3f495a76d",
+      "label": "cli.mjs",
+      "parent": "dir-25a6634263c1b1f6",
+      "sublabel": "src/cli.mjs"
+    },
+    {
+      "id": "file-251c758fcea894a2",
+      "label": "frontend-server.mjs",
+      "parent": "dir-25a6634263c1b1f6",
+      "sublabel": "src/frontend-server.mjs"
+    },
+    {
+      "id": "file-c2cb32191083ab7d",
+      "label": "incremental-index.mjs",
+      "parent": "dir-91be6cfb7c9129b9",
+      "sublabel": "src/lib/incremental-index.mjs"
+    },
+    {
+      "id": "file-66829afebe06bb07",
+      "label": "extension.js",
+      "parent": "dir-e1846fbb86eb4dd6",
+      "sublabel": "vscode-extension/extension.js"
+    }
+  ]
+}

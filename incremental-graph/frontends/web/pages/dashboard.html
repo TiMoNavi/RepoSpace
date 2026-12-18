@@ -51,6 +51,9 @@ h1{font-size:18px;margin:0}
 .track-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.track-head h2{font-size:13px;margin:0}.axis-wrap{overflow-x:auto;padding:8px 2px 0}.axis{display:block;height:46px;min-width:100%;overflow:visible}.tick{cursor:pointer}.tick line{stroke:#475a75;stroke-width:1}.tick circle{fill:#172b45;stroke:#79aef7;stroke-width:2}.tick.baseline circle{stroke:#55d6a1}.tick:hover circle,.tick.selected circle{fill:#69a8ff;stroke:#d9e9ff}.tick.baseline.selected circle{fill:#55d6a1;stroke:#e3fff3}.tick text{fill:#9db2cd;font:10px system-ui}.tick.selected text{fill:#eff6ff}.empty-track{padding:6px 0 1px;color:var(--muted);font-size:12px}
 main{padding:12px 14px;height:calc(100vh - 232px);min-height:270px}iframe{width:100%;height:100%;border:1px solid var(--line);border-radius:12px;background:#fff}
 @media(max-width:780px){header{grid-template-columns:1fr}.toplinks{justify-content:flex-start}.tabs{grid-column:auto}main{height:calc(100vh - 300px)}}
+body.ideal{display:flex;flex-direction:column;height:100dvh}
+body.ideal main{flex:1;height:auto;min-height:540px}
+body.ideal iframe{background:var(--panel)}
 </style>
 </head>
 <body>
@@ -259,6 +262,9 @@ function select(id) {
   const item = diagrams.find(x => x.id === id) || diagrams[0];
   if (!item) return;
   active = item.id;
+  const ideal = active === 'ideal-architecture';
+  document.body.classList.toggle('ideal', ideal);
+  document.querySelector('#timeline-panel').hidden = ideal;
   selectedEvent = '';
   updateQueryState(active, '');
   nav.querySelector('.active')?.classList.remove('active');
@@ -267,8 +273,10 @@ function select(id) {
     ? apiUrl('/view/custom/' + item.id.slice(7) + '.html')
     : item.id.startsWith('watch:')
       ? apiUrl('/view/watch/' + item.id.slice(6) + '.html')
+      : item.id === 'ideal-architecture'
+        ? apiUrl('/view/ideal-architecture.html')
       : apiUrl('/view/' + item.id + '.html');
-  frame.src = url;
+  if (!ideal || frame.getAttribute('src') !== url) frame.src = url;
   live.classList.add('active');
   drawTimeline();
 }
@@ -650,7 +658,7 @@ async function load() {
   const view = diagrams.some(item => item.id === currentParams.get('view')) ? currentParams.get('view') : 'dependency-3d';
   select(view);
   const wanted = currentParams.get('event');
-  if (wanted === 'baseline' && baselineEvent) {
+  if (active !== 'ideal-architecture' && wanted === 'baseline' && baselineEvent) {
     openEvent(baselineEvent);
   } else {
     const event = events.find(item => item.id === wanted && item.charts?.some(chart => chart.id === chartId(active)));
@@ -689,7 +697,7 @@ async function load() {
         refreshRepoSpaceStatus();
         loadDriftTrack();
         refreshHistoryEvents();
-        if (!selectedEvent && active !== 'celesketch-3d') refreshFrame();
+        if (!selectedEvent && active !== 'celesketch-3d' && active !== 'ideal-architecture') refreshFrame();
       },
       explain(payload) {
         if (payload?.oneLiner) rsOneLiner.textContent = payload.oneLiner;

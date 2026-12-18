@@ -1,0 +1,105 @@
+Push button                                                                                                                                                                                                                                                                                                              AN-003
+                                                                                                                                                                                                                                                                               A LOOP, A GAP AND A SPRING
+
+                                                                                                                                                                                                                                                                                           HOW IT WORKS · 1 / 2
+
+                               1                                                                                                                                                                                                                                How does a button turn a light on?
+
+                               2           A                                                                                                                                                                                                                    A battery can only push current round a closed
+                                                                                                                                                                                                                                                                loop. The button is a gap in that loop: a spring holds
+                               43                                                           C                                                                                                                                                                   a copper bridge just above two contact posts. Press
+                                       58                                                                                                                                                                                                                       the cap and the bridge lands on both posts, the
+                                                                          1.5 V                                                                                                                                                                                 loop closes and the bulb lights. Let go and the
+                                                                                                                                                                                                                                                                spring opens the gap again.
+                                                                              6
+
+                                                                       B                                                                                                                                                                                        1.5 V          0.30 A
+                                                           7
+                                                                                                                                                                                                                                                                FROM THE CELL  ROUND THE CLOSED LOOP
+                                              1.5 V · 0.3 A
+                                                                                                                                                                                                                                                                0.45 W         7 px
+
+                                                                                                                                                                                                                                                                IN THE BULB    GAP THE BRIDGE CLOSES
+
+                                                                                                                                                                                                                                                                PARTS
+
+                                                                                                                                                                                                                                                                01 Cap
+                                                                                                                                                                                                                                                                        Where your finger pushes; it carries the plunger.
+
+                                                                                                                                                                                                                                                                02 Return spring
+                                                                                                                                                                                                                                                                        Holds the button open and lifts it when you let go.
+
+                                                                                                                                                                                                                                                                03 Copper bridge
+                                                                                                                                                                                                                                                                        Rides on the plunger and closes the gap between the
+                                                                                                                                                                                                                                                                        posts.
+
+                                                                                                                                                                                                                                                                04 Contact posts
+                                                                                                                                                                                                                                                                        Two brass posts, one for each end of the gap.
+
+                                                                                                                                                                                                                                                                05 Frame and base
+                                                                                                                                                                                                                                                                        An insulating block and a frame that guides the
+                                                                                                                                                                                                                                                                        plunger.
+
+                                                                                                                                                                                                                                                                06 1.5 V cell
+                                                                                                                                                                                                                                                                        Pushes current round the loop once it is closed.
+
+                                                                                                                                                                                                                                                                07 Bulb
+                                                                                                                                                                                                                                                                        Glows when current runs through its thin filament.
+
+                                                                                                                                                                                                                                                                08 Wires
+                                                                                                                                                                                                                                                                        Carry current from the cell, through the button, to the
+                                                                                                                                                                                                                                                                        bulb and back.
+
+CLOSE-UPS
+
+                                                                                                                                                                                                                                                         1.5 V
+
+A The gap, closed              1.5 V · 0.3 A                              C The cell
+     The bridge sits on both                                                   A 1.5 V cell in a holder; a
+     posts while you hold the  B The bulb                                      strap carries the top
+     cap down.                       A thin filament in a glass                terminal down.
+                                     globe, in a threaded
+                                     socket.
+
+ANATOMY                                                                   NO LOOP, NO CURRENT                                                                                                                                                                                  A4 · 1 / 2
+How it works                                                                                                                  PUSH BUTTON · A4 · 2 / 2
+
+                        01                                                                                                                02
+
+                        The loop is open                                                                                             Press the cap
+
+                        The spring holds the                                                                                           The cap pushes the
+                        bridge 7 px above the                                                                                          plunger down and
+                        posts, so there is a                                                                                           squeezes the spring.
+                        gap in the loop and
+                        no current flows.
+
+                        03                                                                                             1.5 V  04
+                                                      1.5 V · 0.3 A
+                        The bridge lands                                                                                      Current goes
+                                                                                                                              round
+                        The copper bridge
+                        comes down onto                                                                                       With the loop closed,
+                        both posts and                                                                                        1.5 V pushes about
+                        closes the gap.                                                                                       0.3 A from the cell,
+                                                                                                                              through the button
+                                                                                                                              and the bulb, and
+                                                                                                                              back.
+
+                        05                            WHY A SPRING?
+
+                        The bulb lights               The spring keeps the button open until you press it, and
+                                                      opens it again the moment you let go. That is a
+                        The current heats the         momentary switch, the kind in a doorbell. A light switch
+                        bulb's thin filament          adds a latch so it stays where you leave it.
+                        until it glows: about
+                        0.45 W.
+
+1.5 V · 0.3 A
+
+SPECIFICATION  Cell     1.5 V                         Travel                                                                  7 px to contact
+ANATOMY        Current  0.30 A when closed            Action                                                                  Momentary, spring return
+               Power    0.45 W
+
+                                        NOT TO SCALE                                                                                                    A4 · 2 / 2
+

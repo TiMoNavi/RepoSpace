@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "application": {
+    "package": "com.example.codegraphvolumetric.p4c71ae29",
+    "form": "Spatial",
+    "build": {
+      "type": "debug",
+      "note": "Installed app-debug.apk from the current workspace build"
+    },
+    "evidence": [
+      {
+        "source": "--package",
+        "package": "com.example.codegraphvolumetric.p4c71ae29"
+      },
+      {
+        "source": "--form",
+        "form": "Spatial"
+      }
+    ]
+  },
+  "scenario": {
+    "description": "Open the default five-window workspace and keep it idle",
+    "timingBasis": "Observe after the launcher has completed creating the default windows",
+    "plannedSeconds": 30,
+    "timeoutSeconds": null
+  },
+  "device": {
+    "id": "emulator-5554",
+    "type": "unknown",
+    "evidence": null
+  },
+  "cli": "pico-cli",
+  "port": null,
+  "state": "not-started",
+  "collection": "NOT_RUN",
+  "limitations": [
+    "Debug build measured; debugging overhead may affect FPS and does not establish Release performance",
+    "Build note: Installed app-debug.apk from the current workspace build",
+    "Project application module unresolved; supply --package with an unambiguous module, --manifest or --apk",
+    "spawn pico-cli ENOENT"
+  ],
+  "artifacts": {
+    "session": "D:\\VR\\PICO Space Pro\\Repo\\RepoSpace\\incremental-graph\\frontends\\pico\\performance-check\\main-20261218-204243\\session.json",
+    "summary": "D:\\VR\\PICO Space Pro\\Repo\\RepoSpace\\incremental-graph\\frontends\\pico\\performance-check\\main-20261218-204243\\summary.md",
+    "report": "D:\\VR\\PICO Space Pro\\Repo\\RepoSpace\\incremental-graph\\frontends\\pico\\performance-check\\main-20261218-204243\\live.json"
+  },
+  "result": {
+    "status": "SKIPPED",
+    "metrics": {},
+    "coverage": {
+      "complete": false,
+      "notes": [
+        "Not sampled"
+      ]
+    }
+  }
+}

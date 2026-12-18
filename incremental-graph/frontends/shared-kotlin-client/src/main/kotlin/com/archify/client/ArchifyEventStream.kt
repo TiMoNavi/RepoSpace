@@ -59,20 +59,19 @@ object ArchifyEventStream {
                 if (!currentCoroutineContext().isActive) break
                 var connection: HttpURLConnection? = null
                 try {
-                    val token = client.config.authToken?.trim()?.takeIf { it.isNotEmpty() }
-                    val tokenSuffix = if (token != null) "&token=" + java.net.URLEncoder.encode(token, Charsets.UTF_8.name()) else ""
-                    connection = (URL("$baseUrl/events?since=$lastCursor$tokenSuffix").openConnection() as HttpURLConnection).apply {
+                    val config = client.config
+                    connection = (URL("$baseUrl/events?since=$lastCursor").openConnection() as HttpURLConnection).apply {
                         requestMethod = "GET"
                         connectTimeout = client.config.connectTimeoutMs
                         // SSE connections stay open indefinitely; 0 disables read timeout.
                         readTimeout = 0
                         useCaches = false
                         setRequestProperty("Accept", "text/event-stream")
-                        setRequestProperty("Cache-Control", "no-cache")
-                        if (token != null) {
+                        config.authToken?.trim()?.takeIf { it.isNotEmpty() }?.let { token ->
                             setRequestProperty("Authorization", "Bearer $token")
                             setRequestProperty("X-Archify-Token", token)
                         }
+                        setRequestProperty("Cache-Control", "no-cache")
                     }
                     if (connection.responseCode !in 200..299) {
                         connection.disconnect()

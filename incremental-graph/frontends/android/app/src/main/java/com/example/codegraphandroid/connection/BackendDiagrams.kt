@@ -23,7 +23,7 @@ import kotlinx.coroutines.withContext
  */
 object BackendDiagrams {
     private val supportedTypes = setOf(
-        "celesketch-3d", "architecture", "class", "dataflow", "erd", "lifecycle",
+        "celesketch-3d", "galaxy-3d", "architecture", "class", "dataflow", "erd", "lifecycle",
         "sequence", "timeline", "tree", "waterfall", "workflow",
     )
 

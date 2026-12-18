@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "application": {
+    "package": "com.example.codegraphvolumetric.p4c71ae29",
+    "form": "Spatial",
+    "build": {
+      "type": "debug",
+      "note": "Installed app-debug.apk from the current workspace build"
+    },
+    "evidence": [
+      {
+        "source": "--package",
+        "package": "com.example.codegraphvolumetric.p4c71ae29"
+      },
+      {
+        "source": "--form",
+        "form": "Spatial"
+      },
+      {
+        "source": "D:\\VR\\PICO Space Pro\\Repo\\RepoSpace\\incremental-graph\\frontends\\pico\\app\\build\\outputs\\apk\\debug\\app-debug.apk",
+        "package": "com.example.codegraphvolumetric.p4c71ae29",
+        "form": null,
+        "declaration": null,
+        "reader": "aapt2"
+      }
+    ]
+  },
+  "scenario": {
+    "description": "Open the default five-window workspace and keep it idle",
+    "timingBasis": "Observe after startup tasks have been created",
+    "plannedSeconds": 30,
+    "timeoutSeconds": null
+  },
+  "device": {
+    "id": "emulator-5554",
+    "type": "emulator",
+    "evidence": {
+      "listing": {
+        "id": "emulator-5554",
+        "state": "device",
+        "details": {},
+        "name": "emulator",
+        "type": "emulator"
+      }
+    }
+  },
+  "cli": "D:\\VR\\PICO Space Pro\\tools\\node_modules\\@picoxr\\pico-cli\\dist\\index.js",
+  "port": null,
+  "state": "not-started",
+  "collection": "NOT_RUN",
+  "limitations": [
+    "Debug build measured; debugging overhead may affect FPS and does not establish Release performance",
+    "Build note: Installed app-debug.apk from the current workspace build",
+    "Emulator performance measurement is inapplicable"
+  ],
+  "artifacts": {
+    "session": "D:\\VR\\PICO Space Pro\\Repo\\RepoSpace\\incremental-graph\\frontends\\pico\\performance-check\\main-20261218-211404\\session.json",
+    "summary": "D:\\VR\\PICO Space Pro\\Repo\\RepoSpace\\incremental-graph\\frontends\\pico\\performance-check\\main-20261218-211404\\summary.md",
+    "report": "D:\\VR\\PICO Space Pro\\Repo\\RepoSpace\\incremental-graph\\frontends\\pico\\performance-check\\main-20261218-211404\\live.json"
+  },
+  "result": {
+    "status": "SKIPPED",
+    "metrics": {},
+    "coverage": {
+      "complete": false,
+      "notes": [
+        "Not sampled"
+      ]
+    }
+  }
+}

@@ -6,7 +6,12 @@ import com.archify.client.ArchifyContract
 import com.archify.client.ArchifyEventStream
 import com.archify.client.ArchifyFetchResult
 import com.archify.client.ArchifyServerEvent
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.withContext
 
 /**
@@ -26,11 +31,12 @@ object PicoDiagramRepository {
         "local-sequence" to "diagrams/local-sequence.json",
     )
 
-    val PLANAR_DIAGRAM_IDS: List<String> = listOf(
-        "functional-architecture",
-        "file-tree",
-        "local-sequence",
-    )
+    // Independent window compositions share one subscription while any diagram is open.
+    val updates = channelFlow {
+        observeLiveEvents { event ->
+            if (event.event == "update" || event.event == "drift") send(event)
+        }
+    }.shareIn(CoroutineScope(SupervisorJob() + Dispatchers.IO), SharingStarted.WhileSubscribed())
 
     fun readBundledRawBlocking(context: Context, diagramId: String): String {
         val assetPath = BUNDLED_ASSETS[diagramId]

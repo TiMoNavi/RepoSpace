@@ -1,5 +1,7 @@
 package com.example.codegraphvolumetric.p4c71ae29.visualization.dependency3d
 import org.json.JSONArray
+import com.example.codegraphvolumetric.p4c71ae29.visualization.driftState
+import com.example.codegraphvolumetric.p4c71ae29.visualization.strings
 import org.json.JSONObject
 import kotlin.math.PI
 import kotlin.math.acos
@@ -27,6 +29,9 @@ data class AtlasModule(
     val path: String,
     val fanIn: Int,
     val fanOut: Int,
+    val driftState: String = "none",
+    val driftReasons: List<String> = emptyList(),
+    val driftIds: List<String> = emptyList(),
 )
 
 data class AtlasFile(
@@ -116,6 +121,9 @@ object DependencyAtlasDecoder {
                 path = item.optString("path"),
                 fanIn = item.optInt("fanIn"),
                 fanOut = item.optInt("fanOut"),
+                driftState = item.driftState(),
+                driftReasons = item.strings("driftReasons"),
+                driftIds = item.strings("driftIds"),
             )
         }
         val files = mutableListOf<AtlasFile>()
@@ -203,7 +211,13 @@ object DependencyAtlasDecoder {
 
     private fun decodeProjection(root: JSONObject, rawJson: String): DependencyAtlas {
         val modules = root.objects("modules").map { item ->
-            AtlasModule(item.optString("id"), item.optString("label"), item.optString("path"), item.optInt("fanIn"), item.optInt("fanOut"))
+            AtlasModule(
+                item.optString("id"), item.optString("label"), item.optString("path"),
+                item.optInt("fanIn"), item.optInt("fanOut"),
+                driftState = item.driftState(),
+                driftReasons = item.strings("driftReasons"),
+                driftIds = item.strings("driftIds"),
+            )
         }
         val files = root.array("files").mapNotNull { value ->
             val item = value as? JSONArray ?: return@mapNotNull null

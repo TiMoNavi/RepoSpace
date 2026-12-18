@@ -360,6 +360,7 @@ private fun diagramLabel(diagram: PlanarDiagram): String = when (diagram) {
     is DependencyAtlasDiagram -> "Atlas 文件依赖环"
     is DependencyAtlas3DDiagram -> "3D 依赖点云树"
     is CelesketchDiagram -> "空间架构工作台 3D"
+    is com.example.codegraphandroid.visualization.GalaxyNebulaDiagram -> "星系星云图 3D"
     is DependencyCycleDiagram -> "依赖环与 SCC"
     is ArchitectureDiagram -> "架构图"
     is TreeDiagram -> "文件树"

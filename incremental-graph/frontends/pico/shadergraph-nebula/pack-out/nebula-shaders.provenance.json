@@ -1,0 +1,31 @@
+{
+  "schemaVersion": "spatialcraft.editor-pack-provenance/v1",
+  "managed": false,
+  "generatedAt": "2026-12-18T18:49:04.874Z",
+  "bundle": {
+    "path": "D:\\VR\\PICO Space Pro\\Repo\\RepoSpace\\incremental-graph\\frontends\\pico\\app\\src\\main\\assets\\nebula-shaders.bundle",
+    "digest": {
+      "algorithm": "sha256",
+      "value": "6f996602250cc2e0e88dd25d973d634f8fad596d0cb170da54e64067cde5c6a1"
+    },
+    "scenesPath": "D:\\VR\\PICO Space Pro\\Repo\\RepoSpace\\incremental-graph\\frontends\\pico\\shadergraph-nebula\\pack-out\\nebula-shaders.scenes.json",
+    "scenesDigest": {
+      "algorithm": "sha256",
+      "value": "e2e49676c86035e22c524155ceb7e98733d677ad03c3e8f21d0092fb4a9a70f3"
+    },
+    "entryScene": "Sources/Scenes/NebulaMaterials.usda",
+    "runtimeSceneKey": "Scenes/NebulaMaterials",
+    "sceneCount": 1
+  },
+  "packageGate": {
+    "status": "pass",
+    "sceneManifestWritten": true,
+    "acceptedSceneMatched": true
+  },
+  "warnings": [
+    {
+      "code": "UNMANAGED_EDITOR_PACKAGE",
+      "message": "This bundle was packaged outside a managed Spatial Editor Workflow Run and has no accepted revision or gate proof."
+    }
+  ]
+}

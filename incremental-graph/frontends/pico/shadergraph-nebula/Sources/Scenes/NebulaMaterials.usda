@@ -1,0 +1,618 @@
+#usda 1.0
+(
+    defaultPrim = "Root"
+    metersPerUnit = 1
+    upAxis = "Y"
+)
+
+def Xform "Root"
+{
+    def Material "StarBillboard" (
+        customData = {
+            string materialType = "SHADER_GRAPH"
+            string blendingMode = "ADD"
+            string cullingMode = "NONE"
+            bool depthTest = 1
+            bool depthWrite = 0
+        }
+    )
+    {
+        float inputs:brightness = 1.0
+        float inputs:sizeScale = 1.0
+        token outputs:mtlx:surface.connect = </Root/StarBillboard/UnlitSurface.outputs:out>
+        token outputs:spatial:vertex.connect = </Root/StarBillboard/VertexModifier.outputs:out>
+
+        # --- Vertex Stage: GPU Camera-Facing Billboard Expansion ---
+        def Shader "CamDir"
+        {
+            uniform token info:id = "ND_cameradirection"
+            float3 outputs:out
+        }
+
+        def Shader "CamUp"
+        {
+            uniform token info:id = "ND_cameraupdirection"
+            float3 outputs:out
+        }
+
+        def Shader "CamRightRaw"
+        {
+            uniform token info:id = "ND_crossproduct_vector3"
+            float3 inputs:in1.connect = </Root/StarBillboard/CamDir.outputs:out>
+            float3 inputs:in2.connect = </Root/StarBillboard/CamUp.outputs:out>
+            float3 outputs:out
+        }
+
+        def Shader "CamRight"
+        {
+            uniform token info:id = "ND_normalize_vector3"
+            float3 inputs:in.connect = </Root/StarBillboard/CamRightRaw.outputs:out>
+            float3 outputs:out
+        }
+
+        def Shader "UV0"
+        {
+            uniform token info:id = "ND_texcoord_vector2"
+            int inputs:index = 0
+            float2 outputs:out
+        }
+
+        def Shader "UV1"
+        {
+            uniform token info:id = "ND_texcoord_vector2"
+            int inputs:index = 1
+            float2 outputs:out
+        }
+
+        def Shader "UV0Sep"
+        {
+            uniform token info:id = "ND_separate2_vector2"
+            float2 inputs:in.connect = </Root/StarBillboard/UV0.outputs:out>
+            float outputs:outx
+            float outputs:outy
+        }
+
+        def Shader "UV1Sep"
+        {
+            uniform token info:id = "ND_separate2_vector2"
+            float2 inputs:in.connect = </Root/StarBillboard/UV1.outputs:out>
+            float outputs:outx
+            float outputs:outy
+        }
+
+        def Shader "HalfSize"
+        {
+            uniform token info:id = "ND_multiply_float"
+            float inputs:in1.connect = </Root/StarBillboard/UV1Sep.outputs:outx>
+            float inputs:in2.connect = </Root/StarBillboard.inputs:sizeScale>
+            float outputs:out
+        }
+
+        def Shader "Cx2"
+        {
+            uniform token info:id = "ND_multiply_float"
+            float inputs:in1.connect = </Root/StarBillboard/UV0Sep.outputs:outx>
+            float inputs:in2 = 2.0
+            float outputs:out
+        }
+
+        def Shader "Cx"
+        {
+            uniform token info:id = "ND_subtract_float"
+            float inputs:in1.connect = </Root/StarBillboard/Cx2.outputs:out>
+            float inputs:in2 = 1.0
+            float outputs:out
+        }
+
+        def Shader "Cy2"
+        {
+            uniform token info:id = "ND_multiply_float"
+            float inputs:in1.connect = </Root/StarBillboard/UV0Sep.outputs:outy>
+            float inputs:in2 = 2.0
+            float outputs:out
+        }
+
+        def Shader "Cy"
+        {
+            uniform token info:id = "ND_subtract_float"
+            float inputs:in1.connect = </Root/StarBillboard/Cy2.outputs:out>
+            float inputs:in2 = 1.0
+            float outputs:out
+        }
+
+        def Shader "OffXScalar"
+        {
+            uniform token info:id = "ND_multiply_float"
+            float inputs:in1.connect = </Root/StarBillboard/Cx.outputs:out>
+            float inputs:in2.connect = </Root/StarBillboard/HalfSize.outputs:out>
+            float outputs:out
+        }
+
+        def Shader "OffYScalar"
+        {
+            uniform token info:id = "ND_multiply_float"
+            float inputs:in1.connect = </Root/StarBillboard/Cy.outputs:out>
+            float inputs:in2.connect = </Root/StarBillboard/HalfSize.outputs:out>
+            float outputs:out
+        }
+
+        def Shader "OffX"
+        {
+            uniform token info:id = "ND_multiply_vector3FA"
+            float3 inputs:in1.connect = </Root/StarBillboard/CamRight.outputs:out>
+            float inputs:in2.connect = </Root/StarBillboard/OffXScalar.outputs:out>
+            float3 outputs:out
+        }
+
+        def Shader "OffY"
+        {
+            uniform token info:id = "ND_multiply_vector3FA"
+            float3 inputs:in1.connect = </Root/StarBillboard/CamUp.outputs:out>
+            float inputs:in2.connect = </Root/StarBillboard/OffYScalar.outputs:out>
+            float3 outputs:out
+        }
+
+        def Shader "BillboardOffset"
+        {
+            uniform token info:id = "ND_add_vector3"
+            float3 inputs:in1.connect = </Root/StarBillboard/OffX.outputs:out>
+            float3 inputs:in2.connect = </Root/StarBillboard/OffY.outputs:out>
+            float3 outputs:out
+        }
+
+        def Shader "VertexModifier"
+        {
+            uniform token info:id = "ND_geometrymodifier_vertexshader"
+            float3 inputs:modelPositionOffset.connect = </Root/StarBillboard/BillboardOffset.outputs:out>
+            token outputs:out
+        }
+
+        # --- Fragment Stage: Exact Web Radial-Gaussian Star Core + Optical Glow ---
+        def Shader "UVCentered"
+        {
+            uniform token info:id = "ND_subtract_vector2"
+            float2 inputs:in1.connect = </Root/StarBillboard/UV0.outputs:out>
+            float2 inputs:in2 = (0.5, 0.5)
+            float2 outputs:out
+        }
+
+        def Shader "DistSq"
+        {
+            uniform token info:id = "ND_dotproduct_vector2"
+            float2 inputs:in1.connect = </Root/StarBillboard/UVCentered.outputs:out>
+            float2 inputs:in2.connect = </Root/StarBillboard/UVCentered.outputs:out>
+            float outputs:out
+        }
+
+        def Shader "DistSq4"
+        {
+            uniform token info:id = "ND_multiply_float"
+            float inputs:in1.connect = </Root/StarBillboard/DistSq.outputs:out>
+            float inputs:in2 = 4.0
+            float outputs:out
+        }
+
+        def Shader "EdgeRaw"
+        {
+            uniform token info:id = "ND_subtract_float"
+            float inputs:in1 = 1.0
+            float inputs:in2.connect = </Root/StarBillboard/DistSq4.outputs:out>
+            float outputs:out
+        }
+
+        def Shader "Edge"
+        {
+            uniform token info:id = "ND_clamp_float"
+            float inputs:in.connect = </Root/StarBillboard/EdgeRaw.outputs:out>
+            float inputs:low = 0.0
+            float inputs:high = 1.0
+            float outputs:out
+        }
+
+        def Shader "CoreExpIn"
+        {
+            uniform token info:id = "ND_multiply_float"
+            float inputs:in1.connect = </Root/StarBillboard/DistSq.outputs:out>
+            float inputs:in2 = -50.0
+            float outputs:out
+        }
+
+        def Shader "Core"
+        {
+            uniform token info:id = "ND_exp_float"
+            float inputs:in.connect = </Root/StarBillboard/CoreExpIn.outputs:out>
+            float outputs:out
+        }
+
+        def Shader "GlowExpIn"
+        {
+            uniform token info:id = "ND_multiply_float"
+            float inputs:in1.connect = </Root/StarBillboard/DistSq.outputs:out>
+            float inputs:in2 = -12.0
+            float outputs:out
+        }
+
+        def Shader "GlowExp"
+        {
+            uniform token info:id = "ND_exp_float"
+            float inputs:in.connect = </Root/StarBillboard/GlowExpIn.outputs:out>
+            float outputs:out
+        }
+
+        def Shader "Glow"
+        {
+            uniform token info:id = "ND_multiply_float"
+            float inputs:in1.connect = </Root/StarBillboard/GlowExp.outputs:out>
+            float inputs:in2.connect = </Root/StarBillboard/Edge.outputs:out>
+            float outputs:out
+        }
+
+        def Shader "CoreScaled"
+        {
+            uniform token info:id = "ND_multiply_float"
+            float inputs:in1.connect = </Root/StarBillboard/Core.outputs:out>
+            float inputs:in2 = 0.95
+            float outputs:out
+        }
+
+        def Shader "GlowScaled"
+        {
+            uniform token info:id = "ND_multiply_float"
+            float inputs:in1.connect = </Root/StarBillboard/Glow.outputs:out>
+            float inputs:in2 = 0.28
+            float outputs:out
+        }
+
+        def Shader "ProfileSum"
+        {
+            uniform token info:id = "ND_add_float"
+            float inputs:in1.connect = </Root/StarBillboard/CoreScaled.outputs:out>
+            float inputs:in2.connect = </Root/StarBillboard/GlowScaled.outputs:out>
+            float outputs:out
+        }
+
+        def Shader "ProfileMasked"
+        {
+            uniform token info:id = "ND_multiply_float"
+            float inputs:in1.connect = </Root/StarBillboard/ProfileSum.outputs:out>
+            float inputs:in2.connect = </Root/StarBillboard/Edge.outputs:out>
+            float outputs:out
+        }
+
+        def Shader "Intensity"
+        {
+            uniform token info:id = "ND_multiply_float"
+            float inputs:in1.connect = </Root/StarBillboard/ProfileMasked.outputs:out>
+            float inputs:in2.connect = </Root/StarBillboard.inputs:brightness>
+            float outputs:out
+        }
+
+        def Shader "VertColor4"
+        {
+            uniform token info:id = "ND_geomcolor_color4"
+            int inputs:index = 0
+            color4f outputs:out
+        }
+
+        def Shader "VertColor3"
+        {
+            uniform token info:id = "ND_convert_color4_color3"
+            color4f inputs:in.connect = </Root/StarBillboard/VertColor4.outputs:out>
+            color3f outputs:out
+        }
+
+        def Shader "CoreMixFactor"
+        {
+            uniform token info:id = "ND_multiply_float"
+            float inputs:in1.connect = </Root/StarBillboard/Core.outputs:out>
+            float inputs:in2 = 0.28
+            float outputs:out
+        }
+
+        def Shader "StarColor"
+        {
+            uniform token info:id = "ND_mix_color3"
+            color3f inputs:bg.connect = </Root/StarBillboard/VertColor3.outputs:out>
+            color3f inputs:fg = (1.0, 1.0, 1.0)
+            float inputs:mix.connect = </Root/StarBillboard/CoreMixFactor.outputs:out>
+            color3f outputs:out
+        }
+
+        def Shader "FinalColor"
+        {
+            uniform token info:id = "ND_multiply_color3FA"
+            color3f inputs:in1.connect = </Root/StarBillboard/StarColor.outputs:out>
+            float inputs:in2.connect = </Root/StarBillboard/Intensity.outputs:out>
+            color3f outputs:out
+        }
+
+        def Shader "UnlitSurface"
+        {
+            uniform token info:id = "ND__unlit_surfaceshader"
+            color3f inputs:color.connect = </Root/StarBillboard/FinalColor.outputs:out>
+            float inputs:opacity = 1.0
+            bool inputs:applyPostProcessToneMap = 0
+            token outputs:out
+        }
+    }
+
+    def Material "NebulaHazeBillboard" (
+        customData = {
+            string materialType = "SHADER_GRAPH"
+            string blendingMode = "ADD"
+            string cullingMode = "NONE"
+            bool depthTest = 1
+            bool depthWrite = 0
+        }
+    )
+    {
+        float inputs:brightness = 1.0
+        float inputs:sizeScale = 1.0
+        token outputs:mtlx:surface.connect = </Root/NebulaHazeBillboard/UnlitSurface.outputs:out>
+        token outputs:spatial:vertex.connect = </Root/NebulaHazeBillboard/VertexModifier.outputs:out>
+
+        def Shader "CamDir"
+        {
+            uniform token info:id = "ND_cameradirection"
+            float3 outputs:out
+        }
+
+        def Shader "CamUp"
+        {
+            uniform token info:id = "ND_cameraupdirection"
+            float3 outputs:out
+        }
+
+        def Shader "CamRightRaw"
+        {
+            uniform token info:id = "ND_crossproduct_vector3"
+            float3 inputs:in1.connect = </Root/NebulaHazeBillboard/CamDir.outputs:out>
+            float3 inputs:in2.connect = </Root/NebulaHazeBillboard/CamUp.outputs:out>
+            float3 outputs:out
+        }
+
+        def Shader "CamRight"
+        {
+            uniform token info:id = "ND_normalize_vector3"
+            float3 inputs:in.connect = </Root/NebulaHazeBillboard/CamRightRaw.outputs:out>
+            float3 outputs:out
+        }
+
+        def Shader "UV0"
+        {
+            uniform token info:id = "ND_texcoord_vector2"
+            int inputs:index = 0
+            float2 outputs:out
+        }
+
+        def Shader "UV1"
+        {
+            uniform token info:id = "ND_texcoord_vector2"
+            int inputs:index = 1
+            float2 outputs:out
+        }
+
+        def Shader "UV0Sep"
+        {
+            uniform token info:id = "ND_separate2_vector2"
+            float2 inputs:in.connect = </Root/NebulaHazeBillboard/UV0.outputs:out>
+            float outputs:outx
+            float outputs:outy
+        }
+
+        def Shader "UV1Sep"
+        {
+            uniform token info:id = "ND_separate2_vector2"
+            float2 inputs:in.connect = </Root/NebulaHazeBillboard/UV1.outputs:out>
+            float outputs:outx
+            float outputs:outy
+        }
+
+        def Shader "HalfSize"
+        {
+            uniform token info:id = "ND_multiply_float"
+            float inputs:in1.connect = </Root/NebulaHazeBillboard/UV1Sep.outputs:outx>
+            float inputs:in2.connect = </Root/NebulaHazeBillboard.inputs:sizeScale>
+            float outputs:out
+        }
+
+        def Shader "Cx2"
+        {
+            uniform token info:id = "ND_multiply_float"
+            float inputs:in1.connect = </Root/NebulaHazeBillboard/UV0Sep.outputs:outx>
+            float inputs:in2 = 2.0
+            float outputs:out
+        }
+
+        def Shader "Cx"
+        {
+            uniform token info:id = "ND_subtract_float"
+            float inputs:in1.connect = </Root/NebulaHazeBillboard/Cx2.outputs:out>
+            float inputs:in2 = 1.0
+            float outputs:out
+        }
+
+        def Shader "Cy2"
+        {
+            uniform token info:id = "ND_multiply_float"
+            float inputs:in1.connect = </Root/NebulaHazeBillboard/UV0Sep.outputs:outy>
+            float inputs:in2 = 2.0
+            float outputs:out
+        }
+
+        def Shader "Cy"
+        {
+            uniform token info:id = "ND_subtract_float"
+            float inputs:in1.connect = </Root/NebulaHazeBillboard/Cy2.outputs:out>
+            float inputs:in2 = 1.0
+            float outputs:out
+        }
+
+        def Shader "OffXScalar"
+        {
+            uniform token info:id = "ND_multiply_float"
+            float inputs:in1.connect = </Root/NebulaHazeBillboard/Cx.outputs:out>
+            float inputs:in2.connect = </Root/NebulaHazeBillboard/HalfSize.outputs:out>
+            float outputs:out
+        }
+
+        def Shader "OffYScalar"
+        {
+            uniform token info:id = "ND_multiply_float"
+            float inputs:in1.connect = </Root/NebulaHazeBillboard/Cy.outputs:out>
+            float inputs:in2.connect = </Root/NebulaHazeBillboard/HalfSize.outputs:out>
+            float outputs:out
+        }
+
+        def Shader "OffX"
+        {
+            uniform token info:id = "ND_multiply_vector3FA"
+            float3 inputs:in1.connect = </Root/NebulaHazeBillboard/CamRight.outputs:out>
+            float inputs:in2.connect = </Root/NebulaHazeBillboard/OffXScalar.outputs:out>
+            float3 outputs:out
+        }
+
+        def Shader "OffY"
+        {
+            uniform token info:id = "ND_multiply_vector3FA"
+            float3 inputs:in1.connect = </Root/NebulaHazeBillboard/CamUp.outputs:out>
+            float inputs:in2.connect = </Root/NebulaHazeBillboard/OffYScalar.outputs:out>
+            float3 outputs:out
+        }
+
+        def Shader "BillboardOffset"
+        {
+            uniform token info:id = "ND_add_vector3"
+            float3 inputs:in1.connect = </Root/NebulaHazeBillboard/OffX.outputs:out>
+            float3 inputs:in2.connect = </Root/NebulaHazeBillboard/OffY.outputs:out>
+            float3 outputs:out
+        }
+
+        def Shader "VertexModifier"
+        {
+            uniform token info:id = "ND_geometrymodifier_vertexshader"
+            float3 inputs:modelPositionOffset.connect = </Root/NebulaHazeBillboard/BillboardOffset.outputs:out>
+            token outputs:out
+        }
+
+        # --- Fragment Stage: Soft Radial Nebula Mist (Exact Web Haze Formula) ---
+        def Shader "UVCentered"
+        {
+            uniform token info:id = "ND_subtract_vector2"
+            float2 inputs:in1.connect = </Root/NebulaHazeBillboard/UV0.outputs:out>
+            float2 inputs:in2 = (0.5, 0.5)
+            float2 outputs:out
+        }
+
+        def Shader "DistSq"
+        {
+            uniform token info:id = "ND_dotproduct_vector2"
+            float2 inputs:in1.connect = </Root/NebulaHazeBillboard/UVCentered.outputs:out>
+            float2 inputs:in2.connect = </Root/NebulaHazeBillboard/UVCentered.outputs:out>
+            float outputs:out
+        }
+
+        def Shader "DistSq4"
+        {
+            uniform token info:id = "ND_multiply_float"
+            float inputs:in1.connect = </Root/NebulaHazeBillboard/DistSq.outputs:out>
+            float inputs:in2 = 4.0
+            float outputs:out
+        }
+
+        def Shader "EdgeRaw"
+        {
+            uniform token info:id = "ND_subtract_float"
+            float inputs:in1 = 1.0
+            float inputs:in2.connect = </Root/NebulaHazeBillboard/DistSq4.outputs:out>
+            float outputs:out
+        }
+
+        def Shader "Edge"
+        {
+            uniform token info:id = "ND_clamp_float"
+            float inputs:in.connect = </Root/NebulaHazeBillboard/EdgeRaw.outputs:out>
+            float inputs:low = 0.0
+            float inputs:high = 1.0
+            float outputs:out
+        }
+
+        def Shader "HazeExpIn"
+        {
+            uniform token info:id = "ND_multiply_float"
+            float inputs:in1.connect = </Root/NebulaHazeBillboard/DistSq4.outputs:out>
+            float inputs:in2 = -3.2
+            float outputs:out
+        }
+
+        def Shader "HazeExp"
+        {
+            uniform token info:id = "ND_exp_float"
+            float inputs:in.connect = </Root/NebulaHazeBillboard/HazeExpIn.outputs:out>
+            float outputs:out
+        }
+
+        def Shader "HazeMask"
+        {
+            uniform token info:id = "ND_multiply_float"
+            float inputs:in1.connect = </Root/NebulaHazeBillboard/HazeExp.outputs:out>
+            float inputs:in2.connect = </Root/NebulaHazeBillboard/Edge.outputs:out>
+            float outputs:out
+        }
+
+        def Shader "Intensity"
+        {
+            uniform token info:id = "ND_multiply_float"
+            float inputs:in1.connect = </Root/NebulaHazeBillboard/HazeMask.outputs:out>
+            float inputs:in2.connect = </Root/NebulaHazeBillboard.inputs:brightness>
+            float outputs:out
+        }
+
+        def Shader "VertColor4"
+        {
+            uniform token info:id = "ND_geomcolor_color4"
+            int inputs:index = 0
+            color4f outputs:out
+        }
+
+        def Shader "VertColor3"
+        {
+            uniform token info:id = "ND_convert_color4_color3"
+            color4f inputs:in.connect = </Root/NebulaHazeBillboard/VertColor4.outputs:out>
+            color3f outputs:out
+        }
+
+        def Shader "FinalColor"
+        {
+            uniform token info:id = "ND_multiply_color3FA"
+            color3f inputs:in1.connect = </Root/NebulaHazeBillboard/VertColor3.outputs:out>
+            float inputs:in2.connect = </Root/NebulaHazeBillboard/Intensity.outputs:out>
+            color3f outputs:out
+        }
+
+        def Shader "UnlitSurface"
+        {
+            uniform token info:id = "ND__unlit_surfaceshader"
+            color3f inputs:color.connect = </Root/NebulaHazeBillboard/FinalColor.outputs:out>
+            float inputs:opacity = 1.0
+            bool inputs:applyPostProcessToneMap = 0
+            token outputs:out
+        }
+    }
+
+    def Cube "StarBillboardHolder" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </Root/StarBillboard>
+        double size = 0.01
+    }
+
+    def Cube "NebulaHazeHolder" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        rel material:binding = </Root/NebulaHazeBillboard>
+        double size = 0.01
+    }
+}

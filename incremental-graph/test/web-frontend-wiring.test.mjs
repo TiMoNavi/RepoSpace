@@ -451,8 +451,23 @@ test('the ideal architecture shipped with this repo is a valid Archify diagram a
     assert.match(connection.summary, /取数/, 'the module is explained by its box');
     assert.equal(connection.domain, '安卓');
 
-    const html = await index.renderDiagramHtml('architecture', { ...plans[0].diagram });
+    const [ideal] = index.idealMapping();
+    assert.equal(ideal.diagramKey.length, 64);
+    const html = await index.renderIdealHtml(ideal.diagramKey);
     assert.doesNotMatch(html, /暂时无法渲染/, 'the ideal diagram itself must render');
+    for (const connection of plans[0].diagram.connections) {
+      assert.ok(html.includes('data-edge-from="' + connection.from + '"')
+        && html.includes('data-edge-to="' + connection.to + '"'),
+      'the interactive ideal view keeps connection ' + connection.id);
+    }
+    assert.equal(await index.renderIdealHtml('unknown'), null);
+
+    const idealView = await fs.readFile(path.join(appRoot, 'frontends/web/views/ideal-architecture.html'), 'utf8');
+    const dashboard = await fs.readFile(path.join(appRoot, 'frontends/web/pages/dashboard.html'), 'utf8');
+    assert.match(dashboard, /apiUrl\('\/view\/ideal-architecture\.html'\)/);
+    assert.match(idealView, /\/api\/ideal\?details=1/);
+    assert.match(idealView, /data-focus-selected/);
+    assert.match(idealView, /modules\[id\]\?\.drift/);
   } finally {
     await fs.rm(scratch, { recursive: true, force: true });
   }

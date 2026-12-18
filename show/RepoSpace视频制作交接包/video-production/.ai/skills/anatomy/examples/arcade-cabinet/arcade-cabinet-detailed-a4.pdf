@@ -1,0 +1,127 @@
+Arcade cabinet                                                                                                                                                                                                                                 AN-002
+                                                                                                                                                                                                                    UPRIGHT, 1981 STYLE
+                                                                                                                                                                                                                  HOW IT WORKS · 1 / 2
+
+                                                                                                                                      11                                                  What happens when you drop in a
+                                                                                                                                                                                          coin?
+
+                                                                                                                                                                                          The quarter rolls through a mech that checks it, then
+                                                                                                                                                                                          falls past a thin switch wire into the cash box. That
+                                                                                                                                                                                          one pulse counts the coin, latches the power on,
+                                                                                                                                                                                          warms the picture tube, tests the game board and
+                                                                                                                                                                                          starts the attract mode.
+
+                                                                                                                                                                                          178 cm                  24.26 mm
+
+                                                                                                                                                                                          CABINET HEIGHT          A US QUARTER
+
+                                                                                                                                      10                                                  27 cm                   224 × 288 px
+
+                                                                                                                                                    12                                    DROP INTO THE CASH BOX  PICTURE, ON ITS SIDE
+                                                                                                                                            9
+                                                                                                                                                                                          15.734 kHz
+
+                                                                                                                                                                                          LINE RATE
+
+                       C                                                                                                                                                                  PARTS
+         8
+                                                                                                                                                                                          01 Coin door and slot
+                              7                                                                                                                    A                                              The quarter goes in here; a reject comes back out of
+                                                                                                                                           2                                                      the return.
+                                          4                                                                                               1
+                                   3                                                                                                                                                      02 Coin mech
+                                    B                                                                                                                                                             Checks the coin's size and metal before it lets it
+                                                                                                                                                                                                  through.
+                              5
+                                                                                                                                                                                          03 Coin switch
+                                        004127                                                                                                                                                    A thin wire the falling coin brushes past: one pulse per
+                                                                                                                                                                                                  coin.
+                                     6
+                                                                                                                                                                                          04 Coin chute
+CLOSE-UPS                                                                                                                                                                                         A 30° slope the coin rolls down before it drops.
+
+                                                                                                                              004127                                                      05 Cash box
+                                                                                                                                                                                                  An open box the coin lands in, 27 cm below the chute.
+
+                                                                                                                                                                                          06 Coin meter
+                                                                                                                                                                                                  Counts every coin, pulsed by the switch.
+
+                                                                                                                                                                                          07 Power relay, transformer and supply
+                                                                                                                                                                                                  The first coin latches the relay and wakes the whole
+                                                                                                                                                                                                  cabinet.
+
+                                                                                                                                                                                          08 Game board
+                                                                                                                                                                                                  CPU, RAM and ROMs: tests itself, then runs the game.
+
+                                                                                                                                                                                          09 Harness and edge connector
+                                                                                                                                                                                                  Carries the coin line, the controls and the video to the
+                                                                                                                                                                                                  board.
+
+                                                                                                                                                                                          10 Monitor: CRT and chassis
+                                                                                                                                                                                                  Lies on its side for a vertical game; warms up in about
+                                                                                                                                                                                                  2 s.
+
+                                                                                                                                                                                          11 Marquee lamp
+                                                                                                                                                                                                  A fluorescent tube that strikes when the power comes
+                                                                                                                                                                                                  on.
+
+                                                                                                                                                                                          12 Control panel
+                                                                                                                                                                                                  The stick closes a microswitch underneath; buttons fire
+                                                                                                                                                                                                  and start.
+
+A Coin mech                   B Cash box                                                                                                                C Game board
+     Checks each coin before       Open at the top, so you                                                                                                   The edge connector on
+     it reaches the chute.         can see the coins land.                                                                                                   the left carries every wire
+                                                                                                                                                             in and out.
+
+ANATOMY                                                                                                                                   ONE WIRE, ONE PULSE, ONE CREDIT                                         A4 · 1 / 2
+How it works                                                       01                                                               ARCADE CABINET · A4 · 2 / 2
+
+                                           004128                  The mech                                                                            02
+                                                   004129          checks the coin
+                                                                                                                                 It brushes the
+                                                                   A 24.26 mm quarter                                            switch wire
+                                                                   goes in the left slot.
+                                                                   The mech checks it                                                     Rolling down the 30°
+                                                                   and lets it roll on                                                    chute, the coin
+                                                                   down the chute.                                                        pushes the thin
+                                                                                                                                          switch wire aside.
+                                                                                                                                          That is one pulse:
+                                                                                                                                          one coin.
+
+                                                                                                 004128
+
+                                                                   03                                                                         04
+
+                                                                   It drops into the                                        The relay wakes
+                                                                   cash box                                                 the cabinet
+
+                                                                   The coin leaves the                                              The same pulse
+                                                                   chute and falls 27 cm                                            latches the power
+                                                                   into the open cash                                               relay. The marquee
+                                                                   box. The meter                                                   strikes, the tube
+                                                                   counts it.                                                       heats, and the board
+                                                                                                                                    tests its RAM and
+                                                                                                                                    ROMs.
+
+                                                                                                 004129
+
+                                                                   05                            WHY IS THE SCREEN ON ITS SIDE?
+
+                                                                   Attract mode                  The game is taller than it is wide, so the monitor lies on
+                                                                                                 its side. Its scan lines run up and down the glass
+                                                                   After about 2 s the           instead of across, and when the power goes the picture
+                                                                   picture appears,              collapses to a vertical line.
+                                                                   drawn up and down
+                                                                   the glass, and the
+                                                                   game shows itself off
+                                                                   until someone
+                                                                   presses start.
+
+SPECIFICATION                                              Style   Upright, 1981                 Picture    224 × 288, on its side
+ANATOMY                                                    Height  178 cm                        Line rate  15.734 kHz
+                                                           Coin    US quarter, 24.26 mm          Warm-up    About 2 s
+                                                           Drop    27 cm into the cash box
+
+                                                                                   NOT TO SCALE                                     A4 · 2 / 2
+

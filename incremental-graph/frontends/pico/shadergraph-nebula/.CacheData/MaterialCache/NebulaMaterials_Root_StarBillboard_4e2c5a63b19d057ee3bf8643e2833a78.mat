@@ -1,0 +1,371 @@
+material {
+    name : m_0a2c65a7fe6aa1d9,
+    guid : "58f22072-fbf3-42d4-a7d2-690a381fb409",
+    shadingModel : unlit,
+    parameters : [
+        {
+            type      : float2,
+            name      : UVCentered_in2,
+            default   : [0.500000, 0.500000]
+        },
+        {
+            type      : float,
+            name      : CoreExpIn_in2,
+            default   : -50.000000
+        },
+        {
+            type      : float,
+            name      : GlowExpIn_in2,
+            default   : -12.000000
+        },
+        {
+            type      : float,
+            name      : DistSq4_in2,
+            default   : 4.000000
+        },
+        {
+            type      : float,
+            name      : EdgeRaw_in1,
+            default   : 1.000000
+        },
+        {
+            type      : float,
+            name      : CoreMixFactor_in2,
+            default   : 0.280000
+        },
+        {
+            type      : float,
+            name      : CoreScaled_in2,
+            default   : 0.950000
+        },
+        {
+            type      : float,
+            name      : Edge_low,
+            default   : 0.000000
+        },
+        {
+            type      : float,
+            name      : Edge_high,
+            default   : 1.000000
+        },
+        {
+            type      : color3,
+            name      : StarColor_fg,
+            default   : [1.000000, 1.000000, 1.000000],
+            colorSpace: srgb
+        },
+        {
+            type      : float,
+            name      : GlowScaled_in2,
+            default   : 0.280000
+        },
+        {
+            type      : float,
+            name      : brightness,
+            default   : 1.000000
+        },
+        {
+            type      : float,
+            name      : opacity,
+            default   : 1.000000
+        },
+        {
+            type      : float,
+            name      : opacityThreshold,
+            default   : 0.000000
+        },
+        {
+            type      : bool,
+            name      : applyPostProcessToneMap,
+            default   : false
+        },
+        {
+            type      : bool,
+            name      : hasPremultipliedAlpha,
+            default   : false
+        },
+        {
+            type      : float,
+            name      : Cx2_in2,
+            default   : 2.000000
+        },
+        {
+            type      : float,
+            name      : Cy2_in2,
+            default   : 2.000000
+        },
+        {
+            type      : float,
+            name      : sizeScale,
+            default   : 1.000000
+        },
+        {
+            type      : float,
+            name      : Cx_in2,
+            default   : 1.000000
+        },
+        {
+            type      : float,
+            name      : Cy_in2,
+            default   : 1.000000
+        },
+        {
+            type      : color,
+            name      : VertexModifier_color,
+            default   : [0.000000, 0.000000, 0.000000, 0.000000]
+        },
+        {
+            type      : float3,
+            name      : VertexModifier_normal,
+            default   : [0.000000, 0.000000, 0.000000]
+        },
+        {
+            type      : float3,
+            name      : VertexModifier_tangent,
+            default   : [0.000000, 0.000000, 0.000000]
+        },
+        {
+            type      : float2,
+            name      : VertexModifier_uv0,
+            default   : [0.000000, 0.000000]
+        },
+        {
+            type      : float2,
+            name      : VertexModifier_uv1,
+            default   : [0.000000, 0.000000]
+        },
+        {
+            type      : float4,
+            name      : VertexModifier_uv2,
+            default   : [0.000000, 0.000000, 0.000000, 0.000000]
+        },
+        {
+            type      : float4,
+            name      : VertexModifier_uv3,
+            default   : [0.000000, 0.000000, 0.000000, 0.000000]
+        },
+        {
+            type      : float4,
+            name      : VertexModifier_uv4,
+            default   : [0.000000, 0.000000, 0.000000, 0.000000]
+        },
+        {
+            type      : float4,
+            name      : VertexModifier_uv5,
+            default   : [0.000000, 0.000000, 0.000000, 0.000000]
+        },
+        {
+            type      : float4,
+            name      : VertexModifier_uv6,
+            default   : [0.000000, 0.000000, 0.000000, 0.000000]
+        },
+        {
+            type      : float4,
+            name      : VertexModifier_uv7,
+            default   : [0.000000, 0.000000, 0.000000, 0.000000]
+        }
+
+    ],
+    tags: [],
+    variantFilter : [skinning],
+    variants: [
+        {
+            keywords : [MATERIAL_PERFORMANCE_LEVEL_0, MATERIAL_PERFORMANCE_LEVEL_1],
+            default : MATERIAL_PERFORMANCE_LEVEL_1
+        }
+
+    ],
+    requires : [
+        color,
+        uv0,
+        uv1,
+        normal,
+        tangent
+    ],
+    variables : [
+        color_0
+    ],
+    customSurfaceShading : false
+}
+
+common {
+        #define FLIP_UV_ATTRIBUTE
+        #include "engine/common/common_shader_graph.glsl"
+        #include "engine/common/common_colorspace.glsl"
+}
+fragment {
+
+    #define M_FLOAT_EPS 1e-8
+    
+    float mx_square(float x)
+    {
+        return x*x;
+    }
+    
+    vec2 mx_square(vec2 x)
+    {
+        return x*x;
+    }
+    
+    vec3 mx_square(vec3 x)
+    {
+        return x*x;
+    }
+    
+    
+    void mx_extend_unlit_surfaceshader(float3 baseColor, float opacity, float opacityThreshold, bool applyPostProcessToneMap, bool hasPremultipliedAlpha, inout MaterialInputs material)
+    {
+        material.baseColor.rgb = baseColor;
+        material.baseColor.a = opacity;
+    }
+    
+    
+    void material(inout MaterialInputs material) {
+        material.normal = material.normal;
+        
+        vec4 VertColor4_out = getGeometryColor();
+        vec2 UV1_out = getTextureCoordinate0().xy;
+        vec2 UV2_out = getTextureCoordinate1().xy;
+        vec3 VertColor3_out = vec3(VertColor4_out.x, VertColor4_out.y, VertColor4_out.z);
+        vec2 UVCentered_out = UV1_out - materialParams.UVCentered_in2;
+        float DistSq_out = dot(UVCentered_out, UVCentered_out);
+        float CoreExpIn_out = DistSq_out * materialParams.CoreExpIn_in2;
+        float GlowExpIn_out = DistSq_out * materialParams.GlowExpIn_in2;
+        float DistSq4_out = DistSq_out * materialParams.DistSq4_in2;
+        float Core_out = exp(CoreExpIn_out);
+        float GlowExp_out = exp(GlowExpIn_out);
+        float EdgeRaw_out = materialParams.EdgeRaw_in1 - DistSq4_out;
+        float CoreMixFactor_out = Core_out * materialParams.CoreMixFactor_in2;
+        float CoreScaled_out = Core_out * materialParams.CoreScaled_in2;
+        float Edge_out = clamp(EdgeRaw_out, materialParams.Edge_low, materialParams.Edge_high);
+        vec3 StarColor_out = mix(VertColor3_out, materialParams.StarColor_fg, CoreMixFactor_out);
+        float Glow_out = GlowExp_out * Edge_out;
+        float GlowScaled_out = Glow_out * materialParams.GlowScaled_in2;
+        float ProfileSum_out = CoreScaled_out + GlowScaled_out;
+        float ProfileMasked_out = ProfileSum_out * Edge_out;
+        float Intensity_out = ProfileMasked_out * materialParams.brightness;
+        vec3 FinalColor_out = StarColor_out * Intensity_out;
+        mx_extend_unlit_surfaceshader(FinalColor_out, materialParams.opacity, materialParams.opacityThreshold, materialParams.applyPostProcessToneMap, materialParams.hasPremultipliedAlpha, material);
+    
+        prepareMaterial(material);
+    }
+
+}
+
+vertex {
+#define HAS_MODIFIER_POSITION
+
+    #define M_FLOAT_EPS 1e-8
+    
+    float mx_square(float x)
+    {
+        return x*x;
+    }
+    
+    vec2 mx_square(vec2 x)
+    {
+        return x*x;
+    }
+    
+    vec3 mx_square(vec3 x)
+    {
+        return x*x;
+    }
+    
+    void NG_separate2_vector2(vec2 in1, out float outx, out float outy, inout MaterialVertexInputs material)
+    {
+        float N_x_vector2_out = in1.x;
+        float N_y_vector2_out = in1.y;
+        outx = N_x_vector2_out;
+        outy = N_y_vector2_out;
+    }
+    
+    
+    void mx_geometrymodifier(vec3 modelPositionOffset, vec4 color, vec3 normal,vec3 tangent,  vec2 uv0,vec2 uv1,vec4 uv2,vec4 uv3,vec4 uv4,vec4 uv5,vec4 uv6,vec4 uv7,inout MaterialVertexInputs material)
+    {
+        #ifdef HAS_MODIFIER_POSITION
+            if (SPATIAL_PIPELINE) {
+                material.worldPosition.xyz += mulMat3x3Float3(inverse(getWorldToRootMatrix()), modelPositionOffset);
+                }
+            else {
+                material.worldPosition.xyz += modelPositionOffset;
+                }
+        #endif
+        #ifdef HAS_ATTRIBUTE_NORMAL
+            #ifdef HAS_MODIFIER_NORMAL
+                if (SPATIAL_PIPELINE) {
+                    material.worldNormal = mulMat3x3Float3(inverse(getWorldToRootMatrix()), normalize(normal));
+                }else{
+                    material.worldNormal = normalize(normal);
+                }
+            #endif
+            #ifdef HAS_MODIFIER_TANGENT
+                if (SPATIAL_PIPELINE) {
+                    vertex_worldTangent.xyz = mulMat3x3Float3(inverse(getWorldToRootMatrix()), normalize(tangent));
+                }else{
+                    vertex_worldTangent.xyz = normalize(tangent);
+                }
+            #endif
+        #endif
+        #if defined(HAS_ATTRIBUTE_COLOR) && defined(HAS_MODIFIER_COLOR)
+            material.color_0 = color;
+            material.color = color;
+        #endif
+        #if defined(HAS_ATTRIBUTE_UV0) && defined(HAS_MODIFIER_UV0)
+            material.uv0 = uv0;
+        #endif
+        #if defined(HAS_ATTRIBUTE_UV1) && defined(HAS_MODIFIER_UV1)
+            material.uv1 = uv1;
+        #endif
+        #if defined(HAS_ATTRIBUTE_UV2) && defined(HAS_MODIFIER_UV2)
+            material.texcoord_2 = uv2;
+        #endif
+        #if defined(HAS_ATTRIBUTE_UV3) && defined(HAS_MODIFIER_UV3)
+            material.texcoord_3 = uv3;
+        #endif
+        #if defined(HAS_ATTRIBUTE_UV4) && defined(HAS_MODIFIER_UV4)
+            material.texcoord_4 = uv4;
+        #endif
+        #if defined(HAS_ATTRIBUTE_UV5) && defined(HAS_MODIFIER_UV5)
+            material.texcoord_5 = uv5;
+        #endif
+        #if defined(HAS_ATTRIBUTE_UV6) && defined(HAS_MODIFIER_UV6)
+            material.texcoord_6 = uv6;
+        #endif
+        #if defined(HAS_ATTRIBUTE_UV7) && defined(HAS_MODIFIER_UV7)
+            material.texcoord_7 = uv7;
+        #endif
+    
+    }
+    
+    
+    void materialVertex(inout MaterialVertexInputs material) {
+        material.color_0 = getGeometryColor();
+
+        vec2 UV1_out = material.uv0.xy;
+        vec3 CamDir_out = normalize(vec3(getViewToWorldMatrix()[2]) * -1.0);
+        vec3 CamUp_out = normalize(vec3(getViewToWorldMatrix()[1]));
+        vec2 UV2_out = material.uv1.xy;
+        float UV0Sep_outx = 0.0;
+        float UV0Sep_outy = 0.0;
+        NG_separate2_vector2(UV1_out, UV0Sep_outx, UV0Sep_outy, material);
+        vec3 CamRightRaw_out = cross(CamDir_out, CamUp_out);
+        float UV1Sep_outx = 0.0;
+        float UV1Sep_outy = 0.0;
+        NG_separate2_vector2(UV2_out, UV1Sep_outx, UV1Sep_outy, material);
+        float Cx2_out = UV0Sep_outx * materialParams.Cx2_in2;
+        float Cy2_out = UV0Sep_outy * materialParams.Cy2_in2;
+        vec3 CamRight_out = normalize(CamRightRaw_out);
+        float HalfSize_out = UV1Sep_outx * materialParams.sizeScale;
+        float Cx_out = Cx2_out - materialParams.Cx_in2;
+        float Cy_out = Cy2_out - materialParams.Cy_in2;
+        float OffXScalar_out = Cx_out * HalfSize_out;
+        float OffYScalar_out = Cy_out * HalfSize_out;
+        vec3 OffX_out = CamRight_out * OffXScalar_out;
+        vec3 OffY_out = CamUp_out * OffYScalar_out;
+        vec3 BillboardOffset_out = OffX_out + OffY_out;
+        mx_geometrymodifier(BillboardOffset_out, materialParams.VertexModifier_color, materialParams.VertexModifier_normal, materialParams.VertexModifier_tangent, materialParams.VertexModifier_uv0, materialParams.VertexModifier_uv1, materialParams.VertexModifier_uv2, materialParams.VertexModifier_uv3, materialParams.VertexModifier_uv4, materialParams.VertexModifier_uv5, materialParams.VertexModifier_uv6, materialParams.VertexModifier_uv7, material);
+    
+    }
+}
+

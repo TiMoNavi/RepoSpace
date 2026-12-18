@@ -20,7 +20,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -37,6 +36,19 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.codegraphvolumetric.p4c71ae29.CenterMainSurface
+import com.example.codegraphvolumetric.p4c71ae29.DiagramSurface
+import com.example.codegraphvolumetric.p4c71ae29.PANEL_ID_LEFT
+import com.example.codegraphvolumetric.p4c71ae29.PANEL_ID_MAIN
+import com.example.codegraphvolumetric.p4c71ae29.PANEL_ID_RIGHT
+import com.example.codegraphvolumetric.p4c71ae29.PANEL_ID_SUBBAR
+import com.example.codegraphvolumetric.p4c71ae29.PANEL_SIZE_LEFT
+import com.example.codegraphvolumetric.p4c71ae29.PANEL_SIZE_MAIN
+import com.example.codegraphvolumetric.p4c71ae29.PANEL_SIZE_RIGHT
+import com.example.codegraphvolumetric.p4c71ae29.PANEL_SIZE_SUBBAR
+import com.example.codegraphvolumetric.p4c71ae29.WORKSPACE_PANEL_POSES
+import com.example.codegraphvolumetric.p4c71ae29.WorkspacePanelFrame
+import com.example.codegraphvolumetric.p4c71ae29.applyWorkspacePanelTransform
 import com.example.codegraphvolumetric.p4c71ae29.connection.PicoDiagramRepository
 import com.example.codegraphvolumetric.p4c71ae29.visualization.celesketch.CelesketchWorkbenchPanel
 import com.example.codegraphvolumetric.p4c71ae29.visualization.dependency3d.ATLAS_LAYOUT_SCALE
@@ -53,9 +65,6 @@ import com.example.codegraphvolumetric.p4c71ae29.visualization.dependency3d.crea
 import com.example.codegraphvolumetric.p4c71ae29.visualization.galaxy3d.GalaxyNebulaPanel
 import com.example.codegraphvolumetric.p4c71ae29.visualization.galaxy3d.PreparedGalaxyNebula
 import com.example.codegraphvolumetric.p4c71ae29.visualization.galaxy3d.loadPreparedGalaxyNebula
-import com.example.codegraphvolumetric.p4c71ae29.visualization.planar2d.DiagramJsonDecoder
-import com.example.codegraphvolumetric.p4c71ae29.visualization.planar2d.PlanarDiagramView
-import com.example.codegraphvolumetric.p4c71ae29.visualization.planar2d.VisualizationData
 import com.example.codegraphvolumetric.p4c71ae29.visualization.stage.SharedWorkbenchStage
 import com.pico.spatial.core.ecs.AccessibilityComponent
 import com.pico.spatial.core.ecs.Entity
@@ -86,10 +95,11 @@ import kotlin.math.sqrt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private const val VIEW_TREE_DEPENDENCY = 0
-private const val VIEW_GALAXY_NEBULA = 1
-private const val VIEW_CELESKETCH = 2
-private const val PLANAR_VIEW_START = 3
+enum class WorkbenchView(val label: String) {
+    Dependency("代码依赖"),
+    Galaxy("星系星云"),
+    Sketch("空间草图"),
+}
 
 private const val DEFAULT_TREE_YAW = -16f
 private const val DEFAULT_TREE_PITCH = 10f
@@ -109,11 +119,16 @@ private class PreparedSpatialAtlas(
 )
 
 @Composable
-fun HomeVolume() {
+fun HomeVolume(
+    selectedView: WorkbenchView,
+    resetSignal: Int = 0,
+    deskOffsetMeters: Float = 0f,
+    onSelectView: (WorkbenchView) -> Unit = {},
+    onLowerDesk: () -> Unit = {},
+    onRaiseDesk: () -> Unit = {},
+    onResetAll: () -> Unit = {},
+) {
     val context = LocalContext.current
-    val loadResult = remember(context) { runCatching { DiagramJsonDecoder.loadFromAssets(context) } }
-    var planarData by remember(context) { mutableStateOf<VisualizationData?>(loadResult.getOrNull()) }
-
     // Project 2: Tree Code Dependency (pure point cloud + dark-fog workbench, NO spherical shell)
     var preparedAtlas by remember(context) { mutableStateOf<PreparedSpatialAtlas?>(null) }
     var atlasLoadError by remember(context) { mutableStateOf<String?>(null) }
@@ -157,6 +172,7 @@ fun HomeVolume() {
 
     suspend fun syncLiveGalaxy() {
         PicoDiagramRepository.tryFetchLiveDiagram("galaxy-3d")?.let { live ->
+            if (live.rawJson == latestGalaxyState.value?.scene?.document?.rawJson) return
             runCatching { loadPreparedGalaxyNebula(live.rawJson, "实时 4173") }
                 .onSuccess { fresh ->
                     val previous = latestGalaxyState.value
@@ -164,22 +180,6 @@ fun HomeVolume() {
                     previous?.gaussianResource?.let { if (it.valid) it.close() }
                     Log.i("PicoGalaxyNebula", "synced live galaxy-3d from ${live.baseUrl}")
                 }
-        }
-    }
-
-    suspend fun syncLivePlanarDiagrams() {
-        val currentList = planarData?.planarDiagrams
-        val updated = PicoDiagramRepository.PLANAR_DIAGRAM_IDS.mapIndexed { index, id ->
-            val live = PicoDiagramRepository.tryFetchLiveDiagram(id)
-            if (live != null) {
-                runCatching { withContext(Dispatchers.Default) { DiagramJsonDecoder.decode(live.rawJson) } }
-                    .getOrNull() ?: currentList?.getOrNull(index)
-            } else {
-                currentList?.getOrNull(index)
-            }
-        }.filterNotNull()
-        if (updated.isNotEmpty()) {
-            planarData = VisualizationData(planarDiagrams = updated)
         }
     }
 
@@ -214,29 +214,19 @@ fun HomeVolume() {
         syncLiveGalaxy()
     }
 
-    // Shared SSE stream keeps all 3D and 2D views synchronized with incremental backend renders.
     LaunchedEffect(context) {
-        syncLivePlanarDiagrams()
-        PicoDiagramRepository.observeLiveEvents { event ->
-            if (event.event == "update" || event.event == "turn") {
-                val views = event.renderedViews()
-                val all = views.isEmpty() || event.settingsChanged()
-                if (all || "dependency-3d" in views) syncLiveAtlas()
-                if (all || "galaxy-3d" in views) syncLiveGalaxy()
-                if (all || PicoDiagramRepository.PLANAR_DIAGRAM_IDS.any { it in views }) {
-                    syncLivePlanarDiagrams()
-                }
-            }
+        PicoDiagramRepository.updates.collect { event ->
+            if (event.event != "update" && event.event != "drift") return@collect
+            val views = event.renderedViews()
+            val all = views.isEmpty() || event.settingsChanged()
+            if (all || "dependency-3d" in views) syncLiveAtlas()
+            if (all || "galaxy-3d" in views) syncLiveGalaxy()
         }
     }
-
-    val data = planarData
 
     val graph = remember(preparedAtlas) {
         preparedAtlas?.let { it.scene.toGraphPresentation(it.alignment.toOffsetVector()) }
     }
-    var selectedView by remember { mutableIntStateOf(VIEW_TREE_DEPENDENCY) }
-
     // Independent stage orbit transforms for Project 2 (Tree) and Project 3 (Galaxy)
     var treeYawDeg by remember { mutableFloatStateOf(DEFAULT_TREE_YAW) }
     var treePitchDeg by remember { mutableFloatStateOf(DEFAULT_TREE_PITCH) }
@@ -252,7 +242,10 @@ fun HomeVolume() {
     var galaxyZoom by remember { mutableFloatStateOf(1f) }
 
     var treeScene by remember { mutableStateOf<TreeWorkbenchScene?>(null) }
+    val beaconScene = remember { BeaconHotbarScene() }
+    val workspacePanelEntities = remember { mutableMapOf<String, Entity>() }
     val currentTreeScene = rememberUpdatedState(treeScene)
+    LaunchedEffect(beaconScene, context) { beaconScene.load(context) }
     val rotateTree = rememberUpdatedState<(Float, Float) -> Unit> { dyaw, dpitch ->
         treeYawDeg += dyaw
         treePitchDeg = (treePitchDeg + dpitch).coerceIn(-22f, 44f)
@@ -263,13 +256,14 @@ fun HomeVolume() {
 
     val resetCurrentView = {
         when (selectedView) {
-            VIEW_TREE_DEPENDENCY -> {
+            WorkbenchView.Dependency -> {
                 treeYawDeg = DEFAULT_TREE_YAW
                 treePitchDeg = DEFAULT_TREE_PITCH
                 treeZoom = 1f
                 focusedModuleIndex = null
             }
-            VIEW_GALAXY_NEBULA -> {
+            WorkbenchView.Sketch -> Unit
+            WorkbenchView.Galaxy -> {
                 galaxyYawDeg = DEFAULT_GALAXY_YAW
                 galaxyPitchDeg = DEFAULT_GALAXY_PITCH
                 galaxyZoom = 1f
@@ -277,7 +271,11 @@ fun HomeVolume() {
         }
     }
 
-    val showingTree3d = selectedView == VIEW_TREE_DEPENDENCY && graph != null && preparedAtlas != null
+    LaunchedEffect(resetSignal) {
+        if (resetSignal > 0) resetCurrentView()
+    }
+
+    val showingTree3d = selectedView == WorkbenchView.Dependency && graph != null && preparedAtlas != null
     DisposableEffect(showingTree3d) {
         if (!showingTree3d) {
             treeScene?.dispose(closeGaussianResource = false)
@@ -286,27 +284,23 @@ fun HomeVolume() {
         onDispose { }
     }
     DisposableEffect(Unit) {
+        BeaconPulseRegistry.acquire()
         onDispose {
+            workspacePanelEntities.clear()
+            BeaconPulseRegistry.release()
+            beaconScene.close()
             currentTreeScene.value?.dispose(closeGaussianResource = true)
             latestAtlasState.value?.gaussianResource?.let { if (it.valid) it.close() }
             latestGalaxyState.value?.gaussianResource?.let { if (it.valid) it.close() }
         }
     }
 
-    Column(
+    Box(
         modifier = Modifier.fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        contentAlignment = Alignment.Center,
     ) {
-        GraphHeader(selectedView = selectedView, onReset = resetCurrentView)
-        ViewSelector(selectedView = selectedView, onSelect = { selectedView = it })
-
-        when {
-            data == null -> LoadFailure(
-                message = loadResult.exceptionOrNull()?.message ?: "图表 JSON 读取失败",
-                modifier = Modifier.fillMaxSize().padding(28.dp),
-            )
-
-            selectedView == VIEW_TREE_DEPENDENCY -> {
+        when (selectedView) {
+            WorkbenchView.Dependency -> {
                 val graphData = graph
                 val prepared = preparedAtlas
                 if (graphData == null || prepared == null) {
@@ -320,10 +314,7 @@ fun HomeVolume() {
                     }
                 } else Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .padding(start = 28.dp, end = 28.dp, bottom = 28.dp)
-                        .clip(RoundedCornerShape(24.dp))
+                        .fillMaxSize()
                         .semantics { contentDescription = "原生 3D 树状代码依赖纯点云（共享暗雾工作台）" },
                 ) {
                     SpatialView(
@@ -345,6 +336,7 @@ fun HomeVolume() {
                             },
                         initial = { content, attachments ->
                             currentTreeScene.value?.dispose(closeGaussianResource = false)
+                            workspacePanelEntities.clear()
                             val scene = createTreeWorkbenchScene(prepared)
                             treeScene = scene
                             scene.root.components.set(
@@ -392,10 +384,22 @@ fun HomeVolume() {
                                     scene.attachPanel(node.moduleIndex, panel, anchorPos)
                                 }
                             }
+                            WORKSPACE_PANEL_POSES.forEach { pose ->
+                                attachments.entity(pose.id)?.let { panel ->
+                                    applyWorkspacePanelTransform(panel, pose, deskOffsetMeters)
+                                    content.addEntity(panel)
+                                    workspacePanelEntities[pose.id] = panel
+                                }
+                            }
+                            beaconScene.root.removeFromParent()
+                            beaconScene.root.components.get<TransformComponent>()
+                                ?.setPosition(Vector3(0f, -0.46f + deskOffsetMeters, -0.08f))
+                            content.addEntity(beaconScene.root)
                             scene.updateState(
                                 yawDeg = treeYawDeg,
                                 pitchDeg = treePitchDeg,
                                 zoom = treeZoom,
+                                verticalOffsetMeters = deskOffsetMeters,
                                 showSplats = showTreeSplats,
                                 showPoints = showTreePoints,
                                 showLabels = showTreeLabels,
@@ -404,11 +408,21 @@ fun HomeVolume() {
                             )
                         },
                         update = { _, _ ->
+                            WORKSPACE_PANEL_POSES.forEach { pose ->
+                                workspacePanelEntities[pose.id]?.let { panel ->
+                                    if (panel.valid) applyWorkspacePanelTransform(panel, pose, deskOffsetMeters)
+                                }
+                            }
+                            if (beaconScene.root.valid) {
+                                beaconScene.root.components.get<TransformComponent>()
+                                    ?.setPosition(Vector3(0f, -0.46f + deskOffsetMeters, -0.08f))
+                            }
                             treeScene?.let { active ->
                                 active.updateState(
                                     yawDeg = treeYawDeg,
                                     pitchDeg = treePitchDeg,
                                     zoom = treeZoom,
+                                    verticalOffsetMeters = deskOffsetMeters,
                                     showSplats = showTreeSplats,
                                     showPoints = showTreePoints,
                                     showLabels = showTreeLabels,
@@ -420,6 +434,96 @@ fun HomeVolume() {
                             }
                         },
                         attachments = {
+                            AttachmentPanel(id = PANEL_ID_MAIN, size = PANEL_SIZE_MAIN) {
+                                CenterMainSurface()
+                            }
+                            AttachmentPanel(id = PANEL_ID_LEFT, size = PANEL_SIZE_LEFT) {
+                                DiagramSurface("file-tree")
+                            }
+                            AttachmentPanel(id = PANEL_ID_RIGHT, size = PANEL_SIZE_RIGHT) {
+                                DiagramSurface("local-sequence")
+                            }
+                            AttachmentPanel(id = PANEL_ID_SUBBAR, size = PANEL_SIZE_SUBBAR) {
+                                WorkspacePanelFrame {
+                                    Column(
+                                        modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            WorkbenchView.entries.forEach { view ->
+                                                val active = selectedView == view
+                                                Chip(
+                                                    label = {
+                                                        Text(
+                                                            if (active) "● ${view.label}" else view.label,
+                                                            color = if (active) Color(0xFF91FAFF) else Color(0xFFF3F7FF),
+                                                        )
+                                                    },
+                                                    onClick = { onSelectView(view) },
+                                                )
+                                            }
+                                            Chip(
+                                                modifier = Modifier.semantics { contentDescription = "tree_focus_all" },
+                                                label = {
+                                                    Text(
+                                                        if (focusedModuleIndex == null) "全树 (${prepared.scene.atlas.modules.size} 模块)"
+                                                        else "返回全树",
+                                                    )
+                                                },
+                                                onClick = { focusedModuleIndex = null },
+                                            )
+                                            graphData.nodes.forEach { node ->
+                                                val selected = focusedModuleIndex == node.moduleIndex
+                                                val swatch = node.color
+                                                Chip(
+                                                    modifier = Modifier.semantics { contentDescription = "tree_focus_${node.moduleIndex}" },
+                                                    label = {
+                                                        Row(
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                                        ) {
+                                                            Box(Modifier.size(8.dp).clip(CircleShape).background(swatch))
+                                                            Text(if (selected) "★ ${node.label}" else node.label, style = typography.labelMedium)
+                                                        }
+                                                    },
+                                                    onClick = {
+                                                        focusedModuleIndex = if (selected) null else node.moduleIndex
+                                                    },
+                                                )
+                                            }
+                                        }
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            TreeGraphLegend(
+                                                modifier = Modifier,
+                                                moduleCount = prepared.scene.atlas.modules.size,
+                                                activePoints = treeScene?.atlasPoints?.totalActivePoints ?: prepared.scene.pointCount,
+                                                splatCount = if (prepared.gaussianResource != null) prepared.gaussianSplatCount else 0,
+                                                sourceTag = prepared.sourceTag,
+                                            )
+                                            TreeLayerToggleBar(
+                                                modifier = Modifier,
+                                                showVolumetricSplats = showTreeSplats && prepared.gaussianResource != null,
+                                                hasVolumetricSplats = prepared.gaussianResource != null,
+                                                onToggleVolumetricSplats = { showTreeSplats = !showTreeSplats },
+                                                showCrispPoints = showTreePoints,
+                                                onToggleCrispPoints = { showTreePoints = !showTreePoints },
+                                                compactLod = treeCompactLod,
+                                                onToggleLod = { treeCompactLod = !treeCompactLod },
+                                                showLabels = showTreeLabels,
+                                                onToggleLabels = { showTreeLabels = !showTreeLabels },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                             graphData.nodes.forEach { node ->
                                 AttachmentPanel(id = node.attachmentId) {
                                     val isFocused = focusedModuleIndex == node.moduleIndex
@@ -435,145 +539,45 @@ fun HomeVolume() {
                             }
                         },
                     )
-
-                    // Top module focus strip (entity-level focus, zero CPU vertex rewrite)
-                    Row(
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .padding(start = 16.dp, top = 12.dp, end = 16.dp)
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Chip(
-                            modifier = Modifier.semantics { contentDescription = "tree_focus_all" },
-                            label = {
-                                Text(
-                                    if (focusedModuleIndex == null) "● 全树视图 (${prepared.scene.atlas.modules.size} 模块)"
-                                    else "返回全树",
-                                )
-                            },
-                            onClick = { focusedModuleIndex = null },
-                        )
-                        graphData.nodes.forEach { node ->
-                            val selected = focusedModuleIndex == node.moduleIndex
-                            val swatch = node.color
-                            Chip(
-                                modifier = Modifier.semantics { contentDescription = "tree_focus_${node.moduleIndex}" },
-                                label = {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                    ) {
-                                        Box(Modifier.size(8.dp).clip(CircleShape).background(swatch))
-                                        Text(if (selected) "★ ${node.label}" else node.label, style = typography.labelMedium)
-                                    }
-                                },
-                                onClick = {
-                                    focusedModuleIndex = if (selected) null else node.moduleIndex
-                                },
-                            )
-                        }
-                    }
-
-                    TreeGraphLegend(
-                        modifier = Modifier.align(Alignment.BottomStart).padding(start = 16.dp, bottom = 16.dp),
-                        moduleCount = prepared.scene.atlas.modules.size,
-                        activePoints = treeScene?.atlasPoints?.totalActivePoints ?: prepared.scene.pointCount,
-                        splatCount = if (prepared.gaussianResource != null) prepared.gaussianSplatCount else 0,
-                        sourceTag = prepared.sourceTag,
-                    )
-                    TreeLayerToggleBar(
-                        modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp),
-                        showVolumetricSplats = showTreeSplats && prepared.gaussianResource != null,
-                        hasVolumetricSplats = prepared.gaussianResource != null,
-                        onToggleVolumetricSplats = { showTreeSplats = !showTreeSplats },
-                        showCrispPoints = showTreePoints,
-                        onToggleCrispPoints = { showTreePoints = !showTreePoints },
-                        compactLod = treeCompactLod,
-                        onToggleLod = { treeCompactLod = !treeCompactLod },
-                        showLabels = showTreeLabels,
-                        onToggleLabels = { showTreeLabels = !showTreeLabels },
-                    )
                 }
             }
 
-            selectedView == VIEW_GALAXY_NEBULA -> {
+            WorkbenchView.Galaxy -> {
                 GalaxyNebulaPanel(
                     prepared = preparedGalaxy,
                     loadError = galaxyLoadError,
-                    yawDeg = galaxyYawDeg,
-                    pitchDeg = galaxyPitchDeg,
-                    zoom = galaxyZoom,
-                    onRotateDelta = { dyaw, dpitch ->
-                        galaxyYawDeg += dyaw
-                        galaxyPitchDeg = (galaxyPitchDeg + dpitch).coerceIn(-24f, 46f)
-                    },
-                    onZoomFactor = { factor ->
-                        galaxyZoom = (galaxyZoom * factor).coerceIn(MIN_STAGE_ZOOM, MAX_STAGE_ZOOM)
-                    },
-                    onResetView = resetCurrentView,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .padding(start = 28.dp, end = 28.dp, bottom = 28.dp),
+                    beaconScene = beaconScene,
+                    resetSignal = resetSignal,
+                    deskOffsetMeters = deskOffsetMeters,
+                    selectedView = selectedView,
+                    onSelectView = onSelectView,
+                    modifier = Modifier.fillMaxSize(),
                 )
             }
 
-            selectedView == VIEW_CELESKETCH -> {
+            WorkbenchView.Sketch -> {
                 CelesketchWorkbenchPanel(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .padding(start = 28.dp, end = 28.dp, bottom = 20.dp),
+                    deskOffsetMeters = deskOffsetMeters,
+                    selectedView = selectedView,
+                    onSelectView = onSelectView,
+                    onLowerDesk = onLowerDesk,
+                    onRaiseDesk = onRaiseDesk,
+                    onResetAll = onResetAll,
+                    modifier = Modifier.fillMaxSize(),
                 )
-            }
-
-            else -> {
-                val diagram = data.planarDiagrams.getOrNull(selectedView - PLANAR_VIEW_START)
-                if (diagram == null) {
-                    LoadFailure("没有可显示的二维图表", Modifier.fillMaxSize().padding(28.dp))
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f)
-                            .padding(start = 28.dp, end = 28.dp, bottom = 28.dp)
-                            .clip(RoundedCornerShape(24.dp))
-                            .background(colorScheme.fillLight)
-                            .semantics { contentDescription = "原生二维 ${diagram.envelope.diagramType} 图表" },
-                    ) {
-                        PlanarDiagramView(diagram, Modifier.fillMaxSize())
-                    }
-                }
             }
         }
     }
 }
 
 @Composable
-private fun GraphHeader(selectedView: Int, onReset: () -> Unit) {
+private fun GraphHeader(selectedView: WorkbenchView, onReset: () -> Unit) {
     TitleBar(
         modifier = Modifier.fillMaxWidth(),
         titleAlignment = TitleAlignment.CenterInBar,
-        title = {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("代码架构空间视图", fontWeight = FontWeight.Bold)
-                val subtitle = when (selectedView) {
-                    VIEW_TREE_DEPENDENCY -> "树状代码依赖 · 纯点云 (0三角面) + 共享暗雾工作台"
-                    VIEW_GALAXY_NEBULA -> "星系星云图谱 · 纯点云 + 三层引力透镜球壳 + 共享暗雾工作台"
-                    VIEW_CELESKETCH -> "空间工作台 (Celesketch) · 体积暗雾 + 原生空间实体"
-                    else -> "同一份 Archify JSON · 原生 SpatialUI 绘制"
-                }
-                Text(
-                    subtitle,
-                    style = typography.bodyMedium,
-                    color = colorScheme.labelSecondary,
-                )
-            }
-        },
+        title = { Text(selectedView.label, fontWeight = FontWeight.Bold) },
         trailingActions = {
-            if (selectedView == VIEW_TREE_DEPENDENCY || selectedView == VIEW_GALAXY_NEBULA) {
+            if (selectedView == WorkbenchView.Dependency || selectedView == WorkbenchView.Galaxy) {
                 Button(
                     modifier = Modifier.semantics { contentDescription = "reset_code_graph_view" },
                     size = ButtonDefaults.Regular,
@@ -585,29 +589,21 @@ private fun GraphHeader(selectedView: Int, onReset: () -> Unit) {
 }
 
 @Composable
-private fun ViewSelector(selectedView: Int, onSelect: (Int) -> Unit) {
+fun WorkbenchSelector(selectedView: WorkbenchView, onSelect: (WorkbenchView) -> Unit) {
     val size = SegmentControlDefaults.Regular
-    val labels = listOf("3D 依赖", "星系星云", "空间工作台", "功能架构", "源码目录", "调用时序")
     SegmentControl(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp).height(size.height),
+        modifier = Modifier.fillMaxWidth().height(size.height),
         cornerRadius = size.containerCornerRadius(),
     ) {
-        labels.forEachIndexed { index, label ->
+        WorkbenchView.entries.forEach { view ->
             SegmentItem(
-                selected = selectedView == index,
-                onClick = { onSelect(index) },
-                title = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                selected = selectedView == view,
+                onClick = { onSelect(view) },
+                title = { Text(view.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 contentPadding = size.itemContentPadding(),
                 textStyle = size.textStyle(),
             )
         }
-    }
-}
-
-@Composable
-private fun LoadFailure(message: String, modifier: Modifier = Modifier) {
-    Box(modifier, contentAlignment = Alignment.Center) {
-        Text(message, style = typography.bodyMedium, color = colorScheme.labelSecondary)
     }
 }
 
@@ -756,13 +752,14 @@ private class TreeWorkbenchScene(
         yawDeg: Float,
         pitchDeg: Float,
         zoom: Float,
+        verticalOffsetMeters: Float = 0f,
         showSplats: Boolean,
         showPoints: Boolean,
         showLabels: Boolean,
         lodCompact: Boolean,
         focusedModule: Int?,
     ) {
-        stage.applyTransform(yawDeg, pitchDeg, zoom)
+        stage.applyTransform(yawDeg, pitchDeg, zoom, verticalOffsetMeters)
         atlasPoints.setState(
             showPoints = showPoints,
             lodCompact = lodCompact,
@@ -844,7 +841,7 @@ private fun DependencyAtlasScene.toGraphPresentation(centerOffset: Vector3): Gra
 private fun createTreeWorkbenchScene(prepared: PreparedSpatialAtlas): TreeWorkbenchScene {
     val stage = SharedWorkbenchStage.create(
         stageName = "tree_dependency_workbench_stage",
-        pivotCenterY = prepared.alignment.stagePivotWorldY,
+        pivotCenterY = prepared.alignment.stagePivotLocalY,
     )
     val centerOffset = prepared.alignment.toOffsetVector()
 

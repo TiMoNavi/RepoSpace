@@ -1,0 +1,27 @@
+{
+  "name": "video-workshop",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "AI 视频制作工作台：文案 → 配音 → HyperFrames 动画 → MP4（含 Anatomy 等距插画）",
+  "engines": {
+    "node": ">=22.19"
+  },
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "video:doctor": "node scripts/doctor.mjs",
+    "video:new": "node scripts/new-video.mjs",
+    "video:voice": "node scripts/voice.mjs",
+    "video:compose": "node scripts/compose.mjs",
+    "video:render": "node scripts/render.mjs",
+    "video:make": "node scripts/make-video.mjs",
+    "video:check": "node scripts/check-video.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "video:package": "node scripts/package.mjs",
+    "audio:bgm": ".venv/bin/python src/audio/make_bgm.py --out assets/bgm --duration 96"
+  },
+  "dependencies": {
+    "gsap": "3.15.0",
+    "hyperframes": "0.10.46"
+  }
+}

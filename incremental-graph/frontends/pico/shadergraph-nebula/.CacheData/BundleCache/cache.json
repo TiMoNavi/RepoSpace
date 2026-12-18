@@ -1,0 +1,17 @@
+{
+    "buildParamHashString": "bee3e598cb1032f0a8920504887db0b3",
+    "bundleToolVersion": "0.15.0",
+    "dependencyCacheVersion": 2,
+    "fileModTimeCache": {
+        "D:/VR/PICO Space Pro/Repo/RepoSpace/incremental-graph/frontends/pico/shadergraph-nebula/Sources/Scenes/NebulaMaterials.usda": {
+            "exists": true,
+            "fileSize": 20533,
+            "modTime": 1797619473254,
+            "tracksExistence": false
+        }
+    },
+    "sceneFiles": [
+        "D:/VR/PICO Space Pro/Repo/RepoSpace/incremental-graph/frontends/pico/shadergraph-nebula/Sources/Scenes/NebulaMaterials.usda"
+    ],
+    "targetBundleMd5String": "10ccbfe6b713861a1403efc4cedc3304"
+}

@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "note": "本库为原创合成 BGM（src/audio/make_bgm.py 生成，可自由使用）。换成自己的音乐：把文件放进项目 assets/bgm/（auto 模式会优先使用），或在 project.json 用 bgm.mode=file 指向文件。",
+  "beds": [
+    {
+      "id": "calm-tech",
+      "file": "calm-tech.mp3",
+      "title": "Calm Tech",
+      "mood": [
+        "calm",
+        "tech",
+        "data",
+        "cool",
+        "corporate",
+        "ambient"
+      ],
+      "bpm": 84,
+      "duration": 96,
+      "license": "原创合成（CC0，本项目生成）",
+      "attribution": "video-workshop / src/audio/make_bgm.py"
+    },
+    {
+      "id": "bright-kinetic",
+      "file": "bright-kinetic.mp3",
+      "title": "Bright Kinetic",
+      "mood": [
+        "energetic",
+        "upbeat",
+        "pop",
+        "bright",
+        "fun"
+      ],
+      "bpm": 112,
+      "duration": 96,
+      "license": "原创合成（CC0，本项目生成）",
+      "attribution": "video-workshop / src/audio/make_bgm.py"
+    },
+    {
+      "id": "quiet-paper",
+      "file": "quiet-paper.mp3",
+      "title": "Quiet Paper",
+      "mood": [
+        "calm",
+        "warm",
+        "acoustic",
+        "reflective"
+      ],
+      "bpm": 72,
+      "duration": 96,
+      "license": "原创合成（CC0，本项目生成）",
+      "attribution": "video-workshop / src/audio/make_bgm.py"
+    }
+  ]
+}

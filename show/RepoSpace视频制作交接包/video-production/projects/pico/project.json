@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "slug": "pico",
+  "title": "RepoSpace｜让项目结构始终清晰可控",
+  "language": "zh-CN",
+  "aspect": "16:9",
+  "fps": 30,
+  "style": "dark-tech",
+  "defaultSceneStyle": "dark-tech",
+  "voice": {
+    "provider": "recorded",
+    "profile": "calm-male",
+    "tone": "calm",
+    "rate": "+0%",
+    "pitch": "+0Hz"
+  },
+  "captions": {
+    "burn": true,
+    "srt": true,
+    "style": "auto",
+    "maxWidth": 24
+  },
+  "bgm": {
+    "mode": "file",
+    "mood": "calm",
+    "volume": 0.11,
+    "file": "assets/bgm/repospace-restrained.mp3"
+  },
+  "audio": {
+    "leadIn": 0.6,
+    "sceneLead": 0.25,
+    "sceneGap": 0.35,
+    "lineGap": 0.22,
+    "tail": 2.8
+  },
+  "cover": {
+    "at": null
+  },
+  "silent": false
+}

@@ -1,0 +1,134 @@
+[
+  {
+    "scene": "s1-hook",
+    "shot": 0,
+    "start": 0,
+    "end": 6.3
+  },
+  {
+    "scene": "s1-hook",
+    "shot": 1,
+    "start": 6.3,
+    "end": 13.1
+  },
+  {
+    "scene": "s1-hook",
+    "shot": 2,
+    "start": 13.1,
+    "end": 28.419
+  },
+  {
+    "scene": "s2-companion",
+    "shot": 0,
+    "start": 28.419,
+    "end": 36.9
+  },
+  {
+    "scene": "s2-companion",
+    "shot": 1,
+    "start": 36.9,
+    "end": 43.807
+  },
+  {
+    "scene": "s2-companion",
+    "shot": 2,
+    "start": 43.807,
+    "end": 49.502
+  },
+  {
+    "scene": "s2-companion",
+    "shot": 3,
+    "start": 49.502,
+    "end": 55.196
+  },
+  {
+    "scene": "s2-companion",
+    "shot": 4,
+    "start": 55.196,
+    "end": 60.747
+  },
+  {
+    "scene": "s3-space",
+    "shot": 0,
+    "start": 60.747,
+    "end": 65.847
+  },
+  {
+    "scene": "s3-space",
+    "shot": 1,
+    "start": 65.847,
+    "end": 72.701
+  },
+  {
+    "scene": "s4-workspace",
+    "shot": 0,
+    "start": 72.701,
+    "end": 88.566
+  },
+  {
+    "scene": "s4-workspace",
+    "shot": 1,
+    "start": 88.566,
+    "end": 98.167
+  },
+  {
+    "scene": "s4-workspace",
+    "shot": 2,
+    "start": 98.167,
+    "end": 105.167
+  },
+  {
+    "scene": "s4-workspace",
+    "shot": 3,
+    "start": 105.167,
+    "end": 112.461
+  },
+  {
+    "scene": "s5-focus",
+    "shot": 0,
+    "start": 112.461,
+    "end": 118.961
+  },
+  {
+    "scene": "s5-focus",
+    "shot": 1,
+    "start": 118.961,
+    "end": 126.412
+  },
+  {
+    "scene": "s6-drift",
+    "shot": 0,
+    "start": 126.412,
+    "end": 138.353
+  },
+  {
+    "scene": "s6-drift",
+    "shot": 1,
+    "start": 138.353,
+    "end": 150.348
+  },
+  {
+    "scene": "s7-engine",
+    "shot": 0,
+    "start": 150.348,
+    "end": 159.479
+  },
+  {
+    "scene": "s7-engine",
+    "shot": 1,
+    "start": 159.479,
+    "end": 170.963
+  },
+  {
+    "scene": "s8-close",
+    "shot": 0,
+    "start": 170.963,
+    "end": 177.163
+  },
+  {
+    "scene": "s8-close",
+    "shot": 1,
+    "start": 177.163,
+    "end": 184.7
+  }
+]

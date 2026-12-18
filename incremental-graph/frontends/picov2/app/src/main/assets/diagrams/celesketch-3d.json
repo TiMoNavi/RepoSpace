@@ -1,0 +1,4684 @@
+{
+  "schema_version": 1,
+  "diagram_type": "celesketch-3d",
+  "meta": {
+    "title": "空间架构工作台 3D (Celesketch)",
+    "projectName": "archify",
+    "componentCount": 130,
+    "connectionCount": 194
+  },
+  "document": {
+    "formatVersion": 1,
+    "name": "archify",
+    "description": "5 顶层模块域 · 130 空间节点 · 194 依赖管道",
+    "theme": "celesketch",
+    "components": [
+      {
+        "id": "feature-c29939d99d54",
+        "parent": null,
+        "type": "server",
+        "name": "代码分析",
+        "color": "theme-2",
+        "position": [
+          -1,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "feature-9005c8dcfe85",
+        "parent": null,
+        "type": "desktop-app",
+        "name": "命令入口",
+        "color": "theme-1",
+        "position": [
+          -2,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "feature-47301e8ef731",
+        "parent": null,
+        "type": "client",
+        "name": "图表渲染",
+        "color": "theme-1",
+        "position": [
+          0,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "feature-cc3d0e22cd41",
+        "parent": null,
+        "type": "server",
+        "name": "工具与迁移",
+        "color": "theme-2",
+        "position": [
+          1,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "feature-3110003a15f1",
+        "parent": null,
+        "type": "client",
+        "name": "解说与演示",
+        "color": "theme-1",
+        "position": [
+          2,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "mod_bin",
+        "parent": "feature-9005c8dcfe85",
+        "type": "desktop-app",
+        "name": "bin",
+        "color": "theme-1",
+        "position": [
+          -1,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "mod_bin_cli",
+        "parent": "feature-9005c8dcfe85",
+        "type": "desktop-app",
+        "name": "bin/cli",
+        "color": "theme-1",
+        "position": [
+          1,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "mod_modules_code-analysis",
+        "parent": "feature-c29939d99d54",
+        "type": "module",
+        "name": "modules/code-analysis",
+        "color": "theme-2",
+        "position": [
+          -1,
+          0,
+          -1
+        ]
+      },
+      {
+        "id": "mod_pr",
+        "parent": "feature-c29939d99d54",
+        "type": "git",
+        "name": "pr",
+        "color": "theme-4",
+        "position": [
+          1,
+          0,
+          -1
+        ]
+      },
+      {
+        "id": "mod_delta",
+        "parent": "feature-c29939d99d54",
+        "type": "algorithm",
+        "name": "delta",
+        "color": "theme-2",
+        "position": [
+          -1,
+          0,
+          1
+        ]
+      },
+      {
+        "id": "mod_explainer",
+        "parent": "feature-3110003a15f1",
+        "type": "view",
+        "name": "explainer",
+        "color": "theme-1",
+        "position": [
+          -1,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "mod_story",
+        "parent": "feature-3110003a15f1",
+        "type": "view",
+        "name": "story",
+        "color": "theme-1",
+        "position": [
+          1,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "mod_scripts",
+        "parent": "feature-cc3d0e22cd41",
+        "type": "compute",
+        "name": "scripts",
+        "color": "theme-3",
+        "position": [
+          -1,
+          0,
+          -1
+        ]
+      },
+      {
+        "id": "mod_migrations",
+        "parent": "feature-cc3d0e22cd41",
+        "type": "sql-database",
+        "name": "migrations",
+        "color": "theme-3",
+        "position": [
+          1,
+          0,
+          -1
+        ]
+      },
+      {
+        "id": "mod_recipes",
+        "parent": "feature-cc3d0e22cd41",
+        "type": "compute",
+        "name": "recipes",
+        "color": "theme-3",
+        "position": [
+          -1,
+          0,
+          1
+        ]
+      },
+      {
+        "id": "mod_renderers_shared",
+        "parent": "feature-47301e8ef731",
+        "type": "view",
+        "name": "renderers/shared",
+        "color": "theme-1",
+        "position": [
+          -4,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "mod_renderers_architecture",
+        "parent": "feature-47301e8ef731",
+        "type": "view",
+        "name": "renderers/architecture",
+        "color": "theme-1",
+        "position": [
+          -2,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "mod_renderers_workflow",
+        "parent": "feature-47301e8ef731",
+        "type": "view",
+        "name": "renderers/workflow",
+        "color": "theme-1",
+        "position": [
+          0,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "mod_renderers_dataflow",
+        "parent": "feature-47301e8ef731",
+        "type": "view",
+        "name": "renderers/dataflow",
+        "color": "theme-1",
+        "position": [
+          2,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "mod_renderers_erd",
+        "parent": "feature-47301e8ef731",
+        "type": "view",
+        "name": "renderers/erd",
+        "color": "theme-1",
+        "position": [
+          4,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "mod_renderers_class",
+        "parent": "feature-47301e8ef731",
+        "type": "view",
+        "name": "renderers/class",
+        "color": "theme-1",
+        "position": [
+          -4,
+          1,
+          -1
+        ]
+      },
+      {
+        "id": "mod_renderers_explainer",
+        "parent": "feature-47301e8ef731",
+        "type": "view",
+        "name": "renderers/explainer",
+        "color": "theme-1",
+        "position": [
+          -2,
+          1,
+          -1
+        ]
+      },
+      {
+        "id": "mod_renderers_sequence",
+        "parent": "feature-47301e8ef731",
+        "type": "view",
+        "name": "renderers/sequence",
+        "color": "theme-1",
+        "position": [
+          0,
+          1,
+          -1
+        ]
+      },
+      {
+        "id": "mod_renderers_lifecycle",
+        "parent": "feature-47301e8ef731",
+        "type": "view",
+        "name": "renderers/lifecycle",
+        "color": "theme-1",
+        "position": [
+          2,
+          1,
+          -1
+        ]
+      },
+      {
+        "id": "mod_renderers_timeline",
+        "parent": "feature-47301e8ef731",
+        "type": "view",
+        "name": "renderers/timeline",
+        "color": "theme-1",
+        "position": [
+          4,
+          1,
+          -1
+        ]
+      },
+      {
+        "id": "mod_renderers_tree",
+        "parent": "feature-47301e8ef731",
+        "type": "view",
+        "name": "renderers/tree",
+        "color": "theme-1",
+        "position": [
+          -1,
+          1,
+          1
+        ]
+      },
+      {
+        "id": "mod_renderers_waterfall",
+        "parent": "feature-47301e8ef731",
+        "type": "view",
+        "name": "renderers/waterfall",
+        "color": "theme-1",
+        "position": [
+          1,
+          1,
+          1
+        ]
+      },
+      {
+        "id": "file_bin_visual-check.mjs",
+        "parent": "mod_bin",
+        "type": "desktop-app",
+        "name": "visual-check.mjs",
+        "color": "theme-1",
+        "position": [
+          -4,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_bin_finalize.mjs",
+        "parent": "mod_bin",
+        "type": "desktop-app",
+        "name": "finalize.mjs",
+        "color": "theme-1",
+        "position": [
+          -2,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_bin_visual-check-run.mjs",
+        "parent": "mod_bin",
+        "type": "desktop-app",
+        "name": "visual-check-run.mjs",
+        "color": "theme-1",
+        "position": [
+          0,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_bin_visual-check-failure.mjs",
+        "parent": "mod_bin",
+        "type": "desktop-app",
+        "name": "visual-check-failure.mjs",
+        "color": "theme-1",
+        "position": [
+          2,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_bin_visual-check-state.mjs",
+        "parent": "mod_bin",
+        "type": "desktop-app",
+        "name": "visual-check-state.mjs",
+        "color": "theme-1",
+        "position": [
+          4,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_bin_archify.mjs",
+        "parent": "mod_bin",
+        "type": "desktop-app",
+        "name": "archify.mjs",
+        "color": "theme-1",
+        "position": [
+          -2,
+          1,
+          -1
+        ]
+      },
+      {
+        "id": "file_bin_update-notice.mjs",
+        "parent": "mod_bin",
+        "type": "desktop-app",
+        "name": "update-notice.mjs",
+        "color": "theme-1",
+        "position": [
+          0,
+          1,
+          -1
+        ]
+      },
+      {
+        "id": "file_bin_visual-check-constants.mjs",
+        "parent": "mod_bin",
+        "type": "desktop-app",
+        "name": "visual-check-constants.mjs",
+        "color": "theme-1",
+        "position": [
+          2,
+          1,
+          -1
+        ]
+      },
+      {
+        "id": "file_bin_cli_runtime.mjs",
+        "parent": "mod_bin_cli",
+        "type": "desktop-app",
+        "name": "runtime.mjs",
+        "color": "theme-1",
+        "position": [
+          -4,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_bin_cli_delivery-command.mjs",
+        "parent": "mod_bin_cli",
+        "type": "desktop-app",
+        "name": "delivery-command.mjs",
+        "color": "theme-1",
+        "position": [
+          -2,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_bin_cli_artifact-commands.mjs",
+        "parent": "mod_bin_cli",
+        "type": "desktop-app",
+        "name": "artifact-commands.mjs",
+        "color": "theme-1",
+        "position": [
+          0,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_bin_cli_delivery-provenance.mjs",
+        "parent": "mod_bin_cli",
+        "type": "desktop-app",
+        "name": "delivery-provenance.mjs",
+        "color": "theme-1",
+        "position": [
+          2,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_bin_cli_staging.mjs",
+        "parent": "mod_bin_cli",
+        "type": "desktop-app",
+        "name": "staging.mjs",
+        "color": "theme-1",
+        "position": [
+          4,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_bin_cli_delivery-paths.mjs",
+        "parent": "mod_bin_cli",
+        "type": "desktop-app",
+        "name": "delivery-paths.mjs",
+        "color": "theme-1",
+        "position": [
+          -2,
+          1,
+          -1
+        ]
+      },
+      {
+        "id": "file_bin_cli_finalize-command.mjs",
+        "parent": "mod_bin_cli",
+        "type": "desktop-app",
+        "name": "finalize-command.mjs",
+        "color": "theme-1",
+        "position": [
+          0,
+          1,
+          -1
+        ]
+      },
+      {
+        "id": "file_bin_cli_browser-evidence.mjs",
+        "parent": "mod_bin_cli",
+        "type": "desktop-app",
+        "name": "browser-evidence.mjs",
+        "color": "theme-1",
+        "position": [
+          2,
+          1,
+          -1
+        ]
+      },
+      {
+        "id": "file_modules_code-analysis_lib_analysis.mjs",
+        "parent": "mod_modules_code-analysis",
+        "type": "module",
+        "name": "analysis.mjs",
+        "color": "theme-2",
+        "position": [
+          -4,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "file_modules_code-analysis_core_index.mjs",
+        "parent": "mod_modules_code-analysis",
+        "type": "module",
+        "name": "index.mjs",
+        "color": "theme-2",
+        "position": [
+          -2,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "file_modules_code-analysis_lib_review.mjs",
+        "parent": "mod_modules_code-analysis",
+        "type": "observability",
+        "name": "review.mjs",
+        "color": "theme-4",
+        "position": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "file_modules_code-analysis_extract_shared_schema.mjs",
+        "parent": "mod_modules_code-analysis",
+        "type": "module",
+        "name": "schema.mjs",
+        "color": "theme-2",
+        "position": [
+          2,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "file_modules_code-analysis_lib_task.mjs",
+        "parent": "mod_modules_code-analysis",
+        "type": "queue",
+        "name": "task.mjs",
+        "color": "theme-4",
+        "position": [
+          4,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "file_modules_code-analysis_extract_shared_diagn_ll4u2r",
+        "parent": "mod_modules_code-analysis",
+        "type": "observability",
+        "name": "diagnostics.mjs",
+        "color": "theme-4",
+        "position": [
+          -1,
+          0,
+          2
+        ]
+      },
+      {
+        "id": "file_modules_code-analysis_bin_serve.mjs",
+        "parent": "mod_modules_code-analysis",
+        "type": "desktop-app",
+        "name": "serve.mjs",
+        "color": "theme-1",
+        "position": [
+          0,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_modules_code-analysis_schemas_index.mjs",
+        "parent": "mod_modules_code-analysis",
+        "type": "module",
+        "name": "index.mjs",
+        "color": "theme-2",
+        "position": [
+          1,
+          0,
+          2
+        ]
+      },
+      {
+        "id": "file_pr_manifest.mjs",
+        "parent": "mod_pr",
+        "type": "git",
+        "name": "manifest.mjs",
+        "color": "theme-4",
+        "position": [
+          -4,
+          -1,
+          3
+        ]
+      },
+      {
+        "id": "file_pr_markdown.mjs",
+        "parent": "mod_pr",
+        "type": "git",
+        "name": "markdown.mjs",
+        "color": "theme-4",
+        "position": [
+          -2,
+          -1,
+          3
+        ]
+      },
+      {
+        "id": "file_pr_story-svg.mjs",
+        "parent": "mod_pr",
+        "type": "view",
+        "name": "story-svg.mjs",
+        "color": "theme-1",
+        "position": [
+          -2,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_pr_build.mjs",
+        "parent": "mod_pr",
+        "type": "view",
+        "name": "build.mjs",
+        "color": "theme-1",
+        "position": [
+          0,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_pr_attach-common.mjs",
+        "parent": "mod_pr",
+        "type": "git",
+        "name": "attach-common.mjs",
+        "color": "theme-4",
+        "position": [
+          0,
+          -1,
+          3
+        ]
+      },
+      {
+        "id": "file_pr_attach.mjs",
+        "parent": "mod_pr",
+        "type": "git",
+        "name": "attach.mjs",
+        "color": "theme-4",
+        "position": [
+          2,
+          -1,
+          3
+        ]
+      },
+      {
+        "id": "file_pr_cli.mjs",
+        "parent": "mod_pr",
+        "type": "desktop-app",
+        "name": "cli.mjs",
+        "color": "theme-1",
+        "position": [
+          2,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_pr_errors.mjs",
+        "parent": "mod_pr",
+        "type": "git",
+        "name": "errors.mjs",
+        "color": "theme-4",
+        "position": [
+          4,
+          -1,
+          3
+        ]
+      },
+      {
+        "id": "file_delta_architecture-delta.mjs",
+        "parent": "mod_delta",
+        "type": "algorithm",
+        "name": "architecture-delta.mjs",
+        "color": "theme-2",
+        "position": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "file_explainer_prepare.mjs",
+        "parent": "mod_explainer",
+        "type": "view",
+        "name": "prepare.mjs",
+        "color": "theme-1",
+        "position": [
+          -4,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_explainer_diagrams.mjs",
+        "parent": "mod_explainer",
+        "type": "view",
+        "name": "diagrams.mjs",
+        "color": "theme-1",
+        "position": [
+          -2,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_explainer_check.mjs",
+        "parent": "mod_explainer",
+        "type": "view",
+        "name": "check.mjs",
+        "color": "theme-1",
+        "position": [
+          0,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_explainer_render.mjs",
+        "parent": "mod_explainer",
+        "type": "view",
+        "name": "render.mjs",
+        "color": "theme-1",
+        "position": [
+          2,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_explainer_validate.mjs",
+        "parent": "mod_explainer",
+        "type": "view",
+        "name": "validate.mjs",
+        "color": "theme-1",
+        "position": [
+          4,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_explainer_patch.mjs",
+        "parent": "mod_explainer",
+        "type": "view",
+        "name": "patch.mjs",
+        "color": "theme-1",
+        "position": [
+          -2,
+          1,
+          -1
+        ]
+      },
+      {
+        "id": "file_explainer_sources.mjs",
+        "parent": "mod_explainer",
+        "type": "view",
+        "name": "sources.mjs",
+        "color": "theme-1",
+        "position": [
+          0,
+          1,
+          -1
+        ]
+      },
+      {
+        "id": "file_explainer_revision.mjs",
+        "parent": "mod_explainer",
+        "type": "view",
+        "name": "revision.mjs",
+        "color": "theme-1",
+        "position": [
+          2,
+          1,
+          -1
+        ]
+      },
+      {
+        "id": "file_story_cli.mjs",
+        "parent": "mod_story",
+        "type": "desktop-app",
+        "name": "cli.mjs",
+        "color": "theme-1",
+        "position": [
+          -4,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_story_output.mjs",
+        "parent": "mod_story",
+        "type": "view",
+        "name": "output.mjs",
+        "color": "theme-1",
+        "position": [
+          -2,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_story_choreography-plan.mjs",
+        "parent": "mod_story",
+        "type": "view",
+        "name": "choreography-plan.mjs",
+        "color": "theme-1",
+        "position": [
+          0,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_story_component-stage.mjs",
+        "parent": "mod_story",
+        "type": "view",
+        "name": "component-stage.mjs",
+        "color": "theme-1",
+        "position": [
+          2,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_story_story-svg.mjs",
+        "parent": "mod_story",
+        "type": "view",
+        "name": "story-svg.mjs",
+        "color": "theme-1",
+        "position": [
+          4,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_story_svg-bake.mjs",
+        "parent": "mod_story",
+        "type": "view",
+        "name": "svg-bake.mjs",
+        "color": "theme-1",
+        "position": [
+          -2,
+          1,
+          -1
+        ]
+      },
+      {
+        "id": "file_story_tool.mjs",
+        "parent": "mod_story",
+        "type": "view",
+        "name": "tool.mjs",
+        "color": "theme-1",
+        "position": [
+          0,
+          1,
+          -1
+        ]
+      },
+      {
+        "id": "file_story_story-stage-html.mjs",
+        "parent": "mod_story",
+        "type": "view",
+        "name": "story-stage-html.mjs",
+        "color": "theme-1",
+        "position": [
+          2,
+          1,
+          -1
+        ]
+      },
+      {
+        "id": "file_scripts_check-render-output.mjs",
+        "parent": "mod_scripts",
+        "type": "view",
+        "name": "check-render-output.mjs",
+        "color": "theme-1",
+        "position": [
+          -1,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_scripts_check-update.mjs",
+        "parent": "mod_scripts",
+        "type": "function",
+        "name": "check-update.mjs",
+        "color": "theme-3",
+        "position": [
+          -4,
+          -1,
+          3
+        ]
+      },
+      {
+        "id": "file_scripts_update-contract.mjs",
+        "parent": "mod_scripts",
+        "type": "function",
+        "name": "update-contract.mjs",
+        "color": "theme-3",
+        "position": [
+          -2,
+          -1,
+          3
+        ]
+      },
+      {
+        "id": "file_scripts_delivery-update-child.mjs",
+        "parent": "mod_scripts",
+        "type": "function",
+        "name": "delivery-update-child.mjs",
+        "color": "theme-3",
+        "position": [
+          0,
+          -1,
+          3
+        ]
+      },
+      {
+        "id": "file_scripts_generate-brand-marks.mjs",
+        "parent": "mod_scripts",
+        "type": "function",
+        "name": "generate-brand-marks.mjs",
+        "color": "theme-3",
+        "position": [
+          2,
+          -1,
+          3
+        ]
+      },
+      {
+        "id": "file_scripts_generate-validators.mjs",
+        "parent": "mod_scripts",
+        "type": "function",
+        "name": "generate-validators.mjs",
+        "color": "theme-3",
+        "position": [
+          4,
+          -1,
+          3
+        ]
+      },
+      {
+        "id": "file_scripts_render-examples.mjs",
+        "parent": "mod_scripts",
+        "type": "view",
+        "name": "render-examples.mjs",
+        "color": "theme-1",
+        "position": [
+          1,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_migrations_workflow-v2.mjs",
+        "parent": "mod_migrations",
+        "type": "queue",
+        "name": "workflow-v2.mjs",
+        "color": "theme-4",
+        "position": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "file_recipes_scenarios.mjs",
+        "parent": "mod_recipes",
+        "type": "function",
+        "name": "scenarios.mjs",
+        "color": "theme-3",
+        "position": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "file_renderers_shared_geometry.mjs",
+        "parent": "mod_renderers_shared",
+        "type": "view",
+        "name": "geometry.mjs",
+        "color": "theme-1",
+        "position": [
+          -4,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_renderers_shared_diagnostics.mjs",
+        "parent": "mod_renderers_shared",
+        "type": "view",
+        "name": "diagnostics.mjs",
+        "color": "theme-1",
+        "position": [
+          -2,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_renderers_shared_utils.mjs",
+        "parent": "mod_renderers_shared",
+        "type": "view",
+        "name": "utils.mjs",
+        "color": "theme-1",
+        "position": [
+          0,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_renderers_shared_path-semantics.mjs",
+        "parent": "mod_renderers_shared",
+        "type": "view",
+        "name": "path-semantics.mjs",
+        "color": "theme-1",
+        "position": [
+          2,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_renderers_shared_legend.mjs",
+        "parent": "mod_renderers_shared",
+        "type": "view",
+        "name": "legend.mjs",
+        "color": "theme-1",
+        "position": [
+          4,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_renderers_shared_desktop-readability.mjs",
+        "parent": "mod_renderers_shared",
+        "type": "desktop-app",
+        "name": "desktop-readability.mjs",
+        "color": "theme-1",
+        "position": [
+          -2,
+          1,
+          -1
+        ]
+      },
+      {
+        "id": "file_renderers_shared_text-fit.mjs",
+        "parent": "mod_renderers_shared",
+        "type": "view",
+        "name": "text-fit.mjs",
+        "color": "theme-1",
+        "position": [
+          0,
+          1,
+          -1
+        ]
+      },
+      {
+        "id": "file_renderers_shared_change-marks.mjs",
+        "parent": "mod_renderers_shared",
+        "type": "view",
+        "name": "change-marks.mjs",
+        "color": "theme-1",
+        "position": [
+          2,
+          1,
+          -1
+        ]
+      },
+      {
+        "id": "file_renderers_architecture_routing.mjs",
+        "parent": "mod_renderers_architecture",
+        "type": "view",
+        "name": "routing.mjs",
+        "color": "theme-1",
+        "position": [
+          -4,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_renderers_architecture_architecture-composition.mjs",
+        "parent": "mod_renderers_architecture",
+        "type": "view",
+        "name": "architecture-composition.mjs",
+        "color": "theme-1",
+        "position": [
+          -2,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_renderers_architecture_architecture-compiler.mjs",
+        "parent": "mod_renderers_architecture",
+        "type": "view",
+        "name": "architecture-compiler.mjs",
+        "color": "theme-1",
+        "position": [
+          0,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_renderers_architecture_architecture-boundaries.mjs",
+        "parent": "mod_renderers_architecture",
+        "type": "view",
+        "name": "architecture-boundaries.mjs",
+        "color": "theme-1",
+        "position": [
+          2,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_renderers_architecture_architecture-validation.mjs",
+        "parent": "mod_renderers_architecture",
+        "type": "view",
+        "name": "architecture-validation.mjs",
+        "color": "theme-1",
+        "position": [
+          4,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_renderers_architecture_automatic-placement_10rilgn",
+        "parent": "mod_renderers_architecture",
+        "type": "view",
+        "name": "automatic-placement-candidates.mjs",
+        "color": "theme-1",
+        "position": [
+          -2,
+          1,
+          -1
+        ]
+      },
+      {
+        "id": "file_renderers_architecture_architecture-output.mjs",
+        "parent": "mod_renderers_architecture",
+        "type": "view",
+        "name": "architecture-output.mjs",
+        "color": "theme-1",
+        "position": [
+          0,
+          1,
+          -1
+        ]
+      },
+      {
+        "id": "file_renderers_architecture_architecture-placement.mjs",
+        "parent": "mod_renderers_architecture",
+        "type": "view",
+        "name": "architecture-placement.mjs",
+        "color": "theme-1",
+        "position": [
+          2,
+          1,
+          -1
+        ]
+      },
+      {
+        "id": "file_renderers_workflow_workflow-compiler.mjs",
+        "parent": "mod_renderers_workflow",
+        "type": "view",
+        "name": "workflow-compiler.mjs",
+        "color": "theme-1",
+        "position": [
+          -4,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_renderers_workflow_workflow-layout.mjs",
+        "parent": "mod_renderers_workflow",
+        "type": "view",
+        "name": "workflow-layout.mjs",
+        "color": "theme-1",
+        "position": [
+          -2,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_renderers_workflow_workflow-migration-geometry.mjs",
+        "parent": "mod_renderers_workflow",
+        "type": "view",
+        "name": "workflow-migration-geometry.mjs",
+        "color": "theme-1",
+        "position": [
+          0,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_renderers_workflow_workflow-svg.mjs",
+        "parent": "mod_renderers_workflow",
+        "type": "view",
+        "name": "workflow-svg.mjs",
+        "color": "theme-1",
+        "position": [
+          2,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_renderers_workflow_workflow-pins.mjs",
+        "parent": "mod_renderers_workflow",
+        "type": "view",
+        "name": "workflow-pins.mjs",
+        "color": "theme-1",
+        "position": [
+          4,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_renderers_workflow_workflow-routing.mjs",
+        "parent": "mod_renderers_workflow",
+        "type": "view",
+        "name": "workflow-routing.mjs",
+        "color": "theme-1",
+        "position": [
+          -2,
+          1,
+          -1
+        ]
+      },
+      {
+        "id": "file_renderers_workflow_workflow-validation.mjs",
+        "parent": "mod_renderers_workflow",
+        "type": "view",
+        "name": "workflow-validation.mjs",
+        "color": "theme-1",
+        "position": [
+          0,
+          1,
+          -1
+        ]
+      },
+      {
+        "id": "file_renderers_workflow_workflow-route-candidates.mjs",
+        "parent": "mod_renderers_workflow",
+        "type": "gateway",
+        "name": "workflow-route-candidates.mjs",
+        "color": "theme-1",
+        "position": [
+          2,
+          1,
+          -1
+        ]
+      },
+      {
+        "id": "file_renderers_dataflow_dataflow-layout.mjs",
+        "parent": "mod_renderers_dataflow",
+        "type": "view",
+        "name": "dataflow-layout.mjs",
+        "color": "theme-1",
+        "position": [
+          -4,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_renderers_dataflow_dataflow-svg.mjs",
+        "parent": "mod_renderers_dataflow",
+        "type": "view",
+        "name": "dataflow-svg.mjs",
+        "color": "theme-1",
+        "position": [
+          -2,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_renderers_dataflow_joint-label-routing.mjs",
+        "parent": "mod_renderers_dataflow",
+        "type": "view",
+        "name": "joint-label-routing.mjs",
+        "color": "theme-1",
+        "position": [
+          0,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_renderers_dataflow_dataflow-compiler.mjs",
+        "parent": "mod_renderers_dataflow",
+        "type": "view",
+        "name": "dataflow-compiler.mjs",
+        "color": "theme-1",
+        "position": [
+          2,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_renderers_dataflow_dataflow-repairs.mjs",
+        "parent": "mod_renderers_dataflow",
+        "type": "view",
+        "name": "dataflow-repairs.mjs",
+        "color": "theme-1",
+        "position": [
+          4,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_renderers_dataflow_dataflow-validation.mjs",
+        "parent": "mod_renderers_dataflow",
+        "type": "view",
+        "name": "dataflow-validation.mjs",
+        "color": "theme-1",
+        "position": [
+          -2,
+          1,
+          -1
+        ]
+      },
+      {
+        "id": "file_renderers_dataflow_dataflow-proposals.mjs",
+        "parent": "mod_renderers_dataflow",
+        "type": "view",
+        "name": "dataflow-proposals.mjs",
+        "color": "theme-1",
+        "position": [
+          0,
+          1,
+          -1
+        ]
+      },
+      {
+        "id": "file_renderers_dataflow_label-capacity.mjs",
+        "parent": "mod_renderers_dataflow",
+        "type": "view",
+        "name": "label-capacity.mjs",
+        "color": "theme-1",
+        "position": [
+          2,
+          1,
+          -1
+        ]
+      },
+      {
+        "id": "file_renderers_erd_erd-validation.mjs",
+        "parent": "mod_renderers_erd",
+        "type": "view",
+        "name": "erd-validation.mjs",
+        "color": "theme-1",
+        "position": [
+          -4,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_renderers_erd_erd-svg.mjs",
+        "parent": "mod_renderers_erd",
+        "type": "view",
+        "name": "erd-svg.mjs",
+        "color": "theme-1",
+        "position": [
+          -2,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_renderers_erd_erd-layout.mjs",
+        "parent": "mod_renderers_erd",
+        "type": "view",
+        "name": "erd-layout.mjs",
+        "color": "theme-1",
+        "position": [
+          0,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_renderers_erd_grid.mjs",
+        "parent": "mod_renderers_erd",
+        "type": "view",
+        "name": "grid.mjs",
+        "color": "theme-1",
+        "position": [
+          2,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_renderers_erd_erd-routing.mjs",
+        "parent": "mod_renderers_erd",
+        "type": "view",
+        "name": "erd-routing.mjs",
+        "color": "theme-1",
+        "position": [
+          4,
+          1,
+          -3
+        ]
+      },
+      {
+        "id": "file_renderers_erd_render-erd.mjs",
+        "parent": "mod_renderers_erd",
+        "type": "view",
+        "name": "render-erd.mjs",
+        "color": "theme-1",
+        "position": [
+          0,
+          1,
+          -1
+        ]
+      },
+      {
+        "id": "file_renderers_class_render-class.mjs",
+        "parent": "mod_renderers_class",
+        "type": "view",
+        "name": "render-class.mjs",
+        "color": "theme-1",
+        "position": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "file_renderers_explainer_render-explainer.mjs",
+        "parent": "mod_renderers_explainer",
+        "type": "view",
+        "name": "render-explainer.mjs",
+        "color": "theme-1",
+        "position": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "file_renderers_sequence_render-sequence.mjs",
+        "parent": "mod_renderers_sequence",
+        "type": "view",
+        "name": "render-sequence.mjs",
+        "color": "theme-1",
+        "position": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "file_renderers_lifecycle_render-lifecycle.mjs",
+        "parent": "mod_renderers_lifecycle",
+        "type": "view",
+        "name": "render-lifecycle.mjs",
+        "color": "theme-1",
+        "position": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "file_renderers_timeline_render-timeline.mjs",
+        "parent": "mod_renderers_timeline",
+        "type": "view",
+        "name": "render-timeline.mjs",
+        "color": "theme-1",
+        "position": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "file_renderers_tree_render-tree.mjs",
+        "parent": "mod_renderers_tree",
+        "type": "view",
+        "name": "render-tree.mjs",
+        "color": "theme-1",
+        "position": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "file_renderers_waterfall_render-waterfall.mjs",
+        "parent": "mod_renderers_waterfall",
+        "type": "view",
+        "name": "render-waterfall.mjs",
+        "color": "theme-1",
+        "position": [
+          0,
+          0,
+          0
+        ]
+      }
+    ],
+    "connections": [
+      {
+        "id": "fconn_1",
+        "name": "4 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_modules_code-analysis_bin_serve.mjs"
+        },
+        "to": {
+          "componentId": "file_modules_code-analysis_lib_analysis.mjs"
+        },
+        "traffic": {
+          "thickness": "medium",
+          "frequency": "medium",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_2",
+        "name": "2 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_modules_code-analysis_bin_serve.mjs"
+        },
+        "to": {
+          "componentId": "file_modules_code-analysis_lib_review.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_3",
+        "name": "2 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_modules_code-analysis_bin_serve.mjs"
+        },
+        "to": {
+          "componentId": "file_modules_code-analysis_lib_task.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_4",
+        "name": "2 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_modules_code-analysis_lib_task.mjs"
+        },
+        "to": {
+          "componentId": "file_modules_code-analysis_core_index.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_5",
+        "name": "2 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_workflow_workflow-compiler.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_workflow_workflow-layout.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_6",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_bin_cli_artifact-commands.mjs"
+        },
+        "to": {
+          "componentId": "file_bin_cli_delivery-provenance.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_7",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_bin_cli_artifact-commands.mjs"
+        },
+        "to": {
+          "componentId": "file_bin_cli_runtime.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_8",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_bin_cli_browser-evidence.mjs"
+        },
+        "to": {
+          "componentId": "file_bin_cli_delivery-provenance.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_9",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_bin_cli_browser-evidence.mjs"
+        },
+        "to": {
+          "componentId": "file_bin_cli_runtime.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_10",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_bin_cli_delivery-command.mjs"
+        },
+        "to": {
+          "componentId": "file_bin_cli_delivery-paths.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_11",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_bin_cli_delivery-command.mjs"
+        },
+        "to": {
+          "componentId": "file_bin_cli_delivery-provenance.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_12",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_bin_cli_delivery-command.mjs"
+        },
+        "to": {
+          "componentId": "file_bin_cli_runtime.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_13",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_bin_cli_delivery-command.mjs"
+        },
+        "to": {
+          "componentId": "file_bin_cli_staging.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_14",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_bin_cli_delivery-provenance.mjs"
+        },
+        "to": {
+          "componentId": "file_bin_cli_delivery-paths.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_15",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_bin_cli_delivery-provenance.mjs"
+        },
+        "to": {
+          "componentId": "file_bin_cli_runtime.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_16",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_bin_cli_delivery-provenance.mjs"
+        },
+        "to": {
+          "componentId": "file_bin_cli_staging.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_17",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_bin_cli_finalize-command.mjs"
+        },
+        "to": {
+          "componentId": "file_bin_cli_browser-evidence.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_18",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_bin_cli_finalize-command.mjs"
+        },
+        "to": {
+          "componentId": "file_bin_cli_delivery-paths.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_19",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_bin_cli_finalize-command.mjs"
+        },
+        "to": {
+          "componentId": "file_bin_cli_delivery-provenance.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_20",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_bin_cli_finalize-command.mjs"
+        },
+        "to": {
+          "componentId": "file_bin_cli_runtime.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_21",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_bin_finalize.mjs"
+        },
+        "to": {
+          "componentId": "file_bin_update-notice.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_22",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_bin_finalize.mjs"
+        },
+        "to": {
+          "componentId": "file_bin_visual-check.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_23",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_bin_visual-check-failure.mjs"
+        },
+        "to": {
+          "componentId": "file_bin_visual-check-constants.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_24",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_bin_visual-check-failure.mjs"
+        },
+        "to": {
+          "componentId": "file_bin_visual-check-state.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_25",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_bin_visual-check-run.mjs"
+        },
+        "to": {
+          "componentId": "file_bin_visual-check-constants.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_26",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_bin_visual-check-run.mjs"
+        },
+        "to": {
+          "componentId": "file_bin_visual-check-failure.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_27",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_bin_visual-check-run.mjs"
+        },
+        "to": {
+          "componentId": "file_bin_visual-check-state.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_28",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_bin_visual-check.mjs"
+        },
+        "to": {
+          "componentId": "file_bin_visual-check-constants.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_29",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_bin_visual-check.mjs"
+        },
+        "to": {
+          "componentId": "file_bin_visual-check-failure.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_30",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_bin_visual-check.mjs"
+        },
+        "to": {
+          "componentId": "file_bin_visual-check-run.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_31",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_explainer_check.mjs"
+        },
+        "to": {
+          "componentId": "file_explainer_revision.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_32",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_explainer_patch.mjs"
+        },
+        "to": {
+          "componentId": "file_explainer_check.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_33",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_explainer_patch.mjs"
+        },
+        "to": {
+          "componentId": "file_explainer_diagrams.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_34",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_explainer_patch.mjs"
+        },
+        "to": {
+          "componentId": "file_explainer_prepare.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_35",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_explainer_patch.mjs"
+        },
+        "to": {
+          "componentId": "file_explainer_revision.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_36",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_explainer_patch.mjs"
+        },
+        "to": {
+          "componentId": "file_explainer_sources.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_37",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_explainer_prepare.mjs"
+        },
+        "to": {
+          "componentId": "file_explainer_check.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_38",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_explainer_prepare.mjs"
+        },
+        "to": {
+          "componentId": "file_explainer_diagrams.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_39",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_explainer_prepare.mjs"
+        },
+        "to": {
+          "componentId": "file_explainer_render.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_40",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_explainer_prepare.mjs"
+        },
+        "to": {
+          "componentId": "file_explainer_sources.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_41",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_explainer_prepare.mjs"
+        },
+        "to": {
+          "componentId": "file_explainer_validate.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_42",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_explainer_render.mjs"
+        },
+        "to": {
+          "componentId": "file_explainer_revision.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_43",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_explainer_validate.mjs"
+        },
+        "to": {
+          "componentId": "file_explainer_diagrams.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_44",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_modules_code-analysis_bin_serve.mjs"
+        },
+        "to": {
+          "componentId": "file_modules_code-analysis_core_index.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_45",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_modules_code-analysis_extract_shared_diagn_ll4u2r"
+        },
+        "to": {
+          "componentId": "file_modules_code-analysis_core_index.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_46",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_modules_code-analysis_extract_shared_schema.mjs"
+        },
+        "to": {
+          "componentId": "file_modules_code-analysis_schemas_index.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_47",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_modules_code-analysis_lib_analysis.mjs"
+        },
+        "to": {
+          "componentId": "file_modules_code-analysis_core_index.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_48",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_modules_code-analysis_lib_analysis.mjs"
+        },
+        "to": {
+          "componentId": "file_modules_code-analysis_lib_review.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_49",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_modules_code-analysis_lib_analysis.mjs"
+        },
+        "to": {
+          "componentId": "file_modules_code-analysis_schemas_index.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_50",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_modules_code-analysis_lib_review.mjs"
+        },
+        "to": {
+          "componentId": "file_modules_code-analysis_core_index.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_51",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_modules_code-analysis_lib_review.mjs"
+        },
+        "to": {
+          "componentId": "file_modules_code-analysis_schemas_index.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_52",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_modules_code-analysis_lib_task.mjs"
+        },
+        "to": {
+          "componentId": "file_modules_code-analysis_schemas_index.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_53",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_pr_attach-common.mjs"
+        },
+        "to": {
+          "componentId": "file_pr_manifest.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_54",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_pr_attach-common.mjs"
+        },
+        "to": {
+          "componentId": "file_pr_markdown.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_55",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_pr_attach.mjs"
+        },
+        "to": {
+          "componentId": "file_pr_attach-common.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_56",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_pr_attach.mjs"
+        },
+        "to": {
+          "componentId": "file_pr_manifest.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_57",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_pr_attach.mjs"
+        },
+        "to": {
+          "componentId": "file_pr_markdown.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_58",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_pr_build.mjs"
+        },
+        "to": {
+          "componentId": "file_pr_manifest.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_59",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_pr_build.mjs"
+        },
+        "to": {
+          "componentId": "file_pr_markdown.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_60",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_pr_build.mjs"
+        },
+        "to": {
+          "componentId": "file_pr_story-svg.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_61",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_pr_cli.mjs"
+        },
+        "to": {
+          "componentId": "file_pr_attach.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_62",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_pr_cli.mjs"
+        },
+        "to": {
+          "componentId": "file_pr_build.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_63",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_pr_cli.mjs"
+        },
+        "to": {
+          "componentId": "file_pr_manifest.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_64",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_pr_manifest.mjs"
+        },
+        "to": {
+          "componentId": "file_pr_errors.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_65",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_pr_manifest.mjs"
+        },
+        "to": {
+          "componentId": "file_pr_story-svg.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_66",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_pr_story-svg.mjs"
+        },
+        "to": {
+          "componentId": "file_pr_errors.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_67",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_pr_story-svg.mjs"
+        },
+        "to": {
+          "componentId": "file_pr_markdown.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_68",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_architecture_architecture-compiler.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_architecture_architecture-boundaries.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_69",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_architecture_architecture-compiler.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_architecture_architecture-composition.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_70",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_architecture_architecture-compiler.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_architecture_architecture-output.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_71",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_architecture_architecture-compiler.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_architecture_architecture-placement.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_72",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_architecture_architecture-compiler.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_architecture_architecture-validation.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_73",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_architecture_architecture-compiler.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_architecture_routing.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_74",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_architecture_architecture-composition.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_architecture_architecture-boundaries.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_75",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_architecture_architecture-composition.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_architecture_automatic-placement_10rilgn"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_76",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_architecture_architecture-composition.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_architecture_routing.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_77",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_architecture_architecture-output.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_architecture_architecture-boundaries.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_78",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_architecture_architecture-output.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_architecture_architecture-composition.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_79",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_architecture_architecture-output.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_architecture_routing.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_80",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_architecture_architecture-placement.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_architecture_architecture-boundaries.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_81",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_architecture_architecture-placement.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_architecture_architecture-composition.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_82",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_architecture_architecture-placement.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_architecture_automatic-placement_10rilgn"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_83",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_architecture_architecture-placement.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_architecture_routing.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_84",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_architecture_architecture-validation.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_architecture_architecture-boundaries.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_85",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_architecture_architecture-validation.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_architecture_architecture-composition.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_86",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_architecture_architecture-validation.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_architecture_routing.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_87",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_architecture_automatic-placement_10rilgn"
+        },
+        "to": {
+          "componentId": "file_renderers_architecture_routing.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_88",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_dataflow_dataflow-compiler.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_dataflow_dataflow-layout.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_89",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_dataflow_dataflow-compiler.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_dataflow_dataflow-proposals.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_90",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_dataflow_dataflow-compiler.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_dataflow_dataflow-repairs.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_91",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_dataflow_dataflow-compiler.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_dataflow_dataflow-svg.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_92",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_dataflow_dataflow-compiler.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_dataflow_dataflow-validation.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_93",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_dataflow_dataflow-compiler.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_dataflow_joint-label-routing.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_94",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_dataflow_dataflow-layout.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_dataflow_joint-label-routing.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_95",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_dataflow_dataflow-layout.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_dataflow_label-capacity.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_96",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_dataflow_dataflow-proposals.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_dataflow_dataflow-layout.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_97",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_dataflow_dataflow-proposals.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_dataflow_dataflow-validation.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_98",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_dataflow_dataflow-proposals.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_dataflow_joint-label-routing.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_99",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_dataflow_dataflow-repairs.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_dataflow_dataflow-layout.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_100",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_dataflow_dataflow-repairs.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_dataflow_dataflow-validation.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_101",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_dataflow_dataflow-repairs.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_dataflow_joint-label-routing.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_102",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_dataflow_dataflow-svg.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_dataflow_dataflow-layout.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_103",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_dataflow_dataflow-svg.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_dataflow_label-capacity.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_104",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_dataflow_dataflow-validation.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_dataflow_dataflow-layout.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_105",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_erd_erd-layout.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_erd_grid.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_106",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_erd_erd-validation.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_erd_grid.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_107",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_erd_render-erd.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_erd_erd-layout.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_108",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_erd_render-erd.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_erd_erd-routing.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_109",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_erd_render-erd.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_erd_erd-svg.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_110",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_erd_render-erd.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_erd_erd-validation.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_111",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_shared_change-marks.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_shared_utils.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_112",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_shared_geometry.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_shared_diagnostics.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_113",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_shared_legend.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_shared_desktop-readability.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_114",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_shared_legend.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_shared_diagnostics.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_115",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_shared_legend.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_shared_geometry.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_116",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_shared_legend.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_shared_utils.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_117",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_shared_text-fit.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_shared_utils.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_118",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_workflow_workflow-compiler.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_workflow_workflow-migration-geometry.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_119",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_workflow_workflow-compiler.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_workflow_workflow-pins.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_120",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_workflow_workflow-compiler.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_workflow_workflow-routing.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_121",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_workflow_workflow-compiler.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_workflow_workflow-svg.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_122",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_workflow_workflow-compiler.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_workflow_workflow-validation.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_123",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_workflow_workflow-layout.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_workflow_workflow-migration-geometry.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_124",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_workflow_workflow-pins.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_workflow_workflow-layout.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_125",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_workflow_workflow-route-candidates.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_workflow_workflow-layout.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_126",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_workflow_workflow-route-candidates.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_workflow_workflow-migration-geometry.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_127",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_workflow_workflow-route-candidates.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_workflow_workflow-pins.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_128",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_workflow_workflow-routing.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_workflow_workflow-layout.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_129",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_workflow_workflow-routing.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_workflow_workflow-pins.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_130",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_workflow_workflow-routing.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_workflow_workflow-route-candidates.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_131",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_workflow_workflow-svg.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_workflow_workflow-layout.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_132",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_workflow_workflow-validation.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_workflow_workflow-layout.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_133",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_renderers_workflow_workflow-validation.mjs"
+        },
+        "to": {
+          "componentId": "file_renderers_workflow_workflow-migration-geometry.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_134",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_scripts_check-update.mjs"
+        },
+        "to": {
+          "componentId": "file_scripts_update-contract.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_135",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_scripts_delivery-update-child.mjs"
+        },
+        "to": {
+          "componentId": "file_scripts_check-update.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_136",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_story_choreography-plan.mjs"
+        },
+        "to": {
+          "componentId": "file_story_component-stage.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_137",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_story_cli.mjs"
+        },
+        "to": {
+          "componentId": "file_story_choreography-plan.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_138",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_story_cli.mjs"
+        },
+        "to": {
+          "componentId": "file_story_component-stage.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_139",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_story_cli.mjs"
+        },
+        "to": {
+          "componentId": "file_story_output.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_140",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_story_cli.mjs"
+        },
+        "to": {
+          "componentId": "file_story_story-stage-html.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_141",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_story_cli.mjs"
+        },
+        "to": {
+          "componentId": "file_story_story-svg.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_142",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_story_cli.mjs"
+        },
+        "to": {
+          "componentId": "file_story_svg-bake.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_143",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_story_cli.mjs"
+        },
+        "to": {
+          "componentId": "file_story_tool.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_144",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_story_component-stage.mjs"
+        },
+        "to": {
+          "componentId": "file_story_svg-bake.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_145",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_story_story-stage-html.mjs"
+        },
+        "to": {
+          "componentId": "file_story_svg-bake.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_146",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_story_story-svg.mjs"
+        },
+        "to": {
+          "componentId": "file_story_choreography-plan.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_147",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_story_story-svg.mjs"
+        },
+        "to": {
+          "componentId": "file_story_component-stage.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_148",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_story_story-svg.mjs"
+        },
+        "to": {
+          "componentId": "file_story_svg-bake.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "fconn_149",
+        "name": "imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "file_story_tool.mjs"
+        },
+        "to": {
+          "componentId": "file_story_output.mjs"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "mconn_150",
+        "name": "82 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "mod_renderers_architecture"
+        },
+        "to": {
+          "componentId": "mod_renderers_shared"
+        },
+        "traffic": {
+          "thickness": "high",
+          "frequency": "high",
+          "speed": "high"
+        }
+      },
+      {
+        "id": "mconn_151",
+        "name": "52 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "mod_renderers_dataflow"
+        },
+        "to": {
+          "componentId": "mod_renderers_shared"
+        },
+        "traffic": {
+          "thickness": "high",
+          "frequency": "high",
+          "speed": "high"
+        }
+      },
+      {
+        "id": "mconn_152",
+        "name": "45 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "mod_renderers_workflow"
+        },
+        "to": {
+          "componentId": "mod_renderers_shared"
+        },
+        "traffic": {
+          "thickness": "high",
+          "frequency": "high",
+          "speed": "high"
+        }
+      },
+      {
+        "id": "mconn_153",
+        "name": "36 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "mod_renderers_erd"
+        },
+        "to": {
+          "componentId": "mod_renderers_shared"
+        },
+        "traffic": {
+          "thickness": "high",
+          "frequency": "high",
+          "speed": "high"
+        }
+      },
+      {
+        "id": "mconn_154",
+        "name": "23 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "mod_bin_cli"
+        },
+        "to": {
+          "componentId": "mod_renderers_shared"
+        },
+        "traffic": {
+          "thickness": "high",
+          "frequency": "high",
+          "speed": "high"
+        }
+      },
+      {
+        "id": "mconn_155",
+        "name": "23 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "mod_bin"
+        },
+        "to": {
+          "componentId": "mod_renderers_shared"
+        },
+        "traffic": {
+          "thickness": "high",
+          "frequency": "high",
+          "speed": "high"
+        }
+      },
+      {
+        "id": "mconn_156",
+        "name": "19 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "mod_explainer"
+        },
+        "to": {
+          "componentId": "mod_renderers_shared"
+        },
+        "traffic": {
+          "thickness": "high",
+          "frequency": "high",
+          "speed": "high"
+        }
+      },
+      {
+        "id": "mconn_157",
+        "name": "17 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "mod_renderers_class"
+        },
+        "to": {
+          "componentId": "mod_renderers_shared"
+        },
+        "traffic": {
+          "thickness": "high",
+          "frequency": "high",
+          "speed": "high"
+        }
+      },
+      {
+        "id": "mconn_158",
+        "name": "17 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "mod_renderers_lifecycle"
+        },
+        "to": {
+          "componentId": "mod_renderers_shared"
+        },
+        "traffic": {
+          "thickness": "high",
+          "frequency": "high",
+          "speed": "high"
+        }
+      },
+      {
+        "id": "mconn_159",
+        "name": "15 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "mod_story"
+        },
+        "to": {
+          "componentId": "mod_renderers_shared"
+        },
+        "traffic": {
+          "thickness": "high",
+          "frequency": "high",
+          "speed": "high"
+        }
+      },
+      {
+        "id": "mconn_160",
+        "name": "14 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "mod_renderers_sequence"
+        },
+        "to": {
+          "componentId": "mod_renderers_shared"
+        },
+        "traffic": {
+          "thickness": "high",
+          "frequency": "high",
+          "speed": "high"
+        }
+      },
+      {
+        "id": "mconn_161",
+        "name": "13 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "mod_pr"
+        },
+        "to": {
+          "componentId": "mod_renderers_shared"
+        },
+        "traffic": {
+          "thickness": "medium",
+          "frequency": "high",
+          "speed": "high"
+        }
+      },
+      {
+        "id": "mconn_162",
+        "name": "12 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "mod_renderers_timeline"
+        },
+        "to": {
+          "componentId": "mod_renderers_shared"
+        },
+        "traffic": {
+          "thickness": "medium",
+          "frequency": "high",
+          "speed": "high"
+        }
+      },
+      {
+        "id": "mconn_163",
+        "name": "12 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "mod_renderers_tree"
+        },
+        "to": {
+          "componentId": "mod_renderers_shared"
+        },
+        "traffic": {
+          "thickness": "medium",
+          "frequency": "high",
+          "speed": "high"
+        }
+      },
+      {
+        "id": "mconn_164",
+        "name": "12 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "mod_renderers_waterfall"
+        },
+        "to": {
+          "componentId": "mod_renderers_shared"
+        },
+        "traffic": {
+          "thickness": "medium",
+          "frequency": "high",
+          "speed": "high"
+        }
+      },
+      {
+        "id": "mconn_165",
+        "name": "11 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "mod_bin_cli"
+        },
+        "to": {
+          "componentId": "mod_explainer"
+        },
+        "traffic": {
+          "thickness": "medium",
+          "frequency": "high",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "mconn_166",
+        "name": "9 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "mod_scripts"
+        },
+        "to": {
+          "componentId": "mod_renderers_shared"
+        },
+        "traffic": {
+          "thickness": "medium",
+          "frequency": "medium",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "mconn_167",
+        "name": "7 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "mod_bin_cli"
+        },
+        "to": {
+          "componentId": "mod_bin"
+        },
+        "traffic": {
+          "thickness": "medium",
+          "frequency": "medium",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "mconn_168",
+        "name": "7 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "mod_bin"
+        },
+        "to": {
+          "componentId": "mod_bin_cli"
+        },
+        "traffic": {
+          "thickness": "medium",
+          "frequency": "medium",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "mconn_169",
+        "name": "6 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "mod_bin"
+        },
+        "to": {
+          "componentId": "mod_explainer"
+        },
+        "traffic": {
+          "thickness": "medium",
+          "frequency": "medium",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "mconn_170",
+        "name": "5 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "mod_modules_code-analysis"
+        },
+        "to": {
+          "componentId": "mod_renderers_shared"
+        },
+        "traffic": {
+          "thickness": "medium",
+          "frequency": "medium",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "mconn_171",
+        "name": "4 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "mod_renderers_explainer"
+        },
+        "to": {
+          "componentId": "mod_renderers_shared"
+        },
+        "traffic": {
+          "thickness": "medium",
+          "frequency": "medium",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "mconn_172",
+        "name": "3 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "mod_bin"
+        },
+        "to": {
+          "componentId": "mod_modules_code-analysis"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "medium",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "mconn_173",
+        "name": "3 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "mod_migrations"
+        },
+        "to": {
+          "componentId": "mod_renderers_workflow"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "medium",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "mconn_174",
+        "name": "2 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "mod_bin"
+        },
+        "to": {
+          "componentId": "mod_scripts"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "mconn_175",
+        "name": "2 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "mod_delta"
+        },
+        "to": {
+          "componentId": "mod_renderers_shared"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "mconn_176",
+        "name": "2 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "mod_renderers_erd"
+        },
+        "to": {
+          "componentId": "mod_renderers_architecture"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "mconn_177",
+        "name": "2 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "mod_renderers_explainer"
+        },
+        "to": {
+          "componentId": "mod_explainer"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "mconn_178",
+        "name": "1 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "mod_bin_cli"
+        },
+        "to": {
+          "componentId": "mod_migrations"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "mconn_179",
+        "name": "1 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "mod_bin_cli"
+        },
+        "to": {
+          "componentId": "mod_modules_code-analysis"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "mconn_180",
+        "name": "1 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "mod_bin"
+        },
+        "to": {
+          "componentId": "mod_pr"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "mconn_181",
+        "name": "1 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "mod_bin"
+        },
+        "to": {
+          "componentId": "mod_story"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "mconn_182",
+        "name": "1 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "mod_explainer"
+        },
+        "to": {
+          "componentId": "mod_bin"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "mconn_183",
+        "name": "1 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "mod_explainer"
+        },
+        "to": {
+          "componentId": "mod_scripts"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "mconn_184",
+        "name": "1 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "mod_migrations"
+        },
+        "to": {
+          "componentId": "mod_renderers_shared"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "mconn_185",
+        "name": "1 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "mod_renderers_architecture"
+        },
+        "to": {
+          "componentId": "mod_scripts"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "mconn_186",
+        "name": "1 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "mod_renderers_class"
+        },
+        "to": {
+          "componentId": "mod_renderers_architecture"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "mconn_187",
+        "name": "1 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "mod_renderers_class"
+        },
+        "to": {
+          "componentId": "mod_renderers_erd"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "mconn_188",
+        "name": "1 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "mod_renderers_dataflow"
+        },
+        "to": {
+          "componentId": "mod_scripts"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "mconn_189",
+        "name": "1 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "mod_renderers_sequence"
+        },
+        "to": {
+          "componentId": "mod_scripts"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "mconn_190",
+        "name": "1 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "mod_renderers_shared"
+        },
+        "to": {
+          "componentId": "mod_scripts"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "mconn_191",
+        "name": "1 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "mod_renderers_shared"
+        },
+        "to": {
+          "componentId": "mod_story"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "mconn_192",
+        "name": "1 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "mod_renderers_workflow"
+        },
+        "to": {
+          "componentId": "mod_scripts"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "mconn_193",
+        "name": "1 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "mod_scripts"
+        },
+        "to": {
+          "componentId": "mod_explainer"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "mconn_194",
+        "name": "1 imports",
+        "direction": "forward",
+        "from": {
+          "componentId": "mod_story"
+        },
+        "to": {
+          "componentId": "mod_bin"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      }
+    ]
+  }
+}

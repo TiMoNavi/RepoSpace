@@ -28,6 +28,7 @@ class ArchifyBackendClient(
         get() = configRef.get()
         set(value) {
             configRef.set(value)
+            lastActiveBaseUrl.set(null)
         }
 
     val activeEndpoint: String?
@@ -154,6 +155,9 @@ class ArchifyBackendClient(
         return requestApiJson("POST", "/api/drift/$driftId/defer", payload)
     }
 
+    suspend fun deferDriftEmpty(driftId: String): ArchifyFetchResult =
+        requestApiJson("POST", "/api/drift/$driftId/defer", "{}")
+
     suspend fun undeferDrift(driftId: String): ArchifyFetchResult =
         requestApiJson("POST", "/api/drift/$driftId/undefer", "{}")
 
@@ -260,6 +264,9 @@ class ArchifyBackendClient(
             }
 
             if (status !in 200..299) {
+                if (status == HttpURLConnection.HTTP_UNAUTHORIZED || status == HttpURLConnection.HTTP_FORBIDDEN) {
+                    currentConfig.onUnauthorized?.invoke(status, baseUrl)
+                }
                 throw ArchifyClientException("Backend $baseUrl returned HTTP $status for $path")
             }
 

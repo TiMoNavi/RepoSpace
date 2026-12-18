@@ -1,0 +1,28 @@
+# 依赖与虚拟环境
+node_modules/
+.pnpm-store/
+.venv/
+
+# Python
+__pycache__/
+*.pyc
+
+# 临时区：只保留 .gitignore
+TEMP/*
+!TEMP/.gitignore
+
+# 工具缓存
+.hyperframes/
+projects/*/.hyperframes/
+.cache/
+*.log
+
+# 成片产物（保留在工作区磁盘，但不进 git）
+output/*
+!output/.gitkeep
+
+# 密钥与环境
+.env
+.env.*
+!.env.example
+*.key

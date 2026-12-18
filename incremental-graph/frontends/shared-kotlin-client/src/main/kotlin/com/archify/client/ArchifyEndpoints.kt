@@ -11,8 +11,9 @@ data class ArchifyEndpointConfig(
     val candidateBaseUrls: List<String> = DEFAULT_CANDIDATE_ENDPOINTS,
     val connectTimeoutMs: Int = 2_200,
     val readTimeoutMs: Int = 5_000,
-    val maxResponseBytes: Int = 8 * 1024 * 1024,
+    val maxResponseBytes: Int = 32 * 1024 * 1024,
     val authToken: String? = null,
+    val onUnauthorized: ((statusCode: Int, baseUrl: String) -> Unit)? = null,
 ) {
     val normalizedCandidates: List<String> = candidateBaseUrls
         .map { it.trim().trimEnd('/') }

@@ -186,19 +186,33 @@ export class IncrementalIndex {
     return changed;
   }
 
-  // The ideal architecture: published blueprints plus `.repospace/ideal/*.json`. Only the parts the mapping
-  // needs are kept (the boxes, their wording and boundaries, and the bindings sidecar).
+  // Keep the authored geometry and connections too. The viewer and mapping share one snapshot.
   setIdealPlans(list) {
     const next = (Array.isArray(list) ? list : [])
       .filter(plan => plan?.id && Array.isArray(plan?.diagram?.components))
       .map(plan => ({
         id: String(plan.id), title: plan.title || String(plan.id), source: plan.source || 'published',
-        diagram: { components: plan.diagram.components, boundaries: plan.diagram.boundaries || [] },
+        diagram: plan.diagram, diagramKey: hash(plan.diagram),
         bindings: plan.bindings || null,
       }));
     const changed = hash(next) !== hash(this.idealPlans);
     this.idealPlans = next;
+    if (this.idealRender && !next.some(plan => plan.diagramKey === this.idealRender.key)) this.idealRender = null;
     return changed;
+  }
+
+  // Cache only the most recent diagram, including an in-flight render. Module ownership stays live.
+  renderIdealHtml(key) {
+    const plan = this.idealPlans.find(item => item.diagramKey === key);
+    if (!plan) return null;
+    if (this.idealRender?.key !== key) {
+      const html = this.renderDiagramHtml('architecture', plan.diagram, { exact: true });
+      this.idealRender = { key, html };
+      html.catch(() => {
+        if (this.idealRender?.html === html) this.idealRender = null;
+      });
+    }
+    return this.idealRender.html;
   }
 
   // Ideal box -> modules, by Archify's own mapping. Recomputed from the live graph on purpose: it must
@@ -887,14 +901,16 @@ export class IncrementalIndex {
   atlasModel() { return this.graph.atlasInput(); }
 
   // Render one diagram on demand (drill-down pages are generated per request, not stored).
-  async renderDiagramHtml(type, diagram) {
+  async renderDiagramHtml(type, diagram, { exact = false } = {}) {
     fs.mkdirSync(this.dataRoot, { recursive: true });
     const stage = fs.mkdtempSync(path.join(this.dataRoot, '.drill-'));
     try {
       const input = path.join(stage, 'diagram.json');
       const output = path.join(stage, 'diagram.html');
       fs.writeFileSync(input, JSON.stringify(diagram, null, 2) + '\n');
-      await this.#renderArchify(type, input, output);
+      // An ideal diagram must never silently lose planned connections on a layout retry.
+      if (exact) await this.#spawnRenderer(type, input, output);
+      else await this.#renderArchify(type, input, output);
       return await fs.promises.readFile(output, 'utf8');
     } finally {
       fs.rmSync(stage, { recursive: true, force: true });

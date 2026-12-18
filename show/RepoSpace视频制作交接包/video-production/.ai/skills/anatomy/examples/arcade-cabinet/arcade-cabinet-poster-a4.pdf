@@ -1,0 +1,63 @@
+Arcade cabinet                                                                                                                                                                                                          AN-002
+                                                                                                                                                                                                           HOW IT WORKS
+What happens when you                                                                                                                                                                        UPRIGHT, 1981 STYLE
+drop in a coin?
+
+The quarter rolls through a mech that
+checks it, then falls past a thin switch wire
+into the cash box. That one pulse counts
+
+                                                                                                                                                                                      11
+
+the coin, latches the power on, warms the
+picture tube, tests the game board and
+starts the attract mode.
+
+178 cm                                                                                                                10
+
+CABINET HEIGHT                                                                                                                  12
+
+24.26 mm                                                                                                                9
+                                                         8
+A US QUARTER
+                                                         7
+27 cm                                                                             2
+
+DROP INTO THE CASH BOX
+
+224 × 288 px
+
+PICTURE, ON ITS SIDE
+
+15.734 kHz
+
+LINE RATE
+
+                                                                                                                   4                                                                      1
+
+                                                                                                                3
+
+                                                         5
+
+                                                                    004127
+
+                                                                 6
+
+01 Coin door and slot                                    05 Cash box                                               09 Harness and edge connector
+       The quarter goes in here; a reject comes back            An open box the coin lands in, 27 cm below                Carries the coin line, the controls and the video
+       out of the return.                                       the chute.                                                to the board.
+
+02 Coin mech                                             06 Coin meter                                             10 Monitor: CRT and chassis
+       Checks the coin's size and metal before it lets          Counts every coin, pulsed by the switch.                  Lies on its side for a vertical game; warms up
+       it through.                                                                                                        in about 2 s.
+                                                         07 Power relay, transformer and supply
+03 Coin switch                                                  The first coin latches the relay and wakes the     11 Marquee lamp
+       A thin wire the falling coin brushes past: one           whole cabinet.                                            A fluorescent tube that strikes when the power
+       pulse per coin.                                                                                                    comes on.
+                                                         08 Game board
+04 Coin chute                                                   CPU, RAM and ROMs: tests itself, then runs         12 Control panel
+       A 30° slope the coin rolls down before it drops.         the game.                                                 The stick closes a microswitch underneath;
+                                                                                                                          buttons fire and start.
+ANATOMY                                                  ONE WIRE, ONE PULSE, ONE CREDIT
+                                                                                                                                                                                             A4
+

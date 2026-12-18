@@ -1,0 +1,40 @@
+Push button                                                                                                                                                                     AN-003
+                                                                                                                                                                    HOW IT WORKS
+                                                                                              1                                       A LOOP, A GAP AND A SPRING
+                                                                                              2
+                                                                                                                   1.5 V
+                                                        4  3                                                              6
+
+                                                           5  8
+
+                                                                                       7
+                                                                 1.5 V · 0.3 A
+
+How does a button turn a light on?                               A battery can only push current round a closed loop. The button is a
+                                                                 gap in that loop: a spring holds a copper bridge just above two
+                                                                 contact posts. Press the cap and the bridge lands on both posts,
+                                                                 the loop closes and the bulb lights. Let go and the spring opens the
+                                                                 gap again.
+
+1.5 V          0.30 A
+
+FROM THE CELL  ROUND THE CLOSED LOOP
+
+0.45 W         7 px
+
+IN THE BULB    GAP THE BRIDGE CLOSES
+
+01 Cap                                                     04 Contact posts                                        07 Bulb
+       Where your finger pushes; it carries the                   Two brass posts, one for each end of the gap.           Glows when current runs through its thin
+       plunger.                                                                                                           filament.
+                                                           05 Frame and base
+02 Return spring                                                  An insulating block and a frame that guides the  08 Wires
+       Holds the button open and lifts it when you let            plunger.                                                Carry current from the cell, through the button,
+       go.                                                                                                                to the bulb and back.
+                                                           06 1.5 V cell
+03 Copper bridge                                                  Pushes current round the loop once it is
+       Rides on the plunger and closes the gap                    closed.
+       between the posts.
+                                                                 NO LOOP, NO CURRENT                               A4
+ANATOMY
+

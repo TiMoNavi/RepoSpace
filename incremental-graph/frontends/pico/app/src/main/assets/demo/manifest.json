@@ -1,0 +1,113 @@
+{
+  "version": 1,
+  "capturedAt": "2026-12-18T18:25:30.250Z",
+  "source": "real-backend-capture",
+  "stages": [
+    {
+      "id": "00-baseline",
+      "label": "基线",
+      "caption": "结账示例的初始状态：界面→服务→数据层，符合理想架构，没有偏离。",
+      "dir": "00-baseline",
+      "changedFiles": [],
+      "events": [
+        "workspace",
+        "explain"
+      ]
+    },
+    {
+      "id": "01-normal-change",
+      "label": "正常改动",
+      "caption": "在订单服务模块内新增定价函数，仍符合理想架构，图增量刷新但没有偏离。",
+      "dir": "01-normal-change",
+      "changedFiles": [
+        "src/service/pricing.ts",
+        "src/service/order-service.ts"
+      ],
+      "events": [
+        "session-activity",
+        "history",
+        "update",
+        "explain"
+      ]
+    },
+    {
+      "id": "02-sequence-tracked",
+      "label": "时序追踪",
+      "caption": "登记了一条被追踪的结账流程；订单服务新增一次审计调用后，时序图多出一步。",
+      "dir": "02-sequence-tracked",
+      "changedFiles": [
+        "src/service/audit.ts",
+        "src/service/order-service.ts"
+      ],
+      "events": [
+        "history",
+        "authored",
+        "update",
+        "explain"
+      ],
+      "beforeDir": "02-sequence-tracked/before",
+      "trackedDiagramId": "custom:checkout-tracked",
+      "trackedDiagramFile": "custom__checkout-tracked.json"
+    },
+    {
+      "id": "03-violation-red",
+      "label": "违规变红",
+      "caption": "UI 直接导入数据层，违反“UI 不能直连数据层”，相关模块与依赖边变深红。",
+      "dir": "03-violation-red",
+      "changedFiles": [
+        "src/ui/checkout.ts"
+      ],
+      "events": [
+        "history",
+        "update",
+        "authored",
+        "drift",
+        "explain",
+        "workspace"
+      ]
+    },
+    {
+      "id": "04-deferred-light-red",
+      "label": "暂缓变浅红",
+      "caption": "用户对这条偏离选择“暂缓”，深红降为浅红，仍保留提醒。",
+      "dir": "04-deferred-light-red",
+      "changedFiles": [],
+      "events": [
+        "drift"
+      ],
+      "driftId": "drift-3cd954cde9b4"
+    }
+  ],
+  "omissions": [
+    {
+      "stage": "00-baseline",
+      "diagramId": "ai-windows-3d",
+      "reason": "served only as HTML (/view/ai-windows-3d.html), no JSON route"
+    },
+    {
+      "stage": "01-normal-change",
+      "diagramId": "ai-windows-3d",
+      "reason": "served only as HTML (/view/ai-windows-3d.html), no JSON route"
+    },
+    {
+      "stage": "02-sequence-tracked/before",
+      "diagramId": "ai-windows-3d",
+      "reason": "served only as HTML (/view/ai-windows-3d.html), no JSON route"
+    },
+    {
+      "stage": "02-sequence-tracked",
+      "diagramId": "ai-windows-3d",
+      "reason": "served only as HTML (/view/ai-windows-3d.html), no JSON route"
+    },
+    {
+      "stage": "03-violation-red",
+      "diagramId": "ai-windows-3d",
+      "reason": "served only as HTML (/view/ai-windows-3d.html), no JSON route"
+    },
+    {
+      "stage": "04-deferred-light-red",
+      "diagramId": "ai-windows-3d",
+      "reason": "served only as HTML (/view/ai-windows-3d.html), no JSON route"
+    }
+  ]
+}

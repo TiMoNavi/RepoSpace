@@ -1,0 +1,239 @@
+<?xml version="1.0"?>
+<materialx version="1.38" colorspace="workingspace" xmlns:xi="http://www.w3.org/2001/XInclude">
+  <xi:include href="D:\VR\PICO Space Pro\.pico\6.3\editor\resources\materialx\libraries\bxdf\disney_brdf_2012.mtlx" />
+  <xi:include href="D:\VR\PICO Space Pro\.pico\6.3\editor\resources\materialx\libraries\bxdf\disney_brdf_2015.mtlx" />
+  <xi:include href="D:\VR\PICO Space Pro\.pico\6.3\editor\resources\materialx\libraries\bxdf\gltf_pbr.mtlx" />
+  <xi:include href="D:\VR\PICO Space Pro\.pico\6.3\editor\resources\materialx\libraries\bxdf\standard_surface.mtlx" />
+  <xi:include href="D:\VR\PICO Space Pro\.pico\6.3\editor\resources\materialx\libraries\bxdf\usd_preview_surface.mtlx" />
+  <xi:include href="D:\VR\PICO Space Pro\.pico\6.3\editor\resources\materialx\libraries\cmlib\cmlib_defs.mtlx" />
+  <xi:include href="D:\VR\PICO Space Pro\.pico\6.3\editor\resources\materialx\libraries\cmlib\cmlib_ng.mtlx" />
+  <xi:include href="D:\VR\PICO Space Pro\.pico\6.3\editor\resources\materialx\libraries\extend_lib\extend_defs.mtlx" />
+  <xi:include href="D:\VR\PICO Space Pro\.pico\6.3\editor\resources\materialx\libraries\extend_lib\extend_half_defs.mtlx" />
+  <xi:include href="D:\VR\PICO Space Pro\.pico\6.3\editor\resources\materialx\libraries\extend_lib\extend_half_ng.mtlx" />
+  <xi:include href="D:\VR\PICO Space Pro\.pico\6.3\editor\resources\materialx\libraries\extend_lib\extend_stdlib_defs.mtlx" />
+  <xi:include href="D:\VR\PICO Space Pro\.pico\6.3\editor\resources\materialx\libraries\extend_lib\extend_stdlib_ng.mtlx" />
+  <xi:include href="D:\VR\PICO Space Pro\.pico\6.3\editor\resources\materialx\libraries\extend_lib\genglsl\extend_genglsl_impl.mtlx" />
+  <xi:include href="D:\VR\PICO Space Pro\.pico\6.3\editor\resources\materialx\libraries\spatial_lib\spatial_lib_defs.mtlx" />
+  <xi:include href="D:\VR\PICO Space Pro\.pico\6.3\editor\resources\materialx\libraries\spatial_lib\genglsl\spatial_lib_genglsl_impl.mtlx" />
+  <xi:include href="D:\VR\PICO Space Pro\.pico\6.3\editor\resources\materialx\libraries\stdlib\stdlib_defs.mtlx" />
+  <xi:include href="D:\VR\PICO Space Pro\.pico\6.3\editor\resources\materialx\libraries\stdlib\stdlib_ng.mtlx" />
+  <xi:include href="D:\VR\PICO Space Pro\.pico\6.3\editor\resources\materialx\libraries\stdlib\genglsl\stdlib_genglsl_cm_impl.mtlx" />
+  <xi:include href="D:\VR\PICO Space Pro\.pico\6.3\editor\resources\materialx\libraries\stdlib\genglsl\stdlib_genglsl_impl.mtlx" />
+  <xi:include href="D:\VR\PICO Space Pro\.pico\6.3\editor\resources\materialx\libraries\stdlib\genglsl\stdlib_genglsl_unit_impl.mtlx" />
+  <xi:include href="D:\VR\PICO Space Pro\.pico\6.3\editor\resources\materialx\libraries\targets\essl.mtlx" />
+  <xi:include href="D:\VR\PICO Space Pro\.pico\6.3\editor\resources\materialx\libraries\targets\genglsl.mtlx" />
+  <xi:include href="D:\VR\PICO Space Pro\.pico\6.3\editor\resources\materialx\libraries\targets\genmdl.mtlx" />
+  <xi:include href="D:\VR\PICO Space Pro\.pico\6.3\editor\resources\materialx\libraries\targets\genmsl.mtlx" />
+  <xi:include href="D:\VR\PICO Space Pro\.pico\6.3\editor\resources\materialx\libraries\targets\genosl.mtlx" />
+  <input name="brightness" type="float" value="1" />
+  <input name="sizeScale" type="float" value="1" />
+  <combinematerial name="USD_Default" type="material" nodedef="ND_combinematerial">
+    <input name="surfaceshader" type="surfaceshader" nodename="UnlitSurface" />
+    <input name="vertexshader" type="vertexshader" nodename="VertexModifier" />
+    <output name="out" type="material" />
+  </combinematerial>
+  <_unlit_surfaceshader name="UnlitSurface" type="surfaceshader" nodedef="ND__unlit_surfaceshader">
+    <input name="color" type="color3" nodename="FinalColor" />
+    <input name="opacity" type="float" value="1" />
+    <input name="opacityThreshold" type="float" value="0" />
+    <input name="applyPostProcessToneMap" type="boolean" value="false" />
+    <input name="hasPremultipliedAlpha" type="boolean" value="false" />
+    <output name="out" type="surfaceshader" />
+  </_unlit_surfaceshader>
+  <multiply name="FinalColor" type="color3" nodedef="ND_multiply_color3FA">
+    <input name="in1" type="color3" nodename="StarColor" />
+    <input name="in2" type="float" nodename="Intensity" />
+    <output name="out" type="color3" />
+  </multiply>
+  <mix name="StarColor" type="color3" nodedef="ND_mix_color3">
+    <input name="fg" type="color3" value="1, 1, 1" />
+    <input name="bg" type="color3" nodename="VertColor3" />
+    <input name="mix" type="float" nodename="CoreMixFactor" />
+    <output name="out" type="color3" />
+  </mix>
+  <convert name="VertColor3" type="color3" nodedef="ND_convert_color4_color3">
+    <input name="in" type="color4" nodename="VertColor4" />
+    <output name="out" type="color3" />
+  </convert>
+  <geomcolor name="VertColor4" type="color4" nodedef="ND_geomcolor_color4">
+    <input name="index" type="integer" value="0" />
+    <output name="out" type="color4" />
+  </geomcolor>
+  <multiply name="CoreMixFactor" type="float" nodedef="ND_multiply_float">
+    <input name="in1" type="float" nodename="Core" />
+    <input name="in2" type="float" value="0.28" />
+    <output name="out" type="float" />
+  </multiply>
+  <exp name="Core" type="float" nodedef="ND_exp_float">
+    <input name="in" type="float" nodename="CoreExpIn" />
+    <output name="out" type="float" />
+  </exp>
+  <multiply name="CoreExpIn" type="float" nodedef="ND_multiply_float">
+    <input name="in1" type="float" nodename="DistSq" />
+    <input name="in2" type="float" value="-50" />
+    <output name="out" type="float" />
+  </multiply>
+  <dotproduct name="DistSq" type="float" nodedef="ND_dotproduct_vector2">
+    <input name="in1" type="vector2" nodename="UVCentered" />
+    <input name="in2" type="vector2" nodename="UVCentered" />
+    <output name="out" type="float" />
+  </dotproduct>
+  <subtract name="UVCentered" type="vector2" nodedef="ND_subtract_vector2">
+    <input name="in1" type="vector2" nodename="UV1" />
+    <input name="in2" type="vector2" value="0.5, 0.5" />
+    <output name="out" type="vector2" />
+  </subtract>
+  <texcoord name="UV1" type="vector2" nodedef="ND_texcoord_vector2">
+    <input name="index" type="integer" value="0" />
+    <output name="out" type="vector2" />
+  </texcoord>
+  <multiply name="Intensity" type="float" nodedef="ND_multiply_float">
+    <input name="in1" type="float" nodename="ProfileMasked" />
+    <input name="in2" type="float" interfacename="brightness" />
+    <output name="out" type="float" />
+  </multiply>
+  <multiply name="ProfileMasked" type="float" nodedef="ND_multiply_float">
+    <input name="in1" type="float" nodename="ProfileSum" />
+    <input name="in2" type="float" nodename="Edge" />
+    <output name="out" type="float" />
+  </multiply>
+  <add name="ProfileSum" type="float" nodedef="ND_add_float">
+    <input name="in1" type="float" nodename="CoreScaled" />
+    <input name="in2" type="float" nodename="GlowScaled" />
+    <output name="out" type="float" />
+  </add>
+  <multiply name="CoreScaled" type="float" nodedef="ND_multiply_float">
+    <input name="in1" type="float" nodename="Core" />
+    <input name="in2" type="float" value="0.95" />
+    <output name="out" type="float" />
+  </multiply>
+  <multiply name="GlowScaled" type="float" nodedef="ND_multiply_float">
+    <input name="in1" type="float" nodename="Glow" />
+    <input name="in2" type="float" value="0.28" />
+    <output name="out" type="float" />
+  </multiply>
+  <multiply name="Glow" type="float" nodedef="ND_multiply_float">
+    <input name="in1" type="float" nodename="GlowExp" />
+    <input name="in2" type="float" nodename="Edge" />
+    <output name="out" type="float" />
+  </multiply>
+  <exp name="GlowExp" type="float" nodedef="ND_exp_float">
+    <input name="in" type="float" nodename="GlowExpIn" />
+    <output name="out" type="float" />
+  </exp>
+  <multiply name="GlowExpIn" type="float" nodedef="ND_multiply_float">
+    <input name="in1" type="float" nodename="DistSq" />
+    <input name="in2" type="float" value="-12" />
+    <output name="out" type="float" />
+  </multiply>
+  <clamp name="Edge" type="float" nodedef="ND_clamp_float">
+    <input name="in" type="float" nodename="EdgeRaw" />
+    <input name="low" type="float" value="0" />
+    <input name="high" type="float" value="1" />
+    <output name="out" type="float" />
+  </clamp>
+  <subtract name="EdgeRaw" type="float" nodedef="ND_subtract_float">
+    <input name="in1" type="float" value="1" />
+    <input name="in2" type="float" nodename="DistSq4" />
+    <output name="out" type="float" />
+  </subtract>
+  <multiply name="DistSq4" type="float" nodedef="ND_multiply_float">
+    <input name="in1" type="float" nodename="DistSq" />
+    <input name="in2" type="float" value="4" />
+    <output name="out" type="float" />
+  </multiply>
+  <geometrymodifier name="VertexModifier" type="vertexshader" nodedef="ND_geometrymodifier_vertexshader">
+    <input name="modelPositionOffset" type="vector3" nodename="BillboardOffset" />
+    <input name="color" type="color4" value="0, 0, 0, 0" />
+    <input name="normal" type="vector3" value="0, 0, 0" />
+    <input name="tangent" type="vector3" value="0, 0, 0" />
+    <input name="uv0" type="vector2" value="0, 0" />
+    <input name="uv1" type="vector2" value="0, 0" />
+    <input name="uv2" type="vector4" value="0, 0, 0, 0" />
+    <input name="uv3" type="vector4" value="0, 0, 0, 0" />
+    <input name="uv4" type="vector4" value="0, 0, 0, 0" />
+    <input name="uv5" type="vector4" value="0, 0, 0, 0" />
+    <input name="uv6" type="vector4" value="0, 0, 0, 0" />
+    <input name="uv7" type="vector4" value="0, 0, 0, 0" />
+    <output name="out" type="vertexshader" />
+  </geometrymodifier>
+  <add name="BillboardOffset" type="vector3" nodedef="ND_add_vector3">
+    <input name="in1" type="vector3" nodename="OffX" />
+    <input name="in2" type="vector3" nodename="OffY" />
+    <output name="out" type="vector3" />
+  </add>
+  <multiply name="OffX" type="vector3" nodedef="ND_multiply_vector3FA">
+    <input name="in1" type="vector3" nodename="CamRight" />
+    <input name="in2" type="float" nodename="OffXScalar" />
+    <output name="out" type="vector3" />
+  </multiply>
+  <normalize name="CamRight" type="vector3" nodedef="ND_normalize_vector3">
+    <input name="in" type="vector3" nodename="CamRightRaw" />
+    <output name="out" type="vector3" />
+  </normalize>
+  <crossproduct name="CamRightRaw" type="vector3" nodedef="ND_crossproduct_vector3">
+    <input name="in1" type="vector3" nodename="CamDir" />
+    <input name="in2" type="vector3" nodename="CamUp" />
+    <output name="out" type="vector3" />
+  </crossproduct>
+  <cameradirection name="CamDir" type="vector3" nodedef="ND_cameradirection">
+    <output name="out" type="vector3" />
+  </cameradirection>
+  <cameraupdirection name="CamUp" type="vector3" nodedef="ND_cameraupdirection">
+    <output name="out" type="vector3" />
+  </cameraupdirection>
+  <multiply name="OffXScalar" type="float" nodedef="ND_multiply_float">
+    <input name="in1" type="float" nodename="Cx" />
+    <input name="in2" type="float" nodename="HalfSize" />
+    <output name="out" type="float" />
+  </multiply>
+  <subtract name="Cx" type="float" nodedef="ND_subtract_float">
+    <input name="in1" type="float" nodename="Cx2" />
+    <input name="in2" type="float" value="1" />
+    <output name="out" type="float" />
+  </subtract>
+  <multiply name="Cx2" type="float" nodedef="ND_multiply_float">
+    <input name="in1" type="float" output="outx" nodename="UV0Sep" />
+    <input name="in2" type="float" value="2" />
+    <output name="out" type="float" />
+  </multiply>
+  <separate2 name="UV0Sep" type="multioutput" nodedef="ND_separate2_vector2">
+    <input name="in" type="vector2" nodename="UV1" />
+    <output name="outx" type="float" />
+    <output name="outy" type="float" />
+  </separate2>
+  <multiply name="HalfSize" type="float" nodedef="ND_multiply_float">
+    <input name="in1" type="float" output="outx" nodename="UV1Sep" />
+    <input name="in2" type="float" interfacename="sizeScale" />
+    <output name="out" type="float" />
+  </multiply>
+  <separate2 name="UV1Sep" type="multioutput" nodedef="ND_separate2_vector2">
+    <input name="in" type="vector2" nodename="UV2" />
+    <output name="outx" type="float" />
+    <output name="outy" type="float" />
+  </separate2>
+  <texcoord name="UV2" type="vector2" nodedef="ND_texcoord_vector2">
+    <input name="index" type="integer" value="1" />
+    <output name="out" type="vector2" />
+  </texcoord>
+  <multiply name="OffY" type="vector3" nodedef="ND_multiply_vector3FA">
+    <input name="in1" type="vector3" nodename="CamUp" />
+    <input name="in2" type="float" nodename="OffYScalar" />
+    <output name="out" type="vector3" />
+  </multiply>
+  <multiply name="OffYScalar" type="float" nodedef="ND_multiply_float">
+    <input name="in1" type="float" nodename="Cy" />
+    <input name="in2" type="float" nodename="HalfSize" />
+    <output name="out" type="float" />
+  </multiply>
+  <subtract name="Cy" type="float" nodedef="ND_subtract_float">
+    <input name="in1" type="float" nodename="Cy2" />
+    <input name="in2" type="float" value="1" />
+    <output name="out" type="float" />
+  </subtract>
+  <multiply name="Cy2" type="float" nodedef="ND_multiply_float">
+    <input name="in1" type="float" output="outy" nodename="UV0Sep" />
+    <input name="in2" type="float" value="2" />
+    <output name="out" type="float" />
+  </multiply>
+</materialx>

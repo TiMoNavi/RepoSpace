@@ -75,6 +75,27 @@ export function tintForDiagram(diagram, overlays) {
   return tint;
 }
 
+// Copy an exact tint (node id / edge key -> red | light_red) onto the diagram JSON itself, so clients that
+// only read the JSON API (PICO, Android) see what the HTML views see. A stronger state already on a node stays.
+export function applyTintToDiagram(diagram, tint) {
+  if (!diagram || typeof diagram !== 'object') return diagram;
+  const nodes = tint?.nodes || {};
+  const edges = tint?.edges || {};
+  if (!Object.keys(nodes).length && !Object.keys(edges).length) return diagram;
+  const out = structuredClone(diagram);
+  const mark = (item, state) => {
+    const next = visual(state);
+    if (!item || !next) return;
+    const merged = worst(visual(item.driftState), next);
+    if (merged) item.driftState = merged;
+  };
+  for (const list of [out.components, out.nodes, out.participants]) {
+    for (const item of Array.isArray(list) ? list : []) mark(item, nodes[item?.id]);
+  }
+  for (const conn of Array.isArray(out.connections) ? out.connections : []) mark(conn, edges[edgeKey(conn.from, conn.to)]);
+  return out;
+}
+
 // The source tree has no paths on its nodes, only ids built from them: 'dir-' / 'file-' + a hash of
 // the path. A file that is named by a drift reddens its own node and every directory above it (the
 // project root is left out: it would be red for any drift at all), and the line down to each of them.

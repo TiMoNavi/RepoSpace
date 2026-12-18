@@ -1,0 +1,8 @@
+{
+  "provider": "MiniMax",
+  "model": "speech-2.8-hd",
+  "voice": "Chinese (Mandarin)_Radio_Host",
+  "speed": 1.0,
+  "script_sha256": "37b9d5f8d47bb54410b9397113c72651365cc4ec331a5604d10fd7b19dc9ad9b",
+  "lines": 18
+}

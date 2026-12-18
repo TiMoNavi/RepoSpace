@@ -20,9 +20,11 @@ import { explainArchitecture } from './lib/archify-explainer.mjs';
 import { buildDriftRemediationTask, buildEntryQuestion } from './lib/remediation-task.mjs';
 import { buildIncrementalScope, buildWatchFocusDiagram } from './lib/incremental-scope.mjs';
 import { enrichGalaxyWithFunctionalLayer } from './lib/galaxy-3d.mjs';
-import { tintForDiagram, tintForScope, tintForTree, overlayGalaxyCycles, driftFindingsForAtlas, emptyTint } from './lib/view-tint.mjs';
+import { applyTintToDiagram, tintForDiagram, tintForScope, tintForTree, overlayGalaxyCycles, driftFindingsForAtlas, emptyTint } from './lib/view-tint.mjs';
+import { moduleChildName } from './lib/functional-architecture.mjs';
 import { SessionActivityStore } from './lib/session-activity.mjs';
 import { AiWindowsMonitor } from './lib/ai-windows-monitor.mjs';
+import { ViewFocusAdvisor } from './lib/view-focus.mjs';
 import { TurnCoordinator, SYNC_MODES } from './lib/turn-coordinator.mjs';
 import { startFrontendServer } from './frontend-server.mjs';
 
@@ -112,6 +114,10 @@ async function decoratedDiagram(name) {
   const raw = await fs.promises.readFile(path.join(dataRoot, 'diagrams', name + '.json'), 'utf8');
   const overlays = driftEngine.getOverlays();
   let decorated = applyDriftOverlayToDiagram(JSON.parse(raw), overlays);
+  // Hashed ids (domain-<sha>, dir-<sha>) defeat the text matching above; the exact tint is what the HTML views use.
+  if (name === 'functional-architecture' || name === 'file-tree' || name === 'local-sequence') {
+    decorated = applyTintToDiagram(decorated, await tintForView(name));
+  }
   if (name === 'galaxy-3d') {
     const blueprintReports = await authored.compareAllPlans(index.graph, index.state?.treeFiles || [], { extraRules: workspaceStore.readRules() });
     decorated = enrichGalaxyWithFunctionalLayer(decorated, {
@@ -160,6 +166,7 @@ async function syncClassifiedFeatures() {
   try {
     const classified = index.setClassifiedFeatures(workspaceStore.readFeatures());
     const ideal = index.setIdealPlans([...(await authored.idealPlans()), ...workspaceStore.readIdealFiles()]);
+    if (ideal) publishEvent('ideal', {});
     if (classified || ideal) await index.update([], {});
   } catch (error) {
     console.error(`Classified feature sync failed: ${error.stack || error}`);
@@ -278,6 +285,11 @@ const index = new IncrementalIndex({
     const explanation = await refreshExplanation();
     if (explanation) publishEvent('explain', { oneLiner: explanation.oneLiner, summary: explanation.summary });
   },
+});
+
+const viewFocusAdvisor = new ViewFocusAdvisor({
+  projectRoot: sourceRoot,
+  onRecommendation: recommendation => publishEvent('view-focus', recommendation),
 });
 
 let turnCoordinator = new TurnCoordinator({
@@ -595,7 +607,10 @@ function startServer(onShutdown = () => {}) {
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify({
         diagrams: [
-          ...VIEW_NAMES.filter(id => enabledViews.includes(id)).map(id => ({ id, title: titles[id], type: id })),
+          ...VIEW_NAMES.flatMap(id => [
+            ...(enabledViews.includes(id) ? [{ id, title: titles[id], type: id }] : []),
+            ...(id === 'functional-architecture' ? [{ id: 'ideal-architecture', title: '理想架构图', type: 'ideal-architecture' }] : []),
+          ]),
           { id: 'ai-windows-3d', title: titles['ai-windows-3d'], type: 'ai-windows-3d' },
           ...watchItems.map(w => ({
             id: 'watch:' + w.id,
@@ -1081,7 +1096,14 @@ function startServer(onShutdown = () => {}) {
     // Which box of the ideal architecture owns which modules (Archify's mapping), and which modules no box owns.
     if (url.pathname === '/api/ideal' && req.method === 'GET') {
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-      res.end(JSON.stringify({ plans: index.idealMapping() }));
+      const result = { plans: index.idealMapping() };
+      if (url.searchParams.get('details') === '1' && result.plans.length) {
+        const { byModule } = driftEngine.getOverlays();
+        result.modules = Object.fromEntries([...index.graph.modules.keys()].map(id => [id, {
+          drill: moduleChildName(id), drift: byModule[id]?.visualState || 'none',
+        }]));
+      }
+      res.end(JSON.stringify(result));
       return;
     }
     if (url.pathname === '/api/workspace/features') {
@@ -1344,6 +1366,28 @@ function startServer(onShutdown = () => {}) {
       }
       return;
     }
+    if (url.pathname === '/api/view-focus') {
+      if (req.method === 'GET') {
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({
+          ...viewFocusAdvisor.status(),
+          moduleIds: [...index.graph.modules.keys()].sort(),
+        }));
+        return;
+      }
+      if (req.method !== 'POST') { res.writeHead(405, { Allow: 'GET, POST' }); res.end(); return; }
+      try {
+        const payload = JSON.parse(await readRequestBody(req) || '{}');
+        const recommendation = await viewFocusAdvisor.recommend({ context: payload, graph: index.graph });
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ recommendation }));
+      } catch (error) {
+        const status = /Ollama|fetch failed|timed out|timeout|ECONNREFUSED|ENOTFOUND/i.test(error.message) ? 503 : 400;
+        res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ error: error.message, provider: 'ollama' }));
+      }
+      return;
+    }
     const historyEventRoute = /^\/api\/history\/(baseline|history-[a-z0-9-]{1,64})$/.exec(url.pathname);
     if (historyEventRoute) {
       if (req.method !== 'GET') { res.writeHead(405, { Allow: 'GET' }); res.end(); return; }
@@ -1544,6 +1588,23 @@ function startServer(onShutdown = () => {}) {
     if (url.pathname === '/view/ai-windows-3d.html') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end(aiWindows3dHtml());
+      return;
+    }
+    if (url.pathname === '/view/ideal-architecture.html') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(fs.readFileSync(path.join(APP_ROOT, 'frontends/web/views/ideal-architecture.html'), 'utf8'));
+      return;
+    }
+    if (url.pathname === '/view/ideal-diagram.html') {
+      try {
+        const html = await index.renderIdealHtml(url.searchParams.get('key'));
+        res.writeHead(html ? 200 : 404, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(html || '<meta charset="utf-8">蓝图已变更，请刷新。');
+      } catch (error) {
+        console.error('Ideal diagram render failed:', error.message);
+        res.writeHead(422, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end('Archify 无法渲染这张蓝图，请检查图表格式和布局。');
+      }
       return;
     }
 function injectDriftOverlayIntoHtml(html, overlays, tint = null, viewName = '') {

@@ -1,4 +1,4 @@
-﻿package com.example.codegraphvolumetric.p4c71ae29.visualization.celesketch
+package com.example.codegraphvolumetric.p4c71ae29.visualization.celesketch
 
 import android.graphics.Bitmap
 import com.pico.spatial.core.ecs.Component
@@ -65,29 +65,29 @@ class CelesketchWorkbenchVisuals(
             setCullingMode(MaterialCullingMode.NONE)
             setBaseColorTexture(fogTex)
             setBaseColor(Color4(1f, 1f, 1f, 1f))
-            setOpacity(0.94f)
+            setOpacity(0.96f)
             setDepthWrite(false)
             setApplyToneMapping(false)
         }
 
-        // Single soft radial dark-fog plane placed cleanly behind the entire 3D graph so even back nodes stay bright.
+        // Focused dark-fog backdrop centered cleanly behind the nebula (expanded inner mist, not a giant box).
         val backdrop = ModelEntity(unitPlane, domeMat).apply {
             setName("celesketch_void_fog_backdrop")
             components[TransformComponent::class.java]?.apply {
-                setPosition(Vector3(0f, 0.06f, -0.18f))
-                setScaleVector(Vector3(radiusMeters * 3.1f, radiusMeters * 2.8f, 1f))
+                setPosition(Vector3(0f, 0.12f, -0.20f))
+                setScaleVector(Vector3(radiusMeters * 3.6f, radiusMeters * 3.2f, 1f))
             }
             components.set(LookAtComponent().apply { setViewerAsTarget() })
         }
         voidBackdrop = backdrop
         root.addChild(backdrop)
 
-        // Soft tabletop charcoal shadow matching TabletopEffects charcoalMask (no harsh dark circle).
+        // Expanded tabletop charcoal dark mist under the grid (soft feathered dark base).
         val floorFogMat = UnlitMaterial.create(BlendingMode.TRANSPARENT).apply {
             setCullingMode(MaterialCullingMode.NONE)
             setBaseColorTexture(createCharcoalMaskTexture())
             setBaseColor(Color4(1f, 1f, 1f, 1f))
-            setOpacity(0.58f)
+            setOpacity(0.78f)
             setDepthWrite(false)
             setApplyToneMapping(false)
         }
@@ -95,7 +95,7 @@ class CelesketchWorkbenchVisuals(
             setName("tabletop_dark_well")
             components[TransformComponent::class.java]?.apply {
                 setPosition(Vector3(0f, -0.0055f, 0f))
-                setScaleVector(Vector3(radiusMeters * 2.15f, radiusMeters * 2.15f, 1f))
+                setScaleVector(Vector3(radiusMeters * 3.4f, radiusMeters * 3.4f, 1f))
                 eulerAngles = EulerAngles(-90f, 0f, 0f)
             }
         }
@@ -246,7 +246,7 @@ class CelesketchWorkbenchVisuals(
 
         val breathe = 1f + 0.012f * sin(elapsedSec * 1.4f)
         voidBackdrop?.components?.get(TransformComponent::class.java)?.setScaleVector(
-            Vector3(radiusMeters * 3.1f * breathe, radiusMeters * 2.8f * breathe, 1f)
+            Vector3(radiusMeters * 3.6f * breathe, radiusMeters * 3.2f * breathe, 1f)
         )
     }
 
@@ -256,14 +256,15 @@ class CelesketchWorkbenchVisuals(
     }
 
     /**
-     * Exact VoidFogTexture optical-depth formula (0x03080F, 1 - exp(-3.7 * z^7)) shaped softly
-     * into an upper hemisphere resting on the tabletop (smooth bottom fade below dy = 0).
+     * Soft widened VoidFogTexture (0x03080F) with gentler radial falloff (z^3.5 instead of z^7)
+     * so the dark mist covers a broader region around the core without hard edges.
      */
     private fun createVoidFogTexture(): TextureResource = radialTexture(192, 0x03080F) { radius, _, dy ->
         val z = sqrt((1f - radius * radius).coerceAtLeast(0f))
-        val opticalDepth = 1f - exp(-3.7f * z * z * z * z * z * z * z)
+        val z2 = z * z
+        val opticalDepth = 1f - exp(-3.4f * z2 * z * sqrt(z))
         // Bitmap +dy is downward: softly dissolve below the tabletop horizon so it forms an upper hemisphere.
-        val upperHemiMask = 1f - smoothStep(0.02f, 0.42f, dy)
+        val upperHemiMask = 1f - smoothStep(0.05f, 0.48f, dy)
         opticalDepth * upperHemiMask
     }
 
@@ -278,9 +279,9 @@ class CelesketchWorkbenchVisuals(
         0.56f * exp(-offset * offset) * variation * (1f - smoothStep(0.90f, 0.99f, radius))
     }
 
-    /** Exact charcoalMask formula from 工作台对象\WorkbenchTextures.kt. */
-    private fun createCharcoalMaskTexture(): TextureResource = radialTexture(128, 0x14161A) { radius, _, _ ->
-        0.58f * (1f - smoothStep(0.26f, 0.98f, radius))
+    /** Expanded charcoalMask formula for a wider soft dark mist beneath the nebula. */
+    private fun createCharcoalMaskTexture(): TextureResource = radialTexture(128, 0x0B0E16) { radius, _, _ ->
+        0.74f * (1f - smoothStep(0.38f, 0.99f, radius))
     }
 
     private fun radialTexture(

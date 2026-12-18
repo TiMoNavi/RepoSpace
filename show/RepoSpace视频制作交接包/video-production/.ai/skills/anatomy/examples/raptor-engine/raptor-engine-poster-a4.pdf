@@ -1,0 +1,53 @@
+Raptor 2                                                                                                                                                       AN-001
+                                                                                                                                                  HOW IT WORKS
+How does a rocket engine                                  4                                                       FULL-FLOW STAGED COMBUSTION
+work?
+                                                          5                       1
+Two very cold liquids, liquid oxygen and                                      10
+methane, are pumped up to 300 bar. A little                                       2
+of each burns in two small preburners                                             3
+whose hot gas spins the pumps. Then both
+hot gases meet in the main chamber, and                                                                                                             8
+the bell nozzle turns that pressure into 230                                                                             7
+tonnes of thrust.
+                                                                                  6
+230 tf                                                                                                  9
+
+THRUST AT SEA LEVEL
+
+300 bar
+
+MAIN CHAMBER PRESSURE
+
+3.6 : 1
+
+OXYGEN TO METHANE, BY MASS
+
+1,630 kg
+
+DRY MASS
+
+1.3 m
+
+NOZZLE EXIT
+
+                                                                                  11
+
+01 Gimbal and thrust puck                                 05 Engine controller and harness                          09 Downcomer and main fuel valve
+       Carries 230 tf into the stand and lets the                Opens the valves, reads the sensors, runs the             Sends methane down to the nozzle's cooling
+       engine steer.                                             start.                                                    jacket.
+
+02 Oxygen turbopump                                       06 Injector and main chamber                              10 Plumbing
+       Spun by oxygen-rich gas; raises the oxygen to             Both hot gases meet and burn at 300 bar. No               Sense lines into a block, plus feed, purge and
+       chamber pressure.                                         igniter of its own.                                       igniter lines.
+
+03 Oxygen-rich preburner                                  07 Hot-gas manifold                                       11 Nozzle
+       All the oxygen, a little methane: hot gas for the         Brings the fuel-rich gas round to the injector.           A 1.3 m bell, cooled by the methane running
+       oxygen turbine.                                                                                                     through its wall.
+                                                          08 Methane turbopump and fuel-rich
+04 Oxygen duct and main valve                                    preburner
+       Carries liquid oxygen from the pump to the                All the methane, a little oxygen: hot gas for the
+       preburner.                                                methane turbine.
+
+ANATOMY                                                   EVERY DROP PASSES THROUGH A TURBINE BEFORE IT BURNS       A4
+

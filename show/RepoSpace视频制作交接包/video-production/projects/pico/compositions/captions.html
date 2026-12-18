@@ -1,0 +1,134 @@
+<template>
+<style>
+#root {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+#root { position: absolute; inset: 0; pointer-events: none; font-family: "Workshop Sans", sans-serif; }
+.cap { position: absolute; left: 0; right: 0; padding: 0 7%; bottom: 84px; display: flex; justify-content: center; align-items: flex-end; box-sizing: border-box; }
+.cap-text { display: inline-block; max-width: 100%; box-sizing: border-box; padding: 10px 28px 12px; border-radius: 16px; background: #070A12; color: #F7FAFF; border: 1px solid rgba(160, 190, 240, 0.26); border-bottom: 4px solid #5B8CFF; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.32); font-family: "Workshop Sans", sans-serif; font-weight: 700; font-size: 52px; line-height: 1.34; letter-spacing: 0.01em; text-align: center; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+</style>
+<div id="root" data-composition-id="captions" data-width="1920" data-height="1080" data-layout-allow-caption-zone>
+    <div class="cap clip" id="cap-000" data-start="0.62" data-duration="4.123"><span class="cap-text">现在，Vibe Coding 已经是很多人的日常。</span></div>
+    <div class="cap clip" id="cap-001" data-start="4.763" data-duration="4.389"><span class="cap-text">但上下文一长，AI 常说“重构完成了”“接口接好了”，</span></div>
+    <div class="cap clip" id="cap-002" data-start="9.172" data-duration="3.839"><span class="cap-text">真去跑才发现，它没做完，甚至把原来的结构改乱了。</span></div>
+    <div class="cap clip" id="cap-003" data-start="13.251" data-duration="5.048"><span class="cap-text">Stack Overflow 2025 年的调查显示，</span></div>
+    <div class="cap clip" id="cap-004" data-start="18.319" data-duration="4.617"><span class="cap-text">超过八成受访者正在使用或计划使用 AI 开发工具，</span></div>
+    <div class="cap clip" id="cap-005" data-start="22.956" data-duration="2.762"><span class="cap-text">真正信任它准确性的只有约三成，</span></div>
+    <div class="cap clip" id="cap-006" data-start="25.738" data-duration="2.331"><span class="cap-text">明确不信任的占到 46%。</span></div>
+    <div class="cap clip" id="cap-007" data-start="28.689" data-duration="2.348"><span class="cap-text">所以我们做了 RepoSpace。</span></div>
+    <div class="cap clip" id="cap-008" data-start="31.057" data-duration="4.461"><span class="cap-text">在 VS Code 里装好插件，一键接好 MCP 和 Skill，</span></div>
+    <div class="cap clip" id="cap-009" data-start="35.538" data-duration="1.142"><span class="cap-text">照平常一样写代码。</span></div>
+    <div class="cap clip" id="cap-010" data-start="36.92" data-duration="2.932"><span class="cap-text">它不占主屏：手边一台平板或手机，</span></div>
+    <div class="cap clip" id="cap-011" data-start="39.872" data-duration="3.715"><span class="cap-text">放在电脑旁连上局域网，就能当实时架构副屏。</span></div>
+    <div class="cap clip" id="cap-012" data-start="43.827" data-duration="4.508"><span class="cap-text">AI 改代码时画面保持稳定；每完成一轮任务，</span></div>
+    <div class="cap clip" id="cap-013" data-start="48.355" data-duration="4.65"><span class="cap-text">自动增量刷新仓库的 3D 依赖星云、功能架构、</span></div>
+    <div class="cap clip" id="cap-014" data-start="53.025" data-duration="1.951"><span class="cap-text">目录树和业务时序图。</span></div>
+    <div class="cap clip" id="cap-015" data-start="55.216" data-duration="2.826"><span class="cap-text">你也可以切换视角、拖动时间轴，</span></div>
+    <div class="cap clip" id="cap-016" data-start="58.062" data-duration="2.335"><span class="cap-text">从基线回看每一轮结构变化。</span></div>
+    <div class="cap clip" id="cap-017" data-start="61.017" data-duration="4.032"><span class="cap-text">不过在手机或平板上，一次通常只能看一两张图。</span></div>
+    <div class="cap clip" id="cap-018" data-start="65.289" data-duration="3.75"><span class="cap-text">借助 PICO 空间计算，我们打破屏幕边界，</span></div>
+    <div class="cap clip" id="cap-019" data-start="69.059" data-duration="3.292"><span class="cap-text">把单块副屏扩展成多窗口并行的空间工作台。</span></div>
+    <div class="cap clip" id="cap-020" data-start="72.971" data-duration="3.79"><span class="cap-text">戴上 PICO，正前方是远程编码界面，</span></div>
+    <div class="cap clip" id="cap-021" data-start="76.781" data-duration="2.349"><span class="cap-text">左侧常驻全局功能架构图，</span></div>
+    <div class="cap clip" id="cap-022" data-start="79.15" data-duration="3.137"><span class="cap-text">右侧固定提前约定的理想架构蓝图，</span></div>
+    <div class="cap clip" id="cap-023" data-start="82.307" data-duration="3.138"><span class="cap-text">周边按需钉住快捷文档和关注视图，</span></div>
+    <div class="cap clip" id="cap-024" data-start="85.465" data-duration="2.881"><span class="cap-text">所有窗口都与本地项目实时同步。</span></div>
+    <div class="cap clip" id="cap-025" data-start="88.586" data-duration="2.691"><span class="cap-text">桌面近处有三个立体视图位，</span></div>
+    <div class="cap clip" id="cap-026" data-start="91.297" data-duration="4.467"><span class="cap-text">放 3D 依赖图和混合星云；一碰就放大交互，</span></div>
+    <div class="cap clip" id="cap-027" data-start="95.784" data-duration="2.163"><span class="cap-text">闲置十秒自动缩小归位。</span></div>
+    <div class="cap clip" id="cap-028" data-start="98.187" data-duration="3.57"><span class="cap-text">屏幕下方是类似“我的世界”的空间物品栏。</span></div>
+    <div class="cap clip" id="cap-029" data-start="101.777" data-duration="2.981"><span class="cap-text">项目目录里新增的分支说明或架构图，</span></div>
+    <div class="cap clip" id="cap-030" data-start="104.778" data-duration="2.804"><span class="cap-text">会自动变成方块；拖出来就是面板，</span></div>
+    <div class="cap clip" id="cap-031" data-start="107.602" data-duration="2.804"><span class="cap-text">捏住边缘又能收回。收进物品栏后，</span></div>
+    <div class="cap clip" id="cap-032" data-start="110.426" data-duration="1.685"><span class="cap-text">在后台继续增量同步。</span></div>
+    <div class="cap clip" id="cap-033" data-start="112.731" data-duration="3.542"><span class="cap-text">改核心业务线时，可开启聚焦模式，</span></div>
+    <div class="cap clip" id="cap-034" data-start="116.293" data-duration="5.014"><span class="cap-text">把原理图和调用链单独钉在视野里。之后每轮改动，</span></div>
+    <div class="cap clip" id="cap-035" data-start="121.327" data-duration="4.735"><span class="cap-text">系统都会追踪它对上下游的影响，直到手动取消。</span></div>
+    <div class="cap clip" id="cap-036" data-start="126.682" data-duration="3.151"><span class="cap-text">当 AI 严重偏离理想架构蓝图，</span></div>
+    <div class="cap clip" id="cap-037" data-start="129.853" data-duration="4.84"><span class="cap-text">且缓冲期内没有修正，系统会把偏离提示回传给 AI，</span></div>
+    <div class="cap clip" id="cap-038" data-start="134.713" data-duration="3.42"><span class="cap-text">同时把所有相关架构图的异常部分标红。</span></div>
+    <div class="cap clip" id="cap-039" data-start="138.373" data-duration="4.407"><span class="cap-text">如果决定暂缓，告警一键降级为浅红，不再重复打扰。</span></div>
+    <div class="cap clip" id="cap-040" data-start="142.8" data-duration="4.347"><span class="cap-text">理想蓝图的修改和偏离确认，必须由开发者亲自操作，</span></div>
+    <div class="cap clip" id="cap-041" data-start="147.167" data-duration="2.831"><span class="cap-text">不会让 AI 擅自改掉设计基准。</span></div>
+    <div class="cap clip" id="cap-042" data-start="150.618" data-duration="4.463"><span class="cap-text">所有视图都由本地 AST 静态解析引擎增量生成，</span></div>
+    <div class="cap clip" id="cap-043" data-start="155.101" data-duration="4.158"><span class="cap-text">全程零 Token 消耗，反映源码的真实结构。</span></div>
+    <div class="cap clip" id="cap-044" data-start="159.499" data-duration="4.297"><span class="cap-text">使用过程也完全无感：照常和 Agent 聊架构设计、</span></div>
+    <div class="cap clip" id="cap-045" data-start="163.816" data-duration="4.074"><span class="cap-text">推进 Vibe Coding，理想蓝图会自动沉淀，</span></div>
+    <div class="cap clip" id="cap-046" data-start="167.91" data-duration="2.703"><span class="cap-text">全端视图和偏离检测在后台静默同步。</span></div>
+    <div class="cap clip" id="cap-047" data-start="171.233" data-duration="2.145"><span class="cap-text">AI 提升了写代码的速度，</span></div>
+    <div class="cap clip" id="cap-048" data-start="173.398" data-duration="3.481"><span class="cap-text">RepoSpace 让项目结构始终清晰可控。</span></div>
+    <div class="cap clip" id="cap-049" data-start="177.119" data-duration="1.264"><span class="cap-text">RepoSpace，</span></div>
+    <div class="cap clip" id="cap-050" data-start="178.403" data-duration="3.468"><span class="cap-text">面向 Vibe Coding 的跨端实时代码可视化工作台。</span></div>
+</div>
+<script>
+(function () {
+  window.__timelines = window.__timelines || {};
+  var tl = gsap.timeline({ paused: true });
+
+    var groups = [
+    { sel: "#cap-000", start: 0.62, end: 4.743 },
+    { sel: "#cap-001", start: 4.763, end: 9.152 },
+    { sel: "#cap-002", start: 9.172, end: 13.011 },
+    { sel: "#cap-003", start: 13.251, end: 18.299 },
+    { sel: "#cap-004", start: 18.319, end: 22.936 },
+    { sel: "#cap-005", start: 22.956, end: 25.718 },
+    { sel: "#cap-006", start: 25.738, end: 28.069 },
+    { sel: "#cap-007", start: 28.689, end: 31.037 },
+    { sel: "#cap-008", start: 31.057, end: 35.518 },
+    { sel: "#cap-009", start: 35.538, end: 36.68 },
+    { sel: "#cap-010", start: 36.92, end: 39.852 },
+    { sel: "#cap-011", start: 39.872, end: 43.587 },
+    { sel: "#cap-012", start: 43.827, end: 48.335 },
+    { sel: "#cap-013", start: 48.355, end: 53.005 },
+    { sel: "#cap-014", start: 53.025, end: 54.976 },
+    { sel: "#cap-015", start: 55.216, end: 58.042 },
+    { sel: "#cap-016", start: 58.062, end: 60.397 },
+    { sel: "#cap-017", start: 61.017, end: 65.049 },
+    { sel: "#cap-018", start: 65.289, end: 69.039 },
+    { sel: "#cap-019", start: 69.059, end: 72.351 },
+    { sel: "#cap-020", start: 72.971, end: 76.761 },
+    { sel: "#cap-021", start: 76.781, end: 79.13 },
+    { sel: "#cap-022", start: 79.15, end: 82.287 },
+    { sel: "#cap-023", start: 82.307, end: 85.445 },
+    { sel: "#cap-024", start: 85.465, end: 88.346 },
+    { sel: "#cap-025", start: 88.586, end: 91.277 },
+    { sel: "#cap-026", start: 91.297, end: 95.764 },
+    { sel: "#cap-027", start: 95.784, end: 97.947 },
+    { sel: "#cap-028", start: 98.187, end: 101.757 },
+    { sel: "#cap-029", start: 101.777, end: 104.758 },
+    { sel: "#cap-030", start: 104.778, end: 107.582 },
+    { sel: "#cap-031", start: 107.602, end: 110.406 },
+    { sel: "#cap-032", start: 110.426, end: 112.111 },
+    { sel: "#cap-033", start: 112.731, end: 116.273 },
+    { sel: "#cap-034", start: 116.293, end: 121.307 },
+    { sel: "#cap-035", start: 121.327, end: 126.062 },
+    { sel: "#cap-036", start: 126.682, end: 129.833 },
+    { sel: "#cap-037", start: 129.853, end: 134.693 },
+    { sel: "#cap-038", start: 134.713, end: 138.133 },
+    { sel: "#cap-039", start: 138.373, end: 142.78 },
+    { sel: "#cap-040", start: 142.8, end: 147.147 },
+    { sel: "#cap-041", start: 147.167, end: 149.998 },
+    { sel: "#cap-042", start: 150.618, end: 155.081 },
+    { sel: "#cap-043", start: 155.101, end: 159.259 },
+    { sel: "#cap-044", start: 159.499, end: 163.796 },
+    { sel: "#cap-045", start: 163.816, end: 167.89 },
+    { sel: "#cap-046", start: 167.91, end: 170.613 },
+    { sel: "#cap-047", start: 171.233, end: 173.378 },
+    { sel: "#cap-048", start: 173.398, end: 176.879 },
+    { sel: "#cap-049", start: 177.119, end: 178.383 },
+    { sel: "#cap-050", start: 178.403, end: 181.871 }
+    ];
+    groups.forEach(function (g) {
+      tl.set(g.sel, { visibility: "visible" }, g.start);
+      tl.fromTo(g.sel + " .cap-text", { y: 12 }, { y: 0, duration: 0.18, ease: "power2.out" }, g.start);
+      tl.set(g.sel, { visibility: "hidden" }, g.end);
+    });
+
+  window.__timelines["captions"] = tl;
+})();
+</script>
+</template>

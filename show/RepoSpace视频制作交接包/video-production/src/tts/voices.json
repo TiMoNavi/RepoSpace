@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "updated": "2026-12-16",
+  "profiles": {
+    "warm-female": {
+      "label": "温暖女声",
+      "description": "亲和、温暖，适合科普讲解、知识分享与成果展示（默认）",
+      "edge-tts": { "zh": "zh-CN-XiaoxiaoNeural", "en": "en-US-AvaNeural" },
+      "openai": { "zh": "nova", "en": "nova" }
+    },
+    "lively-female": {
+      "label": "活泼女声",
+      "description": "轻快、有活力，适合短视频、种草、节奏明快的开场",
+      "edge-tts": { "zh": "zh-CN-XiaoyiNeural", "en": "en-US-EmmaNeural" },
+      "openai": { "zh": "shimmer", "en": "shimmer" }
+    },
+    "calm-male": {
+      "label": "沉稳男声",
+      "description": "克制、理性，适合原理讲解、技术拆解、教程",
+      "edge-tts": { "zh": "zh-CN-YunxiNeural", "en": "en-US-AndrewNeural" },
+      "openai": { "zh": "onyx", "en": "onyx" }
+    },
+    "news-male": {
+      "label": "播报男声",
+      "description": "可靠、正式，适合新闻式开场、数据播报、品牌宣传",
+      "edge-tts": { "zh": "zh-CN-YunyangNeural", "en": "en-US-ChristopherNeural" },
+      "openai": { "zh": "echo", "en": "echo" }
+    },
+    "documentary-male": {
+      "label": "纪录片男声",
+      "description": "厚重、有叙事感，适合故事、历史、深度内容",
+      "edge-tts": { "zh": "zh-CN-YunjianNeural", "en": "en-US-BrianNeural" },
+      "openai": { "zh": "fable", "en": "fable" }
+    }
+  },
+  "tones": {
+    "warm": "warm-female",
+    "explainer": "warm-female",
+    "friendly": "warm-female",
+    "lively": "lively-female",
+    "fun": "lively-female",
+    "calm": "calm-male",
+    "rational": "calm-male",
+    "technical": "calm-male",
+    "news": "news-male",
+    "professional": "news-male",
+    "documentary": "documentary-male",
+    "story": "documentary-male"
+  },
+  "defaults": {
+    "zh": "warm-female",
+    "en": "warm-female"
+  },
+  "env": {
+    "edge-tts": {},
+    "openai": {
+      "apiKey": "OPENAI_API_KEY",
+      "baseUrl": "OPENAI_BASE_URL",
+      "model": "OPENAI_TTS_MODEL",
+      "defaultModel": "gpt-4o-mini-tts"
+    },
+    "recorded": {}
+  }
+}

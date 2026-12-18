@@ -30,19 +30,19 @@ import kotlin.math.sqrt
 
 private const val ATLAS_POINT_TAG = "AtlasPointMesh"
 private const val VERTEX_STRIDE_BYTES = 16
-internal const val ATLAS_LAYOUT_SCALE = 0.088f
+internal const val ATLAS_LAYOUT_SCALE = 0.080f
 private const val SH_C0 = 0.2820948f
 
 /**
- * Aligns the tree dependency root flare (`y = 0` in Atlas coordinates) cleanly onto the shared
- * workbench tabletop (`y = -halfHeight` relative to stage pivot `pivotCenterY = tabletopY + halfHeight`),
- * centering X/Z above the workbench center.
+ * Aligns the tree dependency root flare (`y = 0` in Atlas coordinates) with the workbench
+ * tabletop in SpatialView-local coordinates. The shared Volumetric container follows the
+ * startup viewpoint, so its 74 cm desk reference is 46 cm below the assumed seated eye height.
  */
 internal data class AtlasStageAlignment(
     val centerX: Float,
     val pivotLocalY: Float,
     val centerZ: Float,
-    val stagePivotWorldY: Float,
+    val stagePivotLocalY: Float,
 ) {
     fun toOffsetVector(): Vector3 = Vector3(centerX, pivotLocalY, centerZ)
 }
@@ -53,7 +53,7 @@ internal fun computeAtlasStageAlignment(
 ): AtlasStageAlignment {
     val count = scene.atlas.modules.size
     if (count == 0) {
-        return AtlasStageAlignment(0f, 0.18f, 0f, tabletopY + 0.18f)
+        return AtlasStageAlignment(0f, 0.18f, 0f, tabletopY + 0.18f + 0.006f)
     }
     var minX = Float.POSITIVE_INFINITY
     var maxX = Float.NEGATIVE_INFINITY
@@ -68,13 +68,13 @@ internal fun computeAtlasStageAlignment(
         maxY = max(maxY, y)
         minZ = min(minZ, z); maxZ = max(maxZ, z)
     }
-    val treeHeight = (maxY + 0.04f).coerceIn(0.24f, 0.48f)
+    val treeHeight = (maxY + 0.03f).coerceIn(0.24f, 0.34f)
     val halfHeight = treeHeight * 0.5f
     return AtlasStageAlignment(
         centerX = (minX + maxX) * 0.5f,
         pivotLocalY = halfHeight,
         centerZ = (minZ + maxZ) * 0.5f,
-        stagePivotWorldY = tabletopY + halfHeight + 0.006f,
+        stagePivotLocalY = tabletopY + halfHeight + 0.006f,
     )
 }
 

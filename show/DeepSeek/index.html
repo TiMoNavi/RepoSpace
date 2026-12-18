@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>RepoSpace · 空间代码工作台 / DeepSeek Spatial Study 01</title>
+<style>
+  @font-face { font-family: 'Chakra Petch'; src: url('./fonts/chakra-petch-500.woff2') format('woff2'); font-weight: 500; font-style: normal; font-display: swap; }
+  @font-face { font-family: 'Chakra Petch'; src: url('./fonts/chakra-petch-600.woff2') format('woff2'); font-weight: 600; font-style: normal; font-display: swap; }
+  @font-face { font-family: 'Chakra Petch'; src: url('./fonts/chakra-petch-700.woff2') format('woff2'); font-weight: 700; font-style: normal; font-display: swap; }
+  @font-face { font-family: 'JetBrains Mono'; src: url('./fonts/jetbrains-mono-400.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+  @font-face { font-family: 'JetBrains Mono'; src: url('./fonts/jetbrains-mono-700.woff2') format('woff2'); font-weight: 700; font-style: normal; font-display: swap; }
+
+  :root {
+    --ink: #e9fcff;
+    --cyan: #5ce8ff;
+    --teal: #43ffd4;
+    --amber: #ffb35c;
+    --violet: #c9b8ff;
+    --dim: rgba(170, 222, 239, 0.66);
+    --faint: rgba(155, 212, 231, 0.42);
+    --mono: 'JetBrains Mono', 'Chakra Petch', monospace;
+    --display: 'Chakra Petch', 'Noto Sans CJK SC', 'Noto Sans SC', sans-serif;
+    --cn: 'Noto Sans CJK SC', 'Noto Sans SC', 'Source Han Sans SC', sans-serif;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; background: #010308; color: var(--ink);
+    font-family: var(--display); user-select: none;
+  }
+  body::before {
+    content: ''; position: fixed; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse at 50% 42%, #07131f 0%, #02050a 48%, #010205 100%);
+  }
+  #stage {
+    position: absolute; left: 50%; top: 50%;
+    width: 1920px; height: 1080px;
+    transform: translate(-50%, -50%) scale(1);
+    transform-origin: 50% 50%;
+    overflow: hidden; background: #02050b;
+    box-shadow: 0 0 120px rgba(0, 0, 0, 0.9);
+    isolation: isolate;
+  }
+  #scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; }
+  .ambient {
+    position: absolute; inset: 0; z-index: 1; pointer-events: none;
+    background:
+      radial-gradient(ellipse 56% 46% at 60% 42%, rgba(30, 134, 168, 0.13), transparent 70%),
+      radial-gradient(ellipse 34% 32% at 79% 22%, rgba(255, 157, 83, 0.055), transparent 70%),
+      radial-gradient(ellipse 36% 42% at 20% 64%, rgba(48, 132, 255, 0.075), transparent 70%);
+    mix-blend-mode: screen;
+  }
+  /* --- left-half dark patterned backdrop, fading left→right ---------------- */
+  .left-pattern {
+    position: absolute; inset: 0; z-index: 2; pointer-events: none;
+    background:
+      radial-gradient(circle at 1px 1px, rgba(116, 206, 230, 0.25) 0 1px, transparent 1.5px) 0 0 / 22px 22px,
+      radial-gradient(circle at 12px 12px, rgba(92, 174, 201, 0.12) 0 1px, transparent 1.4px) 0 0 / 44px 44px,
+      repeating-linear-gradient(135deg, rgba(92, 170, 198, 0.085) 0 1px, transparent 1px 11px),
+      repeating-linear-gradient(45deg, rgba(92, 170, 198, 0.045) 0 1px, transparent 1px 23px),
+      linear-gradient(90deg,
+        rgba(0, 2, 6, 0.985) 0%,
+        rgba(0, 3, 8, 0.94) 10%,
+        rgba(1, 5, 11, 0.76) 19%,
+        rgba(1, 6, 12, 0.48) 27%,
+        rgba(2, 7, 14, 0.23) 34%,
+        rgba(2, 8, 15, 0.06) 41%,
+        rgba(2, 8, 15, 0) 48%);
+    -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 30%, rgba(0, 0, 0, 0.62) 42%, transparent 56%);
+    mask-image: linear-gradient(90deg, #000 0%, #000 30%, rgba(0, 0, 0, 0.62) 42%, transparent 56%);
+  }
+  .vignette {
+    position: absolute; inset: 0; z-index: 3; pointer-events: none;
+    background: radial-gradient(ellipse at 48% 45%, transparent 38%, rgba(1, 4, 10, 0.32) 72%, rgba(1, 3, 8, 0.78) 100%);
+  }
+  .scanlines {
+    position: absolute; inset: 0; z-index: 4; pointer-events: none; opacity: 0.55;
+    background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.016) 0 1px, transparent 1px 4px);
+    mix-blend-mode: overlay;
+  }
+  .grain {
+    position: absolute; inset: 0; z-index: 4; pointer-events: none; opacity: 0.13;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)' opacity='.7'/%3E%3C/svg%3E");
+    mix-blend-mode: soft-light;
+  }
+  .frame { position: absolute; inset: 26px; z-index: 5; pointer-events: none; border: 1px solid rgba(120, 210, 235, 0.065); }
+  .frame i { position: absolute; width: 18px; height: 18px; border-color: rgba(132, 232, 255, 0.55); border-style: solid; border-width: 0; }
+  .frame i.tl { left: -1px; top: -1px; border-left-width: 1px; border-top-width: 1px; }
+  .frame i.tr { right: -1px; top: -1px; border-right-width: 1px; border-top-width: 1px; }
+  .frame i.bl { left: -1px; bottom: -1px; border-left-width: 1px; border-bottom-width: 1px; }
+  .frame i.br { right: -1px; bottom: -1px; border-right-width: 1px; border-bottom-width: 1px; }
+
+  /* --- title block ------------------------------------------------------- */
+  .title-block { position: absolute; z-index: 6; left: 72px; top: 60px; width: 620px; }
+  .eyebrow {
+    display: flex; align-items: center; gap: 11px;
+    font-family: var(--mono); font-size: 13px; font-weight: 500;
+    letter-spacing: 0.24em; color: rgba(157, 235, 252, 0.82);
+    text-transform: uppercase;
+  }
+  .eyebrow .tag {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 5px 9px 5px 8px; border: 1px solid rgba(92, 232, 255, 0.48);
+    background: rgba(25, 118, 146, 0.19); color: #c9f7ff; letter-spacing: 0.16em;
+  }
+  .eyebrow .tag::before { content: ''; width: 5px; height: 5px; background: var(--teal); box-shadow: 0 0 8px var(--teal); border-radius: 50%; }
+  .eyebrow .slash { color: rgba(115, 186, 207, 0.5); }
+  .eyebrow .study { color: rgba(178, 224, 238, 0.62); letter-spacing: 0.19em; }
+  h1 {
+    margin: 20px 0 0 -6px; padding: 0;
+    font-family: var(--display); font-weight: 700; font-size: 126px; line-height: 0.92;
+    letter-spacing: -0.045em; color: #f1fdff;
+    filter: drop-shadow(0 0 26px rgba(55, 180, 224, 0.22));
+  }
+  h1 span {
+    background: linear-gradient(135deg, #f0ffff 4%, #89f6ff 45%, #38c5ee 96%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .title-rule {
+    margin: 19px 0 0 2px; width: 386px; height: 2px;
+    background: linear-gradient(90deg, var(--cyan) 0%, rgba(92, 232, 255, 0.68) 42%, rgba(92, 232, 255, 0) 100%);
+    box-shadow: 0 0 16px rgba(92, 232, 255, 0.45);
+  }
+  .title-cn {
+    margin: 17px 0 0 1px; font-family: var(--cn); font-size: 35px; font-weight: 700;
+    letter-spacing: 0.16em; color: #e6fbff; text-shadow: 0 0 22px rgba(65, 180, 220, 0.28);
+  }
+  .title-en {
+    margin: 8px 0 0 3px; font-family: var(--mono); font-size: 13px; font-weight: 500;
+    letter-spacing: 0.28em; color: rgba(135, 223, 246, 0.75);
+  }
+  .key-line {
+    display: flex; align-items: baseline; gap: 15px; margin: 13px 0 0 2px;
+    font-family: var(--cn); font-size: 19px; font-weight: 500; letter-spacing: 0.10em;
+    color: #cdf6ff;
+  }
+  .key-line em { font-style: normal; color: rgba(148, 219, 238, 0.58); }
+  .key-line.warm { margin-top: 8px; }
+  .key-line.warm span:first-child { color: #ffd6a1; }
+  .key-line small { font-family: var(--mono); font-size: 10px; font-weight: 400; letter-spacing: 0.18em; color: rgba(140, 211, 231, 0.55); }
+
+  .top-right {
+    position: absolute; z-index: 6; right: 74px; top: 62px; text-align: right;
+    font-family: var(--mono); font-size: 11px; letter-spacing: 0.18em; line-height: 1.9;
+    color: rgba(161, 218, 236, 0.56);
+  }
+  .top-right b { color: rgba(198, 241, 252, 0.86); font-weight: 500; }
+  .top-right .live { display: inline-flex; align-items: center; gap: 7px; color: #8eefff; }
+  .top-right .live::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--teal); box-shadow: 0 0 9px var(--teal); }
+
+  /* --- leader lines + floating labels ----------------------------------- */
+  #leaders { position: absolute; inset: 0; z-index: 7; width: 100%; height: 100%; pointer-events: none; overflow: visible; transition: opacity .5s ease; }
+  .leader-path { fill: none; stroke: rgba(134, 233, 255, 0.58); stroke-width: 1.15; stroke-linecap: round; stroke-dasharray: 2 5; filter: drop-shadow(0 0 3px rgba(92, 232, 255, 0.55)); }
+  .leader-dot { fill: #d4fbff; filter: drop-shadow(0 0 5px #5ce8ff); }
+  .leader-halo { fill: none; stroke: rgba(92, 232, 255, 0.42); stroke-width: 1; }
+  .scene-label {
+    position: absolute; z-index: 8; width: max-content; max-width: 390px;
+    padding: 12px 26px 12px 18px; opacity: 0; pointer-events: none;
+    background: linear-gradient(90deg, rgba(2, 9, 17, 0.83) 0%, rgba(2, 9, 17, 0.54) 65%, rgba(2, 9, 17, 0) 100%);
+    border-left: 2px solid var(--accent, var(--cyan));
+    transition: opacity .65s ease, transform .65s ease;
+  }
+  .scene-label::before {
+    content: ''; position: absolute; left: -2px; top: 0; width: 64px; height: 1px;
+    background: var(--accent, var(--cyan)); opacity: 0.72;
+    box-shadow: 0 0 10px var(--accent, var(--cyan));
+  }
+  .scene-label__top { display: flex; align-items: center; gap: 10px; }
+  .scene-label__num {
+    font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: 0.08em;
+    color: var(--accent, var(--cyan)); border: 1px solid color-mix(in srgb, var(--accent, var(--cyan)) 55%, transparent);
+    padding: 2px 4px 1px; line-height: 1.1;
+  }
+  .scene-label__cn {
+    font-family: var(--cn); font-size: 25px; font-weight: 700; letter-spacing: 0.08em;
+    color: #effdff; text-shadow: 0 0 18px rgba(65, 195, 228, 0.28); line-height: 1.15;
+  }
+  .scene-label__en {
+    margin-top: 6px; font-family: 'Chakra Petch', var(--mono); font-size: 13px; font-weight: 600;
+    letter-spacing: 0.19em; color: var(--accent, var(--cyan)); opacity: 0.94;
+  }
+  .scene-label__meta {
+    margin-top: 5px; font-family: var(--mono); font-size: 9.5px; font-weight: 400;
+    letter-spacing: 0.16em; color: rgba(177, 226, 241, 0.58);
+  }
+
+  /* --- footer ------------------------------------------------------------ */
+  .footer { position: absolute; z-index: 6; left: 74px; bottom: 46px; }
+  .stats { display: flex; align-items: flex-end; gap: 19px; }
+  .stat { display: flex; align-items: baseline; gap: 7px; font-family: var(--mono); font-size: 10px; letter-spacing: 0.16em; color: rgba(164, 219, 235, 0.58); }
+  .stat b { font-family: var(--display); font-size: 27px; line-height: 0.8; font-weight: 600; letter-spacing: 0.01em; color: #e1fbff; }
+  .stat i { font-style: normal; color: var(--cyan); }
+  .stats-sep { width: 1px; height: 14px; background: rgba(112, 198, 222, 0.32); margin-bottom: 4px; }
+  .stats-note { margin-top: 11px; font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.17em; color: rgba(137, 196, 215, 0.47); }
+  .stats-note b { color: rgba(97, 224, 247, 0.8); font-weight: 400; }
+
+  .ui-control { position: absolute; z-index: 10; }
+  .ui-control--hint {
+    left: 50%; bottom: 50px; transform: translateX(-50%);
+    font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.19em;
+    color: rgba(140, 200, 219, 0.4); white-space: nowrap;
+  }
+  .controls { right: 74px; bottom: 43px; display: flex; gap: 8px; align-items: stretch; }
+  .ctrl-btn {
+    display: flex; align-items: center; gap: 9px; min-height: 42px; padding: 7px 13px;
+    background: rgba(3, 12, 21, 0.64); border: 1px solid rgba(91, 211, 238, 0.26);
+    color: #c9f4ff; font-family: var(--display); cursor: pointer; text-align: left;
+    transition: background .2s ease, border-color .2s ease, color .2s ease, transform .2s ease;
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  }
+  .ctrl-btn:hover { background: rgba(16, 61, 80, 0.74); border-color: rgba(104, 232, 255, 0.68); color: #ffffff; transform: translateY(-1px); }
+  .ctrl-btn__glyph { display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; font-family: var(--mono); font-size: 13px; color: var(--cyan); border: 1px solid rgba(92, 232, 255, 0.34); }
+  .ctrl-btn__text { display: flex; flex-direction: column; gap: 2px; line-height: 1.05; }
+  .btn-label { font-family: var(--cn); font-size: 12px; font-weight: 600; letter-spacing: 0.08em; }
+  .btn-sub { font-family: var(--mono); font-size: 8px; letter-spacing: 0.14em; opacity: 0.56; }
+  .ctrl-btn--primary { border-color: rgba(92, 232, 255, 0.5); background: rgba(17, 81, 102, 0.45); }
+  .ctrl-btn.is-off .ctrl-btn__glyph { opacity: 0.4; }
+
+  /* --- loading ----------------------------------------------------------- */
+  #loading {
+    position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; background: #02060d;
+    transition: opacity .9s ease, visibility .9s ease;
+  }
+  #loading::before {
+    content: ''; position: absolute; inset: 0;
+    background: radial-gradient(ellipse at 50% 46%, rgba(25, 111, 138, 0.24), transparent 55%), #02060d;
+  }
+  #loading > * { position: relative; }
+  .loading-mark {
+    width: 54px; height: 54px; display: flex; align-items: center; justify-content: center;
+    border: 1px solid rgba(92, 232, 255, 0.6); color: var(--cyan);
+    font-family: var(--mono); font-weight: 700; font-size: 14px; letter-spacing: 0.06em;
+    box-shadow: 0 0 36px rgba(38, 187, 223, 0.18), inset 0 0 20px rgba(38, 187, 223, 0.1);
+    position: relative;
+  }
+  .loading-mark::before, .loading-mark::after { content: ''; position: absolute; width: 8px; height: 8px; border: 1px solid var(--cyan); }
+  .loading-mark::before { left: -4px; top: -4px; border-right: 0; border-bottom: 0; }
+  .loading-mark::after { right: -4px; bottom: -4px; border-left: 0; border-top: 0; }
+  .loading-title { margin-top: 25px; font-family: 'Chakra Petch', var(--display); font-size: 27px; font-weight: 600; letter-spacing: 0.18em; color: #e9fcff; }
+  .loading-title span { color: var(--cyan); }
+  .loading-sub { margin-top: 10px; font-family: var(--mono); font-size: 10px; letter-spacing: 0.18em; color: rgba(142, 213, 233, 0.62); }
+  .loading-track { margin-top: 23px; width: 250px; height: 2px; background: rgba(89, 196, 221, 0.16); overflow: hidden; }
+  .loading-track i { display: block; height: 100%; width: 38%; background: linear-gradient(90deg, transparent, var(--cyan), transparent); animation: load 1.4s ease-in-out infinite; }
+  @keyframes load { 0% { transform: translateX(-110%); } 100% { transform: translateX(360%); } }
+  #loading.is-error .loading-mark { border-color: #ff4d65; color: #ff4d65; }
+  #loading.is-error .loading-title span { color: #ff4d65; }
+  body.loaded #loading { opacity: 0; visibility: hidden; pointer-events: none; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .scene-label, #leaders, #loading { transition-duration: .01ms !important; }
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="scene" width="1920" height="1080" aria-label="RepoSpace 空间代码工作台 16:9 三维场景：开发者坐在六块悬浮全息屏前，屏幕展示源码目录、三维功能架构和局部时序图，六簇星云环绕开发者"></canvas>
+  <div class="ambient"></div>
+  <div class="left-pattern"></div>
+  <div class="vignette"></div>
+  <div class="grain"></div>
+  <div class="scanlines"></div>
+  <div class="frame"><i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i></div>
+
+  <svg id="leaders" viewBox="0 0 1920 1080" aria-hidden="true"></svg>
+  <div id="labels"></div>
+
+  <header class="title-block">
+    <div class="eyebrow">
+      <span class="tag">DEEPSEEK</span>
+      <span class="slash">/</span>
+      <span class="study">SPATIAL CODE STUDY 01</span>
+    </div>
+    <h1>Repo<span>Space</span></h1>
+    <div class="title-rule"></div>
+    <div class="title-cn">空间代码工作台</div>
+    <div class="title-en">SPATIAL CODE WORKSPACE</div>
+    <div class="key-line"><span>实时代码可视化</span><em>·</em><small>REAL-TIME CODE VISUALIZATION</small></div>
+    <div class="key-line warm"><span>架构守卫</span><em>·</em><small>ARCHITECTURE GUARD</small></div>
+  </header>
+
+  <div class="top-right">
+    <div class="live">PICO SOURCE / REPOSPACE INDEX</div>
+    <div><b>16:9</b> · SPATIAL STUDY <b>01</b></div>
+  </div>
+
+  <footer class="footer">
+    <div class="stats">
+      <div class="stat"><b>438</b><span>FILES</span></div>
+      <div class="stats-sep"></div>
+      <div class="stat"><b>22</b><span>MODULES</span></div>
+      <div class="stats-sep"></div>
+      <div class="stat"><b>2,390</b><span>IMPORTS</span></div>
+      <div class="stats-sep"></div>
+      <div class="stat"><b>6</b><span>NEBULAE</span></div>
+      <div class="stats-sep"></div>
+      <div class="stat"><b>15</b><span>ARCH LINKS</span></div>
+      <div class="stats-sep"></div>
+      <div class="stat"><b>6</b><span>HOLO DISPLAYS</span></div>
+    </div>
+    <div class="stats-note"><b>PICO DATA + DERIVED SHARED CORE</b> &nbsp;·&nbsp; 6 FLOATING HOLOGRAMS + WRAPPING GALAXY</div>
+  </footer>
+
+  <div class="ui-control ui-control--hint" id="hint">A/D OR LEFT/RIGHT TO SLIDE &nbsp;·&nbsp; DRAG TO ORBIT &nbsp;·&nbsp; RIGHT-DRAG TO PAN &nbsp;·&nbsp; SCROLL TO ZOOM</div>
+  <div class="ui-control controls">
+    <button class="ctrl-btn" id="btn-labels" type="button">
+      <span class="ctrl-btn__glyph">◎</span>
+      <span class="ctrl-btn__text"><span class="btn-label">隐藏标注</span><span class="btn-sub">HIDE LABELS</span></span>
+    </button>
+    <button class="ctrl-btn ctrl-btn--primary" id="btn-replay" type="button">
+      <span class="ctrl-btn__glyph">↻</span>
+      <span class="ctrl-btn__text"><span class="btn-label">重播镜头</span><span class="btn-sub">REPLAY ENTRY</span></span>
+    </button>
+  </div>
+
+  <div id="loading">
+    <div class="loading-mark">RS</div>
+    <div class="loading-title">ENTERING THE <span>ROOM</span></div>
+    <div class="loading-sub">六块悬浮全息屏 · 三维代码架构 · 环绕星云</div>
+    <div class="loading-track"><i></i></div>
+  </div>
+</div>
+
+<!-- Local, offline-capable Three.js r128 + classic addons -->
+<script src="./vendor/three/three.min.js"></script>
+<script src="./vendor/three/addons/controls/OrbitControls.js"></script>
+<script src="./js/data.js"></script>
+<script src="./js/pico-atlas.js"></script>
+<script src="./js/pico-galaxy.js"></script>
+<script src="./js/pico-web-nebula.js"></script>
+<script src="./js/scene.js"></script>
+</body>
+</html>

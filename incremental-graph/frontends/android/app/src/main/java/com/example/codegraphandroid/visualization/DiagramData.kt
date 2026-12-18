@@ -27,6 +27,11 @@ data class CelesketchDiagram(
     val documentJson: JSONObject,
 ) : PlanarDiagram
 
+data class GalaxyNebulaDiagram(
+    override val envelope: DiagramEnvelope,
+    val documentJson: JSONObject,
+) : PlanarDiagram
+
 data class ArchitectureDiagram(
     override val envelope: DiagramEnvelope,
     val components: List<ArchitectureComponent>,
@@ -211,6 +216,10 @@ object DiagramJsonDecoder {
                 envelope = envelope,
                 documentJson = root.optJSONObject("document") ?: root,
             )
+            "galaxy-3d" -> GalaxyNebulaDiagram(
+                envelope = envelope,
+                documentJson = root.optJSONObject("liveDataset") ?: root,
+            )
             "workflow" -> decodeWorkflow(root, envelope)
             "dataflow" -> decodeDataflow(root, envelope)
             "lifecycle" -> decodeLifecycle(root, envelope)
@@ -279,6 +288,7 @@ object DiagramJsonDecoder {
         return VisualizationData(
             planarDiagrams = decodeDependencyViews(readAsset("dependency-3d.json")) + listOfNotNull(
                 runCatching { decode(readAsset("celesketch-3d.json")) }.getOrNull(),
+                runCatching { decode(readAsset("galaxy-3d.json")) }.getOrNull(),
                 decode(readAsset("functional-architecture.json")),
                 decode(readAsset("file-tree.json")),
                 decode(readAsset("local-sequence.json")),

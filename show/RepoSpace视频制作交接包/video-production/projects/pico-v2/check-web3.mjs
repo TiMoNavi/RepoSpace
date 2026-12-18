@@ -1,0 +1,3 @@
+﻿import { chromium } from './vendor/playwright-core/index.mjs';
+const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox']});
+try { const page=await browser.newPage(); page.on('request',r=>console.log('REQ',r.method(),r.url())); page.on('response',r=>console.log('RES',r.status(),r.url())); page.on('requestfailed',r=>console.log('FAIL',r.url(),r.failure()?.errorText)); await page.goto('http://127.0.0.1:4174/',{waitUntil:'networkidle',timeout:15000}); await page.waitForTimeout(2000); console.log(await page.evaluate(()=>performance.getEntriesByType('resource').map(x=>x.name+' '+x.responseStatus).join('\n'))); } finally {await browser.close()}

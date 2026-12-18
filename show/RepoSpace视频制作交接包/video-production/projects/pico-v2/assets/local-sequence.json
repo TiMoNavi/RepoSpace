@@ -1,0 +1,146 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "Archify 渲染架构图",
+    "subtitle": "Archify CLI 到交互式图表 HTML 的代码流程",
+    "output": "archify-render.html",
+    "locale": "zh-CN",
+    "animation": "trace",
+    "quality_profile": "standard"
+  },
+  "participants": [
+    {
+      "id": "developer",
+      "type": "external",
+      "label": "开发者"
+    },
+    {
+      "id": "entry",
+      "type": "frontend",
+      "label": "CLI 入口",
+      "sublabel": "bin/archify.mjs"
+    },
+    {
+      "id": "dispatch",
+      "type": "backend",
+      "label": "命令分发",
+      "sublabel": "bin/cli/runtime.mjs"
+    },
+    {
+      "id": "renderer",
+      "type": "backend",
+      "label": "渲染器",
+      "sublabel": "render-arch.mjs"
+    },
+    {
+      "id": "output",
+      "type": "external",
+      "label": "交互式 HTML"
+    },
+    {
+      "id": "auto-3128c7539e3d",
+      "type": "backend",
+      "label": "path-semanti…",
+      "sublabel": "path-semantic…"
+    },
+    {
+      "id": "auto-7b48b53b7bac",
+      "type": "backend",
+      "label": "cli"
+    },
+    {
+      "id": "auto-e47499c84552",
+      "type": "backend",
+      "label": "architecture…",
+      "sublabel": "architecture-…"
+    },
+    {
+      "id": "auto-23cb9ed137dc",
+      "type": "backend",
+      "label": "diagnostics"
+    }
+  ],
+  "messages": [
+    {
+      "id": "step-1",
+      "from": "developer",
+      "to": "entry",
+      "label": "提交 architecture 渲染命令",
+      "variant": "default",
+      "y": 180
+    },
+    {
+      "id": "step-2",
+      "from": "entry",
+      "to": "dispatch",
+      "label": "加载命令模块并解析参数",
+      "variant": "default",
+      "y": 238
+    },
+    {
+      "id": "step-3",
+      "from": "dispatch",
+      "to": "renderer",
+      "label": "分派到架构图渲染器",
+      "variant": "default",
+      "y": 296
+    },
+    {
+      "id": "step-4",
+      "from": "renderer",
+      "to": "auto-3128c7539e3d",
+      "label": "sameEntry()",
+      "variant": "default",
+      "y": 354
+    },
+    {
+      "id": "step-5",
+      "from": "renderer",
+      "to": "auto-7b48b53b7bac",
+      "label": "loadDiagramWithBrandMarks()",
+      "variant": "default",
+      "y": 412
+    },
+    {
+      "id": "step-6",
+      "from": "renderer",
+      "to": "auto-e47499c84552",
+      "label": "compileArchitecture()",
+      "variant": "default",
+      "y": 470
+    },
+    {
+      "id": "step-7",
+      "from": "renderer",
+      "to": "auto-23cb9ed137dc",
+      "label": "rendererFailure()",
+      "variant": "default",
+      "y": 528
+    },
+    {
+      "id": "step-8",
+      "from": "renderer",
+      "to": "auto-7b48b53b7bac",
+      "label": "writeDiagram()",
+      "variant": "default",
+      "y": 586
+    },
+    {
+      "id": "step-9",
+      "from": "renderer",
+      "to": "output",
+      "label": "校验模型、布局并写出 HTML",
+      "variant": "default",
+      "y": 644
+    },
+    {
+      "id": "step-10",
+      "from": "output",
+      "to": "developer",
+      "label": "浏览器打开可交互图表",
+      "variant": "return",
+      "y": 702
+    }
+  ]
+}

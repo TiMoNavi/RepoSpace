@@ -83,6 +83,7 @@ fun PlanarDiagramView(diagram: PlanarDiagram, modifier: Modifier = Modifier) {
                 modifier = contentModifier,
             )
             is CelesketchDiagram -> CelesketchPlanarView(diagram, contentModifier)
+            is GalaxyNebulaDiagram -> GalaxyNebulaView(diagram, contentModifier)
             is DependencyCycleDiagram -> DependencyCycleGraphView(diagram, contentModifier)
             is ArchitectureDiagram -> ArchitectureGraphView(diagram, contentModifier)
             is TreeDiagram -> TreeGraphView(diagram, contentModifier)

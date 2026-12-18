@@ -1,0 +1,1038 @@
+[
+  {
+    "event": "history",
+    "id": "2",
+    "data": {
+      "id": "history-mxtbnp1g-f1749f1d",
+      "cursor": 2,
+      "sequence": null,
+      "changeId": null,
+      "at": "2026-12-18T18:28:47.620Z",
+      "source": [
+        "tracked-flow"
+      ],
+      "files": [],
+      "diagramCount": 1,
+      "charts": [
+        {
+          "id": "custom-checkout-tracked",
+          "title": "用户结账（登记的真实流程）",
+          "type": "sequence",
+          "beforeDigest": null,
+          "afterDigest": "57befac5b31befe74b58fb50877b43b3de03521022826024a0e21eed8253cd80",
+          "added": 15,
+          "removed": 0,
+          "modified": 1,
+          "changes": [
+            {
+              "collection": "参与者",
+              "addedCount": 6,
+              "removedCount": 0,
+              "modifiedCount": 0,
+              "truncated": 0
+            },
+            {
+              "collection": "消息",
+              "addedCount": 9,
+              "removedCount": 0,
+              "modifiedCount": 0,
+              "truncated": 0
+            },
+            {
+              "collection": "图表信息",
+              "addedCount": 0,
+              "removedCount": 0,
+              "modifiedCount": 1,
+              "truncated": 0
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "event": "authored",
+    "data": {
+      "action": "published",
+      "diagram": {
+        "id": "checkout-tracked",
+        "type": "sequence",
+        "title": "用户结账（登记的真实流程）",
+        "file": "checkout-tracked.json",
+        "visible": true,
+        "mode": "tracked",
+        "status": "代码追踪",
+        "digest": "57befac5b31befe74b58fb50877b43b3de03521022826024a0e21eed8253cd80",
+        "scope": [
+          "src/data/order-repository.ts",
+          "src/service/order-service.ts",
+          "src/service/pricing.ts",
+          "src/ui/checkout.ts"
+        ],
+        "flowDigest": "1f2264a8f7e329f89430f0297271c39db599977702662b1dc48a7277c66d200a",
+        "updatedAt": "2026-12-18T18:28:47.600Z"
+      }
+    }
+  },
+  {
+    "event": "history",
+    "id": "3",
+    "data": {
+      "id": "history-mxtbo7vv-9cfaaff8",
+      "cursor": 3,
+      "sequence": 2,
+      "changeId": "change-2-9040d3aa8c",
+      "at": "2026-12-18T18:29:12.043Z",
+      "source": [
+        "code-index"
+      ],
+      "files": [
+        "src/service/audit.ts",
+        "src/service/order-service.ts"
+      ],
+      "diagramCount": 6,
+      "charts": [
+        {
+          "id": "functional-architecture",
+          "title": "功能架构图",
+          "type": "architecture",
+          "beforeDigest": "185dc64730c701ca1854e470fb4e3c620a176cd2a056d4b2ec8ac710cb585805",
+          "afterDigest": "3cd6490c2d16d39d77c238393994bb8f546f77728a178928f95f3d4c4e5e4aba",
+          "added": 0,
+          "removed": 0,
+          "modified": 1,
+          "changes": [
+            {
+              "collection": "组件",
+              "addedCount": 0,
+              "removedCount": 0,
+              "modifiedCount": 1,
+              "truncated": 0
+            }
+          ]
+        },
+        {
+          "id": "local-sequence",
+          "title": "局部时序图",
+          "type": "sequence",
+          "beforeDigest": "da4c54c64feeb79e2588a10fb211f0428cc45973d7d66ea1f2a7ca67c2ef67cd",
+          "afterDigest": "422cc1c58ab5eb31d4706cfafb7e0e44cfd9e99c8225df8c8a031f3d806dc351",
+          "added": 2,
+          "removed": 0,
+          "modified": 0,
+          "changes": [
+            {
+              "collection": "参与者",
+              "addedCount": 1,
+              "removedCount": 0,
+              "modifiedCount": 0,
+              "truncated": 0
+            },
+            {
+              "collection": "消息",
+              "addedCount": 1,
+              "removedCount": 0,
+              "modifiedCount": 0,
+              "truncated": 0
+            }
+          ]
+        },
+        {
+          "id": "dependency-3d",
+          "title": "整体代码 3D 依赖图",
+          "type": "custom-3d",
+          "beforeDigest": "5e47e279e79690f8b5672d1716cd618c88b687b86d8aa80f9c3464794e5320a4",
+          "afterDigest": "20dfafccc4f3ab3058bc73efd9259e1d8036cc898ff36c9553817689d1fb65f6",
+          "added": 4,
+          "removed": 0,
+          "modified": 4,
+          "changes": [
+            {
+              "collection": "模块",
+              "addedCount": 0,
+              "removedCount": 0,
+              "modifiedCount": 1,
+              "truncated": 0
+            },
+            {
+              "collection": "文件映射",
+              "addedCount": 1,
+              "removedCount": 0,
+              "modifiedCount": 0,
+              "truncated": 0
+            },
+            {
+              "collection": "文件",
+              "addedCount": 1,
+              "removedCount": 0,
+              "modifiedCount": 1,
+              "truncated": 0
+            },
+            {
+              "collection": "导入关系",
+              "addedCount": 1,
+              "removedCount": 0,
+              "modifiedCount": 0,
+              "truncated": 0
+            },
+            {
+              "collection": "函数",
+              "addedCount": 1,
+              "removedCount": 0,
+              "modifiedCount": 2,
+              "truncated": 0
+            }
+          ]
+        },
+        {
+          "id": "galaxy-3d",
+          "title": "星系知识图谱 3D",
+          "type": "galaxy-3d",
+          "beforeDigest": "3bfec4564affabe4fbcb0a80a25305211da3a58c8910239c078135479ea802eb",
+          "afterDigest": "00daa0a6c4528bc20f86554f120adf317bfcf2e304c8b58ba8dc0a935077ee7b",
+          "added": 1,
+          "removed": 0,
+          "modified": 9,
+          "changes": [
+            {
+              "collection": "星系",
+              "addedCount": 0,
+              "removedCount": 0,
+              "modifiedCount": 3,
+              "truncated": 0
+            },
+            {
+              "collection": "星团",
+              "addedCount": 0,
+              "removedCount": 0,
+              "modifiedCount": 3,
+              "truncated": 0
+            },
+            {
+              "collection": "恒星系",
+              "addedCount": 1,
+              "removedCount": 0,
+              "modifiedCount": 2,
+              "truncated": 0
+            },
+            {
+              "collection": "图表信息",
+              "addedCount": 0,
+              "removedCount": 0,
+              "modifiedCount": 1,
+              "truncated": 0
+            }
+          ]
+        },
+        {
+          "id": "file-tree",
+          "title": "源码目录概览",
+          "type": "tree",
+          "beforeDigest": "5bb0a81dcba49ad6d44e79642406c475e84c137f0382f32bba833fda545bd722",
+          "afterDigest": "61c83646e1be87b714f6551d92c2aaa19441f60e28468b7d3d793d523594dd15",
+          "added": 2,
+          "removed": 0,
+          "modified": 3,
+          "changes": [
+            {
+              "collection": "节点",
+              "addedCount": 2,
+              "removedCount": 0,
+              "modifiedCount": 3,
+              "truncated": 0
+            }
+          ]
+        },
+        {
+          "id": "celesketch-3d",
+          "title": "空间架构工作台 3D",
+          "type": "celesketch-3d",
+          "beforeDigest": "69a57a0fb9000ddd53314fd342cd9bb852318318d555db761364d4963ad6f4f6",
+          "afterDigest": "0c0865fcc32bc9fafedeff06548695977c199e58a4f8681f052e87e9e5ca9748",
+          "added": 0,
+          "removed": 0,
+          "modified": 1,
+          "changes": [
+            {
+              "collection": "图表信息",
+              "addedCount": 0,
+              "removedCount": 0,
+              "modifiedCount": 1,
+              "truncated": 0
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "event": "update",
+    "data": {
+      "indexMode": "event",
+      "sourceCandidates": 2,
+      "pathCandidates": 2,
+      "dirsScanned": 0,
+      "sourceReads": 2,
+      "parsed": [
+        "src/service/audit.ts",
+        "src/service/order-service.ts"
+      ],
+      "relinked": [
+        "src/service/audit.ts",
+        "src/service/order-service.ts"
+      ],
+      "aliasesChanged": false,
+      "flowChecked": true,
+      "changed": [
+        "src/service/audit.ts",
+        "src/service/order-service.ts"
+      ],
+      "changes": {
+        "added": [
+          "src/service/audit.ts"
+        ],
+        "modified": [
+          "src/service/order-service.ts"
+        ],
+        "deleted": []
+      },
+      "treeAdded": [
+        "src/service/audit.ts"
+      ],
+      "treeDeleted": [],
+      "settingsChanged": false,
+      "changeSet": {
+        "id": "change-2-9040d3aa8c",
+        "sequence": 2,
+        "at": "2026-12-18T18:28:49.004Z",
+        "files": [
+          {
+            "path": "src/service/audit.ts",
+            "kind": "added",
+            "beforeDigest": null,
+            "afterDigest": "70297f7db8db0265efff938e330c65e07ba34ec9a1e0e21b8b6c11570aee4022",
+            "functionsAdded": [
+              {
+                "file": "src/service/audit.ts",
+                "name": "recordAudit",
+                "line": 1,
+                "endLine": 3,
+                "nesting": 0,
+                "fingerprint": "bc5b73982c23e6a9fc3d21ff48674ad7bb7a58ee75d800e9086700a7006020db"
+              }
+            ],
+            "functionsRemoved": [],
+            "functionsModified": [],
+            "importsAdded": [],
+            "importsRemoved": [],
+            "topCallsAdded": [],
+            "topCallsRemoved": [],
+            "syntaxChanged": true,
+            "meaningful": true
+          },
+          {
+            "path": "src/service/order-service.ts",
+            "kind": "modified",
+            "beforeDigest": "674513b1ca928e4e2bc9e7cf605b2fc2cb124703b8cba5e8289a0ca4e84f1e90",
+            "afterDigest": "1d19191b984bc3eaaf6d92cb923b7bf6fe03d7d296e91aec4797b5b5ca58c960",
+            "functionsAdded": [],
+            "functionsRemoved": [],
+            "functionsModified": [
+              {
+                "before": {
+                  "file": "src/service/order-service.ts",
+                  "name": "createOrder",
+                  "line": 4,
+                  "endLine": 8,
+                  "nesting": 0,
+                  "fingerprint": "e7e425a0e81e488b4a492a362846d4a2da2084a65797e17f6397e0713bbbe480"
+                },
+                "after": {
+                  "file": "src/service/order-service.ts",
+                  "name": "createOrder",
+                  "line": 5,
+                  "endLine": 10,
+                  "nesting": 0,
+                  "fingerprint": "d37525e01b3f911e419971807ce27815fb2f000654d787b385938dd3573f15c1"
+                }
+              }
+            ],
+            "importsAdded": [
+              {
+                "file": "src/service/order-service.ts",
+                "specifier": "./audit.js",
+                "kind": "static",
+                "bindings": [
+                  {
+                    "local": "recordAudit",
+                    "original": "recordAudit"
+                  }
+                ]
+              }
+            ],
+            "importsRemoved": [],
+            "topCallsAdded": [],
+            "topCallsRemoved": [],
+            "syntaxChanged": true,
+            "meaningful": true
+          }
+        ],
+        "semanticImpact": true,
+        "sourceDigests": {
+          "src/service/audit.ts": "70297f7db8db0265efff938e330c65e07ba34ec9a1e0e21b8b6c11570aee4022",
+          "src/service/order-service.ts": "1d19191b984bc3eaaf6d92cb923b7bf6fe03d7d296e91aec4797b5b5ca58c960"
+        }
+      },
+      "files": 5,
+      "projectFiles": 5,
+      "rendered": [
+        "dependency-3d",
+        "galaxy-3d",
+        "celesketch-3d",
+        "functional-architecture",
+        "file-tree",
+        "local-sequence"
+      ],
+      "elapsedMs": 23076,
+      "counters": {
+        "parsedFiles": 7,
+        "renderedViews": 18,
+        "tokenCalls": 0
+      },
+      "noop": false
+    }
+  },
+  {
+    "event": "history",
+    "id": "4",
+    "data": {
+      "id": "history-mxtbo7vv-9cfaaff8",
+      "cursor": 4,
+      "sequence": 2,
+      "changeId": "change-2-9040d3aa8c",
+      "at": "2026-12-18T18:28:49.004Z",
+      "source": [
+        "code-index",
+        "tracked-flow"
+      ],
+      "files": [
+        "src/service/audit.ts",
+        "src/service/order-service.ts"
+      ],
+      "diagramCount": 7,
+      "charts": [
+        {
+          "id": "functional-architecture",
+          "title": "功能架构图",
+          "type": "architecture",
+          "beforeDigest": "185dc64730c701ca1854e470fb4e3c620a176cd2a056d4b2ec8ac710cb585805",
+          "afterDigest": "3cd6490c2d16d39d77c238393994bb8f546f77728a178928f95f3d4c4e5e4aba",
+          "added": 0,
+          "removed": 0,
+          "modified": 1,
+          "changes": [
+            {
+              "collection": "组件",
+              "addedCount": 0,
+              "removedCount": 0,
+              "modifiedCount": 1,
+              "truncated": 0
+            }
+          ]
+        },
+        {
+          "id": "local-sequence",
+          "title": "局部时序图",
+          "type": "sequence",
+          "beforeDigest": "da4c54c64feeb79e2588a10fb211f0428cc45973d7d66ea1f2a7ca67c2ef67cd",
+          "afterDigest": "422cc1c58ab5eb31d4706cfafb7e0e44cfd9e99c8225df8c8a031f3d806dc351",
+          "added": 2,
+          "removed": 0,
+          "modified": 0,
+          "changes": [
+            {
+              "collection": "参与者",
+              "addedCount": 1,
+              "removedCount": 0,
+              "modifiedCount": 0,
+              "truncated": 0
+            },
+            {
+              "collection": "消息",
+              "addedCount": 1,
+              "removedCount": 0,
+              "modifiedCount": 0,
+              "truncated": 0
+            }
+          ]
+        },
+        {
+          "id": "dependency-3d",
+          "title": "整体代码 3D 依赖图",
+          "type": "custom-3d",
+          "beforeDigest": "5e47e279e79690f8b5672d1716cd618c88b687b86d8aa80f9c3464794e5320a4",
+          "afterDigest": "20dfafccc4f3ab3058bc73efd9259e1d8036cc898ff36c9553817689d1fb65f6",
+          "added": 4,
+          "removed": 0,
+          "modified": 4,
+          "changes": [
+            {
+              "collection": "模块",
+              "addedCount": 0,
+              "removedCount": 0,
+              "modifiedCount": 1,
+              "truncated": 0
+            },
+            {
+              "collection": "文件映射",
+              "addedCount": 1,
+              "removedCount": 0,
+              "modifiedCount": 0,
+              "truncated": 0
+            },
+            {
+              "collection": "文件",
+              "addedCount": 1,
+              "removedCount": 0,
+              "modifiedCount": 1,
+              "truncated": 0
+            },
+            {
+              "collection": "导入关系",
+              "addedCount": 1,
+              "removedCount": 0,
+              "modifiedCount": 0,
+              "truncated": 0
+            },
+            {
+              "collection": "函数",
+              "addedCount": 1,
+              "removedCount": 0,
+              "modifiedCount": 2,
+              "truncated": 0
+            }
+          ]
+        },
+        {
+          "id": "galaxy-3d",
+          "title": "星系知识图谱 3D",
+          "type": "galaxy-3d",
+          "beforeDigest": "3bfec4564affabe4fbcb0a80a25305211da3a58c8910239c078135479ea802eb",
+          "afterDigest": "00daa0a6c4528bc20f86554f120adf317bfcf2e304c8b58ba8dc0a935077ee7b",
+          "added": 1,
+          "removed": 0,
+          "modified": 9,
+          "changes": [
+            {
+              "collection": "星系",
+              "addedCount": 0,
+              "removedCount": 0,
+              "modifiedCount": 3,
+              "truncated": 0
+            },
+            {
+              "collection": "星团",
+              "addedCount": 0,
+              "removedCount": 0,
+              "modifiedCount": 3,
+              "truncated": 0
+            },
+            {
+              "collection": "恒星系",
+              "addedCount": 1,
+              "removedCount": 0,
+              "modifiedCount": 2,
+              "truncated": 0
+            },
+            {
+              "collection": "图表信息",
+              "addedCount": 0,
+              "removedCount": 0,
+              "modifiedCount": 1,
+              "truncated": 0
+            }
+          ]
+        },
+        {
+          "id": "file-tree",
+          "title": "源码目录概览",
+          "type": "tree",
+          "beforeDigest": "5bb0a81dcba49ad6d44e79642406c475e84c137f0382f32bba833fda545bd722",
+          "afterDigest": "61c83646e1be87b714f6551d92c2aaa19441f60e28468b7d3d793d523594dd15",
+          "added": 2,
+          "removed": 0,
+          "modified": 3,
+          "changes": [
+            {
+              "collection": "节点",
+              "addedCount": 2,
+              "removedCount": 0,
+              "modifiedCount": 3,
+              "truncated": 0
+            }
+          ]
+        },
+        {
+          "id": "custom-checkout-tracked",
+          "title": "用户结账（登记的真实流程）",
+          "type": "sequence",
+          "beforeDigest": "57befac5b31befe74b58fb50877b43b3de03521022826024a0e21eed8253cd80",
+          "afterDigest": "61007280cc0d2fb1aa822e21c6ebd9f965fa1dd36f437552cb20b12c2f93be03",
+          "added": 2,
+          "removed": 0,
+          "modified": 0,
+          "changes": [
+            {
+              "collection": "参与者",
+              "addedCount": 1,
+              "removedCount": 0,
+              "modifiedCount": 0,
+              "truncated": 0
+            },
+            {
+              "collection": "消息",
+              "addedCount": 1,
+              "removedCount": 0,
+              "modifiedCount": 0,
+              "truncated": 0
+            }
+          ]
+        },
+        {
+          "id": "celesketch-3d",
+          "title": "空间架构工作台 3D",
+          "type": "celesketch-3d",
+          "beforeDigest": "69a57a0fb9000ddd53314fd342cd9bb852318318d555db761364d4963ad6f4f6",
+          "afterDigest": "0c0865fcc32bc9fafedeff06548695977c199e58a4f8681f052e87e9e5ca9748",
+          "added": 0,
+          "removed": 0,
+          "modified": 1,
+          "changes": [
+            {
+              "collection": "图表信息",
+              "addedCount": 0,
+              "removedCount": 0,
+              "modifiedCount": 1,
+              "truncated": 0
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "event": "authored",
+    "data": {
+      "action": "updated",
+      "diagram": {
+        "id": "checkout-tracked",
+        "type": "sequence",
+        "title": "用户结账（登记的真实流程）",
+        "file": "checkout-tracked.json",
+        "visible": true,
+        "mode": "tracked",
+        "status": "代码追踪",
+        "digest": "61007280cc0d2fb1aa822e21c6ebd9f965fa1dd36f437552cb20b12c2f93be03",
+        "scope": [
+          "src/data/order-repository.ts",
+          "src/service/audit.ts",
+          "src/service/order-service.ts",
+          "src/service/pricing.ts",
+          "src/ui/checkout.ts"
+        ],
+        "flowDigest": "1f2264a8f7e329f89430f0297271c39db599977702662b1dc48a7277c66d200a",
+        "updatedAt": "2026-12-18T18:29:19.770Z"
+      }
+    }
+  },
+  {
+    "event": "authored",
+    "data": {
+      "action": "review-pending",
+      "diagram": {
+        "id": "checkout-tracked",
+        "type": "sequence",
+        "title": "用户结账（登记的真实流程）",
+        "file": "checkout-tracked.json",
+        "visible": true,
+        "mode": "tracked",
+        "status": "代码追踪 · 待语义复核",
+        "digest": "61007280cc0d2fb1aa822e21c6ebd9f965fa1dd36f437552cb20b12c2f93be03",
+        "scope": [
+          "src/data/order-repository.ts",
+          "src/service/audit.ts",
+          "src/service/order-service.ts",
+          "src/service/pricing.ts",
+          "src/ui/checkout.ts"
+        ],
+        "flowDigest": "1f2264a8f7e329f89430f0297271c39db599977702662b1dc48a7277c66d200a",
+        "updatedAt": "2026-12-18T18:29:19.770Z",
+        "review": {
+          "status": "pending",
+          "changeId": "change-2-9040d3aa8c",
+          "sequence": 2,
+          "detectedAt": "2026-12-18T18:28:49.004Z",
+          "reason": "tracked-source-semantic-change",
+          "files": [
+            {
+              "path": "src/service/audit.ts",
+              "kind": "added",
+              "beforeDigest": null,
+              "afterDigest": "70297f7db8db0265efff938e330c65e07ba34ec9a1e0e21b8b6c11570aee4022",
+              "functionsAdded": [
+                {
+                  "file": "src/service/audit.ts",
+                  "name": "recordAudit",
+                  "line": 1,
+                  "endLine": 3,
+                  "nesting": 0,
+                  "fingerprint": "bc5b73982c23e6a9fc3d21ff48674ad7bb7a58ee75d800e9086700a7006020db"
+                }
+              ],
+              "functionsRemoved": [],
+              "functionsModified": [],
+              "importsAdded": [],
+              "importsRemoved": [],
+              "topCallsAdded": [],
+              "topCallsRemoved": [],
+              "syntaxChanged": true,
+              "meaningful": true
+            },
+            {
+              "path": "src/service/order-service.ts",
+              "kind": "modified",
+              "beforeDigest": "674513b1ca928e4e2bc9e7cf605b2fc2cb124703b8cba5e8289a0ca4e84f1e90",
+              "afterDigest": "1d19191b984bc3eaaf6d92cb923b7bf6fe03d7d296e91aec4797b5b5ca58c960",
+              "functionsAdded": [],
+              "functionsRemoved": [],
+              "functionsModified": [
+                {
+                  "before": {
+                    "file": "src/service/order-service.ts",
+                    "name": "createOrder",
+                    "line": 4,
+                    "endLine": 8,
+                    "nesting": 0,
+                    "fingerprint": "e7e425a0e81e488b4a492a362846d4a2da2084a65797e17f6397e0713bbbe480"
+                  },
+                  "after": {
+                    "file": "src/service/order-service.ts",
+                    "name": "createOrder",
+                    "line": 5,
+                    "endLine": 10,
+                    "nesting": 0,
+                    "fingerprint": "d37525e01b3f911e419971807ce27815fb2f000654d787b385938dd3573f15c1"
+                  }
+                }
+              ],
+              "importsAdded": [
+                {
+                  "file": "src/service/order-service.ts",
+                  "specifier": "./audit.js",
+                  "kind": "static",
+                  "bindings": [
+                    {
+                      "local": "recordAudit",
+                      "original": "recordAudit"
+                    }
+                  ]
+                }
+              ],
+              "importsRemoved": [],
+              "topCallsAdded": [],
+              "topCallsRemoved": [],
+              "syntaxChanged": true,
+              "meaningful": true
+            }
+          ],
+          "sourceDigests": {
+            "src/service/audit.ts": "70297f7db8db0265efff938e330c65e07ba34ec9a1e0e21b8b6c11570aee4022",
+            "src/service/order-service.ts": "1d19191b984bc3eaaf6d92cb923b7bf6fe03d7d296e91aec4797b5b5ca58c960"
+          },
+          "events": [
+            {
+              "changeId": "change-2-9040d3aa8c",
+              "sequence": 2,
+              "detectedAt": "2026-12-18T18:28:49.004Z",
+              "files": [
+                {
+                  "path": "src/service/audit.ts",
+                  "kind": "added",
+                  "beforeDigest": null,
+                  "afterDigest": "70297f7db8db0265efff938e330c65e07ba34ec9a1e0e21b8b6c11570aee4022",
+                  "functionsAdded": [
+                    {
+                      "file": "src/service/audit.ts",
+                      "name": "recordAudit",
+                      "line": 1,
+                      "endLine": 3,
+                      "nesting": 0,
+                      "fingerprint": "bc5b73982c23e6a9fc3d21ff48674ad7bb7a58ee75d800e9086700a7006020db"
+                    }
+                  ],
+                  "functionsRemoved": [],
+                  "functionsModified": [],
+                  "importsAdded": [],
+                  "importsRemoved": [],
+                  "topCallsAdded": [],
+                  "topCallsRemoved": [],
+                  "syntaxChanged": true,
+                  "meaningful": true
+                },
+                {
+                  "path": "src/service/order-service.ts",
+                  "kind": "modified",
+                  "beforeDigest": "674513b1ca928e4e2bc9e7cf605b2fc2cb124703b8cba5e8289a0ca4e84f1e90",
+                  "afterDigest": "1d19191b984bc3eaaf6d92cb923b7bf6fe03d7d296e91aec4797b5b5ca58c960",
+                  "functionsAdded": [],
+                  "functionsRemoved": [],
+                  "functionsModified": [
+                    {
+                      "before": {
+                        "file": "src/service/order-service.ts",
+                        "name": "createOrder",
+                        "line": 4,
+                        "endLine": 8,
+                        "nesting": 0,
+                        "fingerprint": "e7e425a0e81e488b4a492a362846d4a2da2084a65797e17f6397e0713bbbe480"
+                      },
+                      "after": {
+                        "file": "src/service/order-service.ts",
+                        "name": "createOrder",
+                        "line": 5,
+                        "endLine": 10,
+                        "nesting": 0,
+                        "fingerprint": "d37525e01b3f911e419971807ce27815fb2f000654d787b385938dd3573f15c1"
+                      }
+                    }
+                  ],
+                  "importsAdded": [
+                    {
+                      "file": "src/service/order-service.ts",
+                      "specifier": "./audit.js",
+                      "kind": "static",
+                      "bindings": [
+                        {
+                          "local": "recordAudit",
+                          "original": "recordAudit"
+                        }
+                      ]
+                    }
+                  ],
+                  "importsRemoved": [],
+                  "topCallsAdded": [],
+                  "topCallsRemoved": [],
+                  "syntaxChanged": true,
+                  "meaningful": true
+                }
+              ],
+              "sourceDigests": {
+                "src/service/audit.ts": "70297f7db8db0265efff938e330c65e07ba34ec9a1e0e21b8b6c11570aee4022",
+                "src/service/order-service.ts": "1d19191b984bc3eaaf6d92cb923b7bf6fe03d7d296e91aec4797b5b5ca58c960"
+              }
+            }
+          ],
+          "trust": "deterministic-change-evidence; semantic-meaning-unverified"
+        }
+      },
+      "review": {
+        "status": "pending",
+        "changeId": "change-2-9040d3aa8c",
+        "sequence": 2,
+        "detectedAt": "2026-12-18T18:28:49.004Z",
+        "reason": "tracked-source-semantic-change",
+        "files": [
+          {
+            "path": "src/service/audit.ts",
+            "kind": "added",
+            "beforeDigest": null,
+            "afterDigest": "70297f7db8db0265efff938e330c65e07ba34ec9a1e0e21b8b6c11570aee4022",
+            "functionsAdded": [
+              {
+                "file": "src/service/audit.ts",
+                "name": "recordAudit",
+                "line": 1,
+                "endLine": 3,
+                "nesting": 0,
+                "fingerprint": "bc5b73982c23e6a9fc3d21ff48674ad7bb7a58ee75d800e9086700a7006020db"
+              }
+            ],
+            "functionsRemoved": [],
+            "functionsModified": [],
+            "importsAdded": [],
+            "importsRemoved": [],
+            "topCallsAdded": [],
+            "topCallsRemoved": [],
+            "syntaxChanged": true,
+            "meaningful": true
+          },
+          {
+            "path": "src/service/order-service.ts",
+            "kind": "modified",
+            "beforeDigest": "674513b1ca928e4e2bc9e7cf605b2fc2cb124703b8cba5e8289a0ca4e84f1e90",
+            "afterDigest": "1d19191b984bc3eaaf6d92cb923b7bf6fe03d7d296e91aec4797b5b5ca58c960",
+            "functionsAdded": [],
+            "functionsRemoved": [],
+            "functionsModified": [
+              {
+                "before": {
+                  "file": "src/service/order-service.ts",
+                  "name": "createOrder",
+                  "line": 4,
+                  "endLine": 8,
+                  "nesting": 0,
+                  "fingerprint": "e7e425a0e81e488b4a492a362846d4a2da2084a65797e17f6397e0713bbbe480"
+                },
+                "after": {
+                  "file": "src/service/order-service.ts",
+                  "name": "createOrder",
+                  "line": 5,
+                  "endLine": 10,
+                  "nesting": 0,
+                  "fingerprint": "d37525e01b3f911e419971807ce27815fb2f000654d787b385938dd3573f15c1"
+                }
+              }
+            ],
+            "importsAdded": [
+              {
+                "file": "src/service/order-service.ts",
+                "specifier": "./audit.js",
+                "kind": "static",
+                "bindings": [
+                  {
+                    "local": "recordAudit",
+                    "original": "recordAudit"
+                  }
+                ]
+              }
+            ],
+            "importsRemoved": [],
+            "topCallsAdded": [],
+            "topCallsRemoved": [],
+            "syntaxChanged": true,
+            "meaningful": true
+          }
+        ],
+        "sourceDigests": {
+          "src/service/audit.ts": "70297f7db8db0265efff938e330c65e07ba34ec9a1e0e21b8b6c11570aee4022",
+          "src/service/order-service.ts": "1d19191b984bc3eaaf6d92cb923b7bf6fe03d7d296e91aec4797b5b5ca58c960"
+        },
+        "events": [
+          {
+            "changeId": "change-2-9040d3aa8c",
+            "sequence": 2,
+            "detectedAt": "2026-12-18T18:28:49.004Z",
+            "files": [
+              {
+                "path": "src/service/audit.ts",
+                "kind": "added",
+                "beforeDigest": null,
+                "afterDigest": "70297f7db8db0265efff938e330c65e07ba34ec9a1e0e21b8b6c11570aee4022",
+                "functionsAdded": [
+                  {
+                    "file": "src/service/audit.ts",
+                    "name": "recordAudit",
+                    "line": 1,
+                    "endLine": 3,
+                    "nesting": 0,
+                    "fingerprint": "bc5b73982c23e6a9fc3d21ff48674ad7bb7a58ee75d800e9086700a7006020db"
+                  }
+                ],
+                "functionsRemoved": [],
+                "functionsModified": [],
+                "importsAdded": [],
+                "importsRemoved": [],
+                "topCallsAdded": [],
+                "topCallsRemoved": [],
+                "syntaxChanged": true,
+                "meaningful": true
+              },
+              {
+                "path": "src/service/order-service.ts",
+                "kind": "modified",
+                "beforeDigest": "674513b1ca928e4e2bc9e7cf605b2fc2cb124703b8cba5e8289a0ca4e84f1e90",
+                "afterDigest": "1d19191b984bc3eaaf6d92cb923b7bf6fe03d7d296e91aec4797b5b5ca58c960",
+                "functionsAdded": [],
+                "functionsRemoved": [],
+                "functionsModified": [
+                  {
+                    "before": {
+                      "file": "src/service/order-service.ts",
+                      "name": "createOrder",
+                      "line": 4,
+                      "endLine": 8,
+                      "nesting": 0,
+                      "fingerprint": "e7e425a0e81e488b4a492a362846d4a2da2084a65797e17f6397e0713bbbe480"
+                    },
+                    "after": {
+                      "file": "src/service/order-service.ts",
+                      "name": "createOrder",
+                      "line": 5,
+                      "endLine": 10,
+                      "nesting": 0,
+                      "fingerprint": "d37525e01b3f911e419971807ce27815fb2f000654d787b385938dd3573f15c1"
+                    }
+                  }
+                ],
+                "importsAdded": [
+                  {
+                    "file": "src/service/order-service.ts",
+                    "specifier": "./audit.js",
+                    "kind": "static",
+                    "bindings": [
+                      {
+                        "local": "recordAudit",
+                        "original": "recordAudit"
+                      }
+                    ]
+                  }
+                ],
+                "importsRemoved": [],
+                "topCallsAdded": [],
+                "topCallsRemoved": [],
+                "syntaxChanged": true,
+                "meaningful": true
+              }
+            ],
+            "sourceDigests": {
+              "src/service/audit.ts": "70297f7db8db0265efff938e330c65e07ba34ec9a1e0e21b8b6c11570aee4022",
+              "src/service/order-service.ts": "1d19191b984bc3eaaf6d92cb923b7bf6fe03d7d296e91aec4797b5b5ca58c960"
+            }
+          }
+        ],
+        "trust": "deterministic-change-evidence; semantic-meaning-unverified"
+      }
+    }
+  },
+  {
+    "event": "explain",
+    "data": {
+      "oneLiner": "本仓库为 JS/TS 项目（共 5 个源码文件、3 个模块），核心枢纽模块为 src-service（3 文件，入度 1 / 出度 1），最强跨模块依赖为 src-service → src-data（权重 1），当前分支追踪「结账系统分支规格」，当前依赖结构整体健康。",
+      "summary": {
+        "files": 5,
+        "modules": 3,
+        "diagnostics": {
+          "errors": 0,
+          "warnings": 0,
+          "info": 0,
+          "suppressed": 0
+        },
+        "rulesEvaluated": [
+          "coupling/import-cycle",
+          "coupling/cycle",
+          "coupling/hub",
+          "coupling/concentration",
+          "coupling/internal-leak",
+          "complexity/function"
+        ],
+        "drift": {
+          "total": 0,
+          "grace": 0,
+          "alert": 0,
+          "deferred": 0,
+          "resolved": 0
+        }
+      }
+    }
+  }
+]

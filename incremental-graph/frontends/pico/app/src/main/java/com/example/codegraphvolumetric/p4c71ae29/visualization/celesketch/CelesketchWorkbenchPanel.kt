@@ -27,7 +27,23 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.codegraphvolumetric.p4c71ae29.CenterMainSurface
+import com.example.codegraphvolumetric.p4c71ae29.DiagramSurface
+import com.example.codegraphvolumetric.p4c71ae29.PANEL_ID_LEFT
+import com.example.codegraphvolumetric.p4c71ae29.PANEL_ID_MAIN
+import com.example.codegraphvolumetric.p4c71ae29.PANEL_ID_RIGHT
+import com.example.codegraphvolumetric.p4c71ae29.PANEL_ID_SUBBAR
+import com.example.codegraphvolumetric.p4c71ae29.PANEL_SIZE_LEFT
+import com.example.codegraphvolumetric.p4c71ae29.PANEL_SIZE_MAIN
+import com.example.codegraphvolumetric.p4c71ae29.PANEL_SIZE_RIGHT
+import com.example.codegraphvolumetric.p4c71ae29.PANEL_SIZE_SUBBAR
+import com.example.codegraphvolumetric.p4c71ae29.WORKSPACE_PANEL_POSES
+import com.example.codegraphvolumetric.p4c71ae29.WorkspacePanelFrame
+import com.example.codegraphvolumetric.p4c71ae29.applyWorkspacePanelTransform
 import com.example.codegraphvolumetric.p4c71ae29.connection.PicoDiagramRepository
+import com.example.codegraphvolumetric.p4c71ae29.content.WorkbenchView
+import com.pico.spatial.core.ecs.Entity
+import com.pico.spatial.ui.design.Chip
 import com.pico.spatial.ui.design.Button
 import com.pico.spatial.ui.design.PicoTheme
 import com.pico.spatial.ui.design.Text
@@ -55,7 +71,15 @@ private val GlassPill = Color(0xAA060C16)
  * with bundled asset fallback and live SSE incremental sync.
  */
 @Composable
-fun CelesketchWorkbenchPanel(modifier: Modifier = Modifier) {
+fun CelesketchWorkbenchPanel(
+    deskOffsetMeters: Float = 0f,
+    selectedView: WorkbenchView = WorkbenchView.Sketch,
+    onSelectView: (WorkbenchView) -> Unit = {},
+    onLowerDesk: () -> Unit = {},
+    onRaiseDesk: () -> Unit = {},
+    onResetAll: () -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val bundledJson = remember(context) {
@@ -70,6 +94,7 @@ fun CelesketchWorkbenchPanel(modifier: Modifier = Modifier) {
     var selectedId by remember { mutableStateOf<String?>(null) }
     var transitioning by remember { mutableStateOf(false) }
     var renderedScene by remember { mutableStateOf<RenderedSpatialScene?>(null) }
+    val workspacePanelEntities = remember { mutableMapOf<String, Entity>() }
 
     val document = remember(documentJson) { parseGraphDocument(JSONObject(documentJson)) }
     val precomputedWorlds = remember(document) {
@@ -201,12 +226,80 @@ fun CelesketchWorkbenchPanel(modifier: Modifier = Modifier) {
                         renderedScene?.zoomBy(scale.scaleValue)
                     }
                 },
-            initial = { content, _ ->
+            initial = { content, attachments ->
                 renderedScene = buildSpatialScene(
                     content = content,
                     scene = projectedScene,
                     transition = SceneTransition.INITIAL,
                 ) { id -> onComponentTap.value(id) }
+                workspacePanelEntities.clear()
+                WORKSPACE_PANEL_POSES.forEach { pose ->
+                    attachments.entity(pose.id)?.let { panel ->
+                        applyWorkspacePanelTransform(panel, pose, deskOffsetMeters)
+                        content.addEntity(panel)
+                        workspacePanelEntities[pose.id] = panel
+                    }
+                }
+            },
+            update = { _, _ ->
+                WORKSPACE_PANEL_POSES.forEach { pose ->
+                    workspacePanelEntities[pose.id]?.let { panel ->
+                        if (panel.valid) applyWorkspacePanelTransform(panel, pose, deskOffsetMeters)
+                    }
+                }
+            },
+            attachments = {
+                AttachmentPanel(id = PANEL_ID_MAIN, size = PANEL_SIZE_MAIN) {
+                    CenterMainSurface()
+                }
+                AttachmentPanel(id = PANEL_ID_LEFT, size = PANEL_SIZE_LEFT) {
+                    DiagramSurface("file-tree")
+                }
+                AttachmentPanel(id = PANEL_ID_RIGHT, size = PANEL_SIZE_RIGHT) {
+                    DiagramSurface("local-sequence")
+                }
+                AttachmentPanel(id = PANEL_ID_SUBBAR, size = PANEL_SIZE_SUBBAR) {
+                    WorkspacePanelFrame {
+                        Row(
+                            modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                        ) {
+                            WorkbenchView.entries.forEach { view ->
+                                val active = selectedView == view
+                                Chip(
+                                    label = {
+                                        Text(
+                                            if (active) "● ${view.label}" else view.label,
+                                            color = if (active) Color(0xFF91FAFF) else Color(0xFFF3F7FF),
+                                        )
+                                    },
+                                    onClick = { onSelectView(view) },
+                                )
+                            }
+                            if (world != null) {
+                                Button(
+                                    enabled = !transitioning,
+                                    onClick = {
+                                        val path = document.componentPath(world!!)
+                                        navigateToWorld(path.dropLast(1).lastOrNull()?.id, drillIn = false)
+                                    },
+                                ) {
+                                    Text("‹ 返回上层", color = Paper, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                            Text(
+                                text = selectedComponent?.let { "$breadcrumb  ·  ${it.name}" } ?: breadcrumb,
+                                color = Paper,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                text = if (liveConnected) "● 实时同步" else "● 内置快照",
+                                color = if (liveConnected) LiveGreen else Muted,
+                            )
+                        }
+                    }
+                }
             },
         )
 

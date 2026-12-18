@@ -1,0 +1,220 @@
+{
+  "schema_version": 1,
+  "diagram_type": "tree",
+  "meta": {
+    "title": "源码目录概览",
+    "subtitle": "沿用 Archify 的精选式结构，展示关键目录与代码入口；全部文件名仍保存在本地索引中。",
+    "output": "file-tree.html",
+    "locale": "zh-CN",
+    "animation": "trace",
+    "quality_profile": "standard"
+  },
+  "layout": {
+    "direction": "down"
+  },
+  "nodes": [
+    {
+      "id": "root",
+      "label": "archify 源码",
+      "sublabel": "635 个文件 · 16 个顶层目录"
+    },
+    {
+      "id": "dir-8bf729ffe074caee",
+      "label": "assets/",
+      "parent": "root",
+      "sublabel": "2 个文件 · 0 个子目录 · 界面资源"
+    },
+    {
+      "id": "dir-51a1f05af85e342e",
+      "label": "bin/",
+      "parent": "root",
+      "sublabel": "33 个文件 · 1 个子目录 · 命令行入口"
+    },
+    {
+      "id": "dir-f9423698349810bc",
+      "label": "cli/",
+      "parent": "dir-51a1f05af85e342e",
+      "sublabel": "14 个文件 · 0 个子目录 · 命令行模块"
+    },
+    {
+      "id": "dir-369d4bcd21fef18d",
+      "label": "brand-marks/",
+      "parent": "root",
+      "sublabel": "2 个文件 · 0 个子目录 · 品牌资源"
+    },
+    {
+      "id": "dir-4f4a9410ffcdf895",
+      "label": "delta/",
+      "parent": "root",
+      "sublabel": "1 个文件 · 0 个子目录 · 增量变更"
+    },
+    {
+      "id": "dir-c590b3c924c35c2f",
+      "label": "examples/",
+      "parent": "root",
+      "sublabel": "41 个文件 · 1 个子目录 · 图表示例"
+    },
+    {
+      "id": "dir-0cb1dd1d18fda2b6",
+      "label": "explainer/",
+      "parent": "root",
+      "sublabel": "18 个文件 · 0 个子目录 · 图表解说"
+    },
+    {
+      "id": "dir-62bc7cacc929f0e9",
+      "label": "locales/",
+      "parent": "root",
+      "sublabel": "10 个文件 · 0 个子目录 · 界面语言"
+    },
+    {
+      "id": "dir-d58efc4ec1ab2985",
+      "label": "migrations/",
+      "parent": "root",
+      "sublabel": "1 个文件 · 0 个子目录 · 格式迁移"
+    },
+    {
+      "id": "dir-fbc6c1d4c3b6db8f",
+      "label": "modules/",
+      "parent": "root",
+      "sublabel": "341 个文件 · 65 个子目录 · 分析与索引"
+    },
+    {
+      "id": "dir-97e2ecc1b92b21d9",
+      "label": "code-analysis/",
+      "parent": "dir-fbc6c1d4c3b6db8f",
+      "sublabel": "341 个文件 · 64 个子目录"
+    },
+    {
+      "id": "dir-aaea8ea8d1740a06",
+      "label": "evaluate/",
+      "parent": "dir-97e2ecc1b92b21d9",
+      "sublabel": "13 个文件 · 5 个子目录"
+    },
+    {
+      "id": "dir-1a802b604cb5e747",
+      "label": "extract/",
+      "parent": "dir-97e2ecc1b92b21d9",
+      "sublabel": "68 个文件 · 13 个子目录"
+    },
+    {
+      "id": "dir-a818dfe342fb12da",
+      "label": "lib/",
+      "parent": "dir-97e2ecc1b92b21d9",
+      "sublabel": "27 个文件 · 0 个子目录 · 共享库"
+    },
+    {
+      "id": "dir-e0127a88e77b725d",
+      "label": "overlay/",
+      "parent": "dir-97e2ecc1b92b21d9",
+      "sublabel": "22 个文件 · 1 个子目录"
+    },
+    {
+      "id": "dir-0510eddd78110203",
+      "label": "pr/",
+      "parent": "root",
+      "sublabel": "11 个文件 · 0 个子目录 · 仓库检视工具"
+    },
+    {
+      "id": "dir-63b8bd59a482879a",
+      "label": "recipes/",
+      "parent": "root",
+      "sublabel": "1 个文件 · 0 个子目录 · 分析规则"
+    },
+    {
+      "id": "dir-07a0b0962107485c",
+      "label": "references/",
+      "parent": "root",
+      "sublabel": "11 个文件 · 0 个子目录 · 规则与参考资料"
+    },
+    {
+      "id": "dir-b36d435b647af982",
+      "label": "renderers/",
+      "parent": "root",
+      "sublabel": "110 个文件 · 12 个子目录 · 交互图表渲染器"
+    },
+    {
+      "id": "dir-211826b2f25f4f6d",
+      "label": "architecture/",
+      "parent": "dir-b36d435b647af982",
+      "sublabel": "25 个文件 · 0 个子目录"
+    },
+    {
+      "id": "dir-81f95838031d5554",
+      "label": "dataflow/",
+      "parent": "dir-b36d435b647af982",
+      "sublabel": "13 个文件 · 0 个子目录"
+    },
+    {
+      "id": "dir-5ff80141eafcc84f",
+      "label": "shared/",
+      "parent": "dir-b36d435b647af982",
+      "sublabel": "41 个文件 · 0 个子目录"
+    },
+    {
+      "id": "dir-1eebc7aa44d5a41a",
+      "label": "workflow/",
+      "parent": "dir-b36d435b647af982",
+      "sublabel": "11 个文件 · 0 个子目录"
+    },
+    {
+      "id": "dir-fd70ea1de98fdcb2",
+      "label": "schemas/",
+      "parent": "root",
+      "sublabel": "15 个文件 · 0 个子目录 · 图表数据规范"
+    },
+    {
+      "id": "dir-8c5967fd8486f344",
+      "label": "scripts/",
+      "parent": "root",
+      "sublabel": "7 个文件 · 0 个子目录 · 构建与验证"
+    },
+    {
+      "id": "dir-c478361e6869af25",
+      "label": "story/",
+      "parent": "root",
+      "sublabel": "23 个文件 · 0 个子目录 · 可视化讲解"
+    },
+    {
+      "id": "file-bcb4051fae21e93a",
+      "label": "archify.mjs",
+      "parent": "dir-51a1f05af85e342e",
+      "sublabel": "bin/archify.mjs"
+    },
+    {
+      "id": "file-8e7d7cdef279e16b",
+      "label": "index.mjs",
+      "parent": "dir-aaea8ea8d1740a06",
+      "sublabel": "modules/code-analysis/evaluate/index.mjs"
+    },
+    {
+      "id": "file-78640f01693ac79f",
+      "label": "index.mjs",
+      "parent": "dir-1a802b604cb5e747",
+      "sublabel": "modules/code-analysis/extract/index.mjs"
+    },
+    {
+      "id": "file-cc1b640ffa6189f5",
+      "label": "cli.mjs",
+      "parent": "dir-0510eddd78110203",
+      "sublabel": "pr/cli.mjs"
+    },
+    {
+      "id": "file-12e8464a322db019",
+      "label": "render-architecture.mjs",
+      "parent": "dir-211826b2f25f4f6d",
+      "sublabel": "renderers/architecture/render-architecture.mjs"
+    },
+    {
+      "id": "file-7b48b53b7bac927e",
+      "label": "cli.mjs",
+      "parent": "dir-5ff80141eafcc84f",
+      "sublabel": "renderers/shared/cli.mjs"
+    },
+    {
+      "id": "file-a500b0a407d53690",
+      "label": "render-workflow.mjs",
+      "parent": "dir-1eebc7aa44d5a41a",
+      "sublabel": "renderers/workflow/render-workflow.mjs"
+    }
+  ]
+}

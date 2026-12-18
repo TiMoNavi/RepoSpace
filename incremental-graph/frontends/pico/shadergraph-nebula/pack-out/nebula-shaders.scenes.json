@@ -1,0 +1,290 @@
+{
+  "activeScenePath": "Sources/Scenes/NebulaMaterials.usda",
+  "detail": "full",
+  "scenes": [
+    {
+      "bundlePath": "Sources/Scenes/NebulaMaterials.usda",
+      "container": {
+        "appContainer": "WindowContainer",
+        "bounded": true,
+        "contentHost": "SpatialView",
+        "coordinateSystem": "right-handed, meters",
+        "editorType": "Plane",
+        "isDefault": false,
+        "showUISample": false,
+        "sizeDp": [
+          320,
+          180,
+          640
+        ],
+        "sizeMeters": [
+          0.25599998235702515,
+          0.14399999380111694,
+          0.5119999647140503
+        ],
+        "source": "editor-viewport-container-settings",
+        "spaceRequirement": "SharedSpace",
+        "unit": "DevicePoint",
+        "usageHint": "Use WindowContainer with SpatialView for bounded planar spatial content."
+      },
+      "entities": [
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "StarBillboard",
+          "parentPath": "Root",
+          "path": "Root/StarBillboard",
+          "resources": {
+            "materials": [
+              {
+                "path": "Scenes/NebulaMaterials/Root/StarBillboard",
+                "type": "SHADER_GRAPH"
+              }
+            ]
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "NebulaHazeBillboard",
+          "parentPath": "Root",
+          "path": "Root/NebulaHazeBillboard",
+          "resources": {
+            "materials": [
+              {
+                "path": "Scenes/NebulaMaterials/Root/NebulaHazeBillboard",
+                "type": "SHADER_GRAPH"
+              }
+            ]
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "StarBillboardHolder",
+          "parentPath": "Root",
+          "path": "Root/StarBillboardHolder",
+          "resources": {
+            "materials": [
+              {
+                "path": "Scenes/NebulaMaterials/Root/StarBillboard",
+                "type": "SHADER_GRAPH"
+              }
+            ]
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "name": "NebulaHazeHolder",
+          "parentPath": "Root",
+          "path": "Root/NebulaHazeHolder",
+          "resources": {
+            "materials": [
+              {
+                "path": "Scenes/NebulaMaterials/Root/NebulaHazeBillboard",
+                "type": "SHADER_GRAPH"
+              }
+            ]
+          },
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        }
+      ],
+      "entityCount": 4,
+      "guid": "ba446264-6242-41e2-9c60-5b060d0f70cc",
+      "hierarchy": [
+        {
+          "active": true,
+          "children": [],
+          "name": "StarBillboard",
+          "path": "Root/StarBillboard",
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "children": [],
+          "name": "NebulaHazeBillboard",
+          "path": "Root/NebulaHazeBillboard",
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "children": [],
+          "name": "StarBillboardHolder",
+          "path": "Root/StarBillboardHolder",
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "children": [],
+          "name": "NebulaHazeHolder",
+          "path": "Root/NebulaHazeHolder",
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        }
+      ],
+      "id": "scene:nebulamaterials:cdb8407e2d0a6be0",
+      "name": "NebulaMaterials",
+      "rootCount": 4,
+      "sourcePath": "Sources/Scenes/NebulaMaterials.usda",
+      "warnings": [],
+      "runtimeSceneKey": "Scenes/NebulaMaterials"
+    }
+  ],
+  "schemaVersion": "0.1",
+  "scope": "bundle_scenes",
+  "source": "pack_editor_bundle",
+  "sourceTool": "export_bundle_scene_manifest",
+  "warnings": [],
+  "runtimeSceneRoot": "Sources"
+}

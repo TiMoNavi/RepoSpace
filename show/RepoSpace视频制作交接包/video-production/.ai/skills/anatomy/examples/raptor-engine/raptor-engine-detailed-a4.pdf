@@ -1,0 +1,153 @@
+Raptor 2                                                                                                                                            AN-001
+                                                                                                        FULL-FLOW STAGED COMBUSTION
+
+                                                                                                                      HOW IT WORKS · 1 / 3
+
+           4                     1                                                                      How does a rocket engine work?
+                         C                    A
+                                                                                                        Two very cold liquids, liquid oxygen and methane,
+           5                     2                                                                      are pumped up to 300 bar. A little of each burns in
+                             10  3                                                                      two small preburners whose hot gas spins the
+                                                                                                        pumps. Then both hot gases meet in the main
+                                                                     7                                  chamber, and the bell nozzle turns that pressure into
+                                 6                                                                      230 tonnes of thrust.
+
+                                                     9                                                  230 tf                 300 bar
+
+                                                                                                        THRUST AT SEA LEVEL    MAIN CHAMBER PRESSURE
+
+                                                                                                        3.6 : 1                1,630 kg
+
+                                                                                                        OXYGEN TO METHANE, BY  DRY MASS
+                                                                                                        MASS
+                                                                                     B
+                                                                        8                               1.3 m
+
+                                                                                                        NOZZLE EXIT
+
+                                 11                                                                     PARTS
+
+CLOSE-UPS                                                                                               01 Gimbal and thrust puck
+                                                                                                                Carries 230 tf into the stand and lets the engine steer.
+
+                                                                                                        02 Oxygen turbopump
+                                                                                                                Spun by oxygen-rich gas; raises the oxygen to
+                                                                                                                chamber pressure.
+
+                                                                                                        03 Oxygen-rich preburner
+                                                                                                                All the oxygen, a little methane: hot gas for the oxygen
+                                                                                                                turbine.
+
+                                                                                                        04 Oxygen duct and main valve
+                                                                                                                Carries liquid oxygen from the pump to the preburner.
+
+                                                                                                        05 Engine controller and harness
+                                                                                                                Opens the valves, reads the sensors, runs the start.
+
+                                                                                                        06 Injector and main chamber
+                                                                                                                Both hot gases meet and burn at 300 bar. No igniter of
+                                                                                                                its own.
+
+                                                                                                        07 Hot-gas manifold
+                                                                                                                Brings the fuel-rich gas round to the injector.
+
+                                                                                                        08 Methane turbopump and fuel-rich preburner
+                                                                                                                All the methane, a little oxygen: hot gas for the
+                                                                                                                methane turbine.
+
+                                                                                                        09 Downcomer and main fuel valve
+                                                                                                                Sends methane down to the nozzle's cooling jacket.
+
+                                                                                                        10 Plumbing
+                                                                                                                Sense lines into a block, plus feed, purge and igniter
+                                                                                                                lines.
+
+                                                                                                        11 Nozzle
+                                                                                                                A 1.3 m bell, cooled by the methane running through its
+                                                                                                                wall.
+
+A Oxygen turbopump               B Methane side                         C Engine controller
+     Raises liquid oxygen to          The methane pump and                   Opens the valves in
+     chamber pressure, spun           its fuel-rich preburner                order, reads the sense
+     by the oxygen-rich gas           hang beside the engine;                lines and runs the start.
+     from the preburner under         all the methane passes
+     it.                              through them.
+
+ANATOMY                          EVERY DROP PASSES THROUGH A TURBINE BEFORE IT BURNS                                           A4 · 1 / 3
+How it works  01                    RAPTOR 2 · A4 · 2 / 3
+
+ANATOMY       Pumps raise the             02
+              pressure
+                                       Methane cools
+              Liquid oxygen at         the bell
+              −183 °C and methane
+              at −162 °C each get       Before it burns, the
+              their own turbopump:      methane runs down
+              oxygen on the centre      the downcomer and
+              line, methane on the      through the wall of
+              side.                     the nozzle, carrying
+                                        the heat away.
+
+              03                    04
+
+              Preburners spin       Hot gases meet
+              the pumps
+                                    Oxygen-rich gas from
+              All of the oxygen     above and fuel-rich
+              burns with a little   gas through the
+              methane, and all of   manifold burn
+              the methane with a    together at 300 bar.
+              little oxygen. Each   They arrive hot, so
+              hot gas drives one    nothing has to light
+              turbine.              them.
+
+              05                    WHY FULL FLOW?
+
+              Thrust                In most engines only part of the propellant drives the
+                                    turbines. In a full-flow engine every drop passes through
+              The bell turns the    one, so each turbine can run cooler for the same power,
+              pressure into speed,  and the two gases meet already hot, so the main
+              past the speed of     chamber needs no igniter.
+              sound. The load cell
+              above the gimbal
+              reads about 230 tf.
+
+              NOT TO SCALE          A4 · 2 / 3
+Assemblies                                                                                                                                RAPTOR 2 · A4 · 3 / 3
+
+4                                                                                                                                                                            8
+                                                     2                                                                                                 7
+                                                     3
+                                                                                                                                          9
+
+The oxygen side                                                        The methane side
+
+The oxygen turbopump sits on the centre line under the gimbal. All of  The methane turbopump and its fuel-rich preburner hang beside the
+the oxygen goes through it and then through the oxygen-rich            engine. The downcomer carries methane down to the nozzle's cooling
+preburner below, whose hot gas spins the pump's turbine.               jacket before it burns.
+
+PARTS 02 · 03 · 04                                                     PARTS 07 · 08 · 09
+
+                                                                                                                                       1
+
+                                                                                                                        5
+               6
+
+                                                                                                                                   10
+
+               11
+
+Chamber and nozzle                                                     Mount and controls
+
+The two hot gases meet at the injector and burn at 300 bar. The 1.3 m  The gimbal carries 230 tf into the stand and lets the engine steer. The
+bell turns that pressure into speed and thrust.                        controller opens the valves in order and reads the sense lines.
+
+PARTS 06 · 11                                                          PARTS 01 · 05 · 10
+
+SPECIFICATION      Cycle                                Full-flow staged combustion  Thrust                                               230 tf, sea level
+ANATOMY            Propellants                          LOX / methane                Exit                                                 1.3 m
+                   Mixture                              3.6 : 1                      Dry mass                                             1,630 kg
+                   Chamber                              300 bar
+
+                                                        NOT TO SCALE                                                                                                            A4 · 3 / 3
+

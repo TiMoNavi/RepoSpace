@@ -8,7 +8,10 @@ import com.pico.spatial.core.math.EulerAngles
 import com.pico.spatial.core.math.Vector3
 
 internal const val SHARED_WORKBENCH_RADIUS = 0.28f
-internal const val SHARED_WORKBENCH_TABLETOP_Y = -0.155f
+// Calibrated against RepoSpace_PICO's measured horizontal desk plane (Y ≈ -0.68 m, Z = -0.58 m)
+// inside the 3000x2200x1800 dp WorldScale.Fixed Volumetric container.
+internal const val SHARED_WORKBENCH_TABLETOP_Y = -0.680f
+internal const val SHARED_WORKBENCH_FORWARD_Z = 0.100f
 
 /**
  * Reuses Project 1's (`CelesketchWorkbenchVisuals`) dark-fog void hemisphere + radial tech tabletop
@@ -27,10 +30,18 @@ internal class SharedWorkbenchStage(
 ) {
     private var disposed = false
 
-    fun applyTransform(yawDeg: Float, pitchDeg: Float, zoom: Float) {
+    fun applyTransform(
+        yawDeg: Float,
+        pitchDeg: Float,
+        zoom: Float,
+        verticalOffsetMeters: Float = 0f,
+    ) {
         if (disposed) return
         val clampedZoom = zoom.coerceIn(0.62f, 1.65f)
         val clampedPitch = pitchDeg.coerceIn(-24f, 46f)
+        root.components.get<TransformComponent>()?.setPosition(
+            Vector3(0f, verticalOffsetMeters, SHARED_WORKBENCH_FORWARD_Z),
+        )
         scaleStage.components.get<TransformComponent>()?.apply {
             setPosition(Vector3(0f, pivotCenterY, 0f))
             setScaleVector(Vector3(clampedZoom))

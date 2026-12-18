@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "application": {
+    "package": "com.example.codegraphvolumetric.p4c71ae29",
+    "form": null,
+    "build": {
+      "type": "debug",
+      "note": "Only local build was verified; no PICO headset/device was provided for runtime sampling."
+    },
+    "evidence": [
+      {
+        "source": "D:\\VR\\PICO Space Pro\\Repo\\RepoSpace\\incremental-graph\\frontends\\pico\\app\\build\\outputs\\apk\\debug\\app-debug.apk",
+        "package": "com.example.codegraphvolumetric.p4c71ae29",
+        "form": null,
+        "declaration": null,
+        "reader": "aapt2"
+      }
+    ]
+  },
+  "scenario": {
+    "description": "Observe the PicoBlocks beacon hotbar with animated colored beacons",
+    "timingBasis": "Runtime scene observation requires a connected PICO headset.",
+    "plannedSeconds": null,
+    "timeoutSeconds": null
+  },
+  "device": {
+    "id": null,
+    "type": "unknown",
+    "evidence": null
+  },
+  "cli": "pico-cli",
+  "port": null,
+  "state": "not-started",
+  "collection": "NOT_RUN",
+  "limitations": [
+    "Debug build measured; debugging overhead may affect FPS and does not establish Release performance",
+    "Build note: Only local build was verified; no PICO headset/device was provided for runtime sampling.",
+    "Missing --form (unresolved from selected sources)"
+  ],
+  "artifacts": {
+    "session": "D:\\VR\\PICO Space Pro\\Repo\\RepoSpace\\incremental-graph\\frontends\\pico\\performance-check\\main-20261218-220543\\session.json",
+    "summary": "D:\\VR\\PICO Space Pro\\Repo\\RepoSpace\\incremental-graph\\frontends\\pico\\performance-check\\main-20261218-220543\\summary.md",
+    "report": "D:\\VR\\PICO Space Pro\\Repo\\RepoSpace\\incremental-graph\\frontends\\pico\\performance-check\\main-20261218-220543\\live.json"
+  },
+  "result": {
+    "status": "SKIPPED",
+    "metrics": {},
+    "coverage": {
+      "complete": false,
+      "notes": [
+        "Not sampled"
+      ]
+    }
+  }
+}

@@ -96,7 +96,9 @@ export function describeIdeal(plans, graph) {
     const mapped = mapIdealPlan(plan, mappingGraph);
     return {
       ...mapped,
-      components: mapped.components.map(component => ({ ...component, modules: component.modules })),
+      diagramKey: plan.diagramKey,
+      // The boxes and arrows themselves, so a client that cannot render Archify HTML (PICO, Android) can draw them.
+      diagram: plan.diagram,
       unmapped: mapped.unmapped.map(id => ({ id, ...(stats.get(id) || {}) })),
     };
   });

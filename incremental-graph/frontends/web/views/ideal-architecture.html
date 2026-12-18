@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>理想架构图</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--line:#253650;--muted:#9aafcd;--accent:#85c4ff}
+body{margin:0;height:100dvh;background:#0d192b;color:#e8effa;font:13px/1.5 system-ui,sans-serif;display:flex;flex-direction:column}
+[hidden]{display:none!important}
+button,select{font:inherit;color:inherit;cursor:pointer}
+button{border:0;background:none}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid var(--line)}
+select{max-width:min(100%,420px);padding:5px 10px;background:#15253d;border:1px solid #395476;border-radius:7px;font-weight:600}
+#summary,#message,small{color:var(--muted)}
+#original{margin-left:auto}
+#message{margin:auto;padding:20px;text-align:center}
+#retry{color:var(--accent);padding:8px}
+main{display:grid;grid-template-columns:minmax(0,1fr) clamp(280px,23vw,350px);flex:1;min-height:0}
+section{position:relative;background:#080f20}
+iframe{width:100%;height:100%;border:0;display:block;position:absolute}
+#loading{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:24px;color:var(--muted);background:#080f20}
+aside{border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+nav{display:flex;border-bottom:1px solid var(--line)}
+nav button{flex:1;padding:11px 0;color:var(--muted);border-bottom:2px solid transparent}
+nav button[aria-pressed=true]{color:var(--accent);border-color:currentColor;font-weight:600}
+#list{overflow:auto;scrollbar-width:thin;scrollbar-color:#344b69 transparent;padding:4px 10px 16px}
+h2{color:var(--muted);font-size:12px;font-weight:500;margin:14px 8px 4px}
+.row{display:flex;align-items:center;text-align:left;padding:8px;gap:8px;width:100%;border-radius:6px;overflow-wrap:anywhere}
+.row:hover{background:#172942}
+.row[aria-expanded=true]{background:#203d62;color:#e2f2ff}
+.count{margin-left:auto;color:#a7bddb;font-variant-numeric:tabular-nums}
+.red,.light_red{font-size:11px;white-space:nowrap;color:#ff878b}
+.light_red{color:#ffbfc3}
+.detail{margin:4px 8px 12px;padding-left:10px;border-left:2px solid #365e90;color:#b9cbe3;overflow-wrap:anywhere}
+p{margin:8px 0}
+.module{display:block;padding:8px 0;font:12px/1.6 ui-monospace,monospace;overflow-wrap:anywhere}
+.module+.module{border-top:1px solid var(--line)}
+@media(max-width:760px){
+  main{grid-template-columns:1fr;grid-template-rows:minmax(260px,56%) 1fr}
+  aside{border-left:0;border-top:1px solid var(--line)}
+  header{gap:6px 10px;padding:8px 10px;font-size:12px}
+  select{max-width:100%}
+}
+</style>
+</head>
+<body>
+<header hidden>
+  <select id="plan" aria-label="选择理想架构蓝图"></select>
+  <span id="summary"></span>
+  <a id="original" target="_blank" rel="noopener">打开原图 ↗</a>
+</header>
+<div id="message" role="status"><span>正在读取理想架构…</span><button id="retry" hidden>重试</button></div>
+<main hidden>
+  <section aria-label="蓝图画布">
+    <iframe title="Archify 理想架构图"></iframe>
+    <div id="loading" role="status">正在渲染蓝图…</div>
+  </section>
+  <aside aria-label="理想架构与模块映射">
+    <nav>
+      <button id="boxes" aria-pressed="true">方框映射</button>
+      <button id="outside" aria-pressed="false">蓝图外模块</button>
+    </nav>
+    <div id="list"></div>
+  </aside>
+</main>
+<script src="/connection/archify-client.js"></script>
+<script>
+const $ = selector => document.querySelector(selector);
+const picker = $('#plan'), list = $('#list'), frame = $('iframe');
+let plans = [], modules = {}, plan, selected = '', outside = false;
+let nodes = new Map();
+let request = 0;
+function element(tag, text, cls = '') {
+  const item = document.createElement(tag);
+  item.textContent = text;
+  item.className = cls;
+  return item;
+}
+function drift(box) {
+  const states = box.modules.map(id => modules[id]?.drift);
+  return states.includes('red') ? 'red' : states.includes('light_red') ? 'light_red' : '';
+}
+function moduleLink(id) {
+  const link = element('a', id + ' ↗', 'module');
+  link.href = ArchifyClient.apiUrl('/view/' + modules[id].drill);
+  link.target = '_blank';
+  link.rel = 'noopener';
+  link.title = '查看模块中的文件';
+  return link;
+}
+function drawList() {
+  const scroll = list.scrollTop;
+  $('#outside').setAttribute('aria-pressed', outside);
+  $('#boxes').setAttribute('aria-pressed', !outside);
+  list.replaceChildren();
+  if (outside) {
+    for (const mod of plan.unmapped) list.append(moduleLink(mod.id));
+    if (!plan.unmapped.length) list.append(element('p', '所有模块都已映射到这张蓝图。'));
+    return;
+  }
+  let domain;
+  for (const box of plan.components) {
+    if (domain !== box.domain) {
+      domain = box.domain;
+      list.append(element('h2', domain || '未分组'));
+    }
+    const row = element('button', box.label, 'row');
+    const state = drift(box);
+    if (state) row.append(element('span', state === 'red' ? '偏离' : '暂缓', state));
+    const count = element('span', box.modules.length, 'count');
+    count.title = '对应模块数';
+    row.append(count);
+    row.setAttribute('aria-expanded', selected === box.componentId);
+    row.onclick = () => {
+      const node = nodes.get(box.componentId);
+      if (node) node.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      else focusBox(selected === box.componentId ? '' : box.componentId);
+    };
+    list.append(row);
+    if (selected === box.componentId) {
+      const detail = element('div', '', 'detail');
+      if (box.sublabel) detail.append(element('small', box.sublabel));
+      if (box.explanation) detail.append(element('p', box.explanation));
+      if (!box.modules.length) detail.append(element('p', '尚未映射到代码模块'));
+      for (const id of box.modules) detail.append(moduleLink(id));
+      list.append(detail);
+    }
+  }
+  list.scrollTop = scroll;
+}
+function focusBox(id) {
+  const fromList = list.contains(document.activeElement);
+  selected = id;
+  if (id) outside = false;
+  drawList();
+  const row = list.querySelector('[aria-expanded=true]');
+  if (fromList) row?.focus({ preventScroll: true });
+  row?.scrollIntoView({ block: 'nearest' });
+  row?.nextElementSibling?.scrollIntoView({ block: 'nearest' });
+}
+$('#boxes').onclick = () => { outside = false; drawList(); };
+$('#outside').onclick = () => { outside = true; drawList(); };
+
+function tintNodes() {
+  for (const box of plan.components) {
+    const node = nodes.get(box.componentId);
+    if (node) node.dataset.drift = drift(box);
+  }
+}
+// Follow Archify's own focus changes, including keyboard navigation and search.
+frame.onload = () => {
+  const doc = frame.contentDocument;
+  if (!plan || !doc || doc.URL === 'about:blank') return;
+  if (new URL(doc.URL).searchParams.get('key') !== plan.diagramKey) return;
+  const svg = doc.querySelector('.diagram-container > svg');
+  if (!svg) {
+    $('#loading').textContent = '蓝图渲染失败，请检查图表格式和布局。仍可在映射列表中查看模块。';
+    return;
+  }
+  const style = doc.createElement('style');
+  style.textContent = `
+    .header,.toolbar,#focus-chip{display:none!important}
+    html[data-present] body{padding:0!important}
+    html[data-present] .container{height:100dvh!important}
+    .diagram-container{border:0!important;border-radius:0!important}
+    [data-drift=red] [data-animate=node]{stroke:#ff696e!important;fill:#601f31!important;stroke-width:3px!important}
+    [data-drift=light_red] [data-animate=node]{stroke:#ffbfc3!important;fill:#442331!important;stroke-width:3px!important;stroke-dasharray:6 3}
+  `;
+  doc.head.append(style);
+  nodes = new Map([...svg.querySelectorAll('[data-node-id]')].map(n => [n.dataset.nodeId, n]));
+  tintNodes();
+  const observer = new MutationObserver(() => {
+    const id = svg.querySelector('[data-focus-selected]')?.dataset.nodeId || '';
+    if (id !== selected) focusBox(id);
+  });
+  observer.observe(svg, { subtree: true, attributes: true, attributeFilter: ['data-focus-selected'] });
+  if (selected) nodes.get(selected)?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  $('#loading').hidden = true;
+};
+
+function showPlan(next) {
+  const changed = next.diagramKey !== plan?.diagramKey;
+  plan = next;
+  picker.value = plans.indexOf(plan);
+  const owned = new Set(plan.components.flatMap(box => box.modules));
+  $('#summary').textContent = plan.components.length + ' 个方框 · 已映射 ' + owned.size + ' 个模块';
+  $('#outside').textContent = '蓝图外模块 ' + plan.unmapped.length;
+  if (changed) {
+    selected = '';
+    outside = false;
+    nodes.clear();
+    list.scrollTop = 0;
+    $('#loading').textContent = '正在渲染蓝图…';
+    $('#loading').hidden = false;
+    $('#original').href = '/view/ideal-diagram.html?key=' + plan.diagramKey + '&theme=dark';
+    frame.src = $('#original').href + '&present=1';
+  }
+  tintNodes();
+  drawList();
+}
+picker.onchange = () => showPlan(plans[picker.value]);
+async function refresh() {
+  const serial = ++request;
+  try {
+    const result = await ArchifyClient.fetchJson('/api/ideal?details=1');
+    if (!result.ok) throw new Error();
+    if (serial !== request) return;
+    plans = result.data.plans;
+    modules = result.data.modules;
+    $('main').hidden = $('header').hidden = !plans.length;
+    $('#message').hidden = !!plans.length;
+    $('#retry').hidden = true;
+    if (!plans.length) {
+      plan = null;
+      nodes.clear();
+      frame.src = 'about:blank';
+      $('#message span').textContent = '暂无理想架构。将 Archify 蓝图放入 .repospace/ideal/*.json，或通过 MCP 发布规划蓝图（mode: plan）。';
+      return;
+    }
+    picker.replaceChildren(...plans.map((item, i) => new Option(
+      (item.source === 'workspace' ? '仓库 · ' : '已发布 · ') + item.title, i)));
+    showPlan(plans.find(p => p.blueprintId === plan?.blueprintId && p.source === plan.source) || plans[0]);
+  } catch {
+    if (serial !== request) return;
+    $('#message').hidden = $('#retry').hidden = false;
+    $('#message span').textContent = '理想架构读取失败。';
+  }
+}
+$('#retry').onclick = refresh;
+refresh();
+let timer;
+function scheduleRefresh() {
+  clearTimeout(timer);
+  timer = setTimeout(refresh, 120);
+}
+ArchifyClient.connectEvents({ handlers: { ideal: scheduleRefresh, update: scheduleRefresh, drift: scheduleRefresh, open: scheduleRefresh } });
+</script>
+</body>
+</html>

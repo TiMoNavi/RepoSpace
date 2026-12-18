@@ -8,6 +8,7 @@ pluginManagement {
             }
         }
         mavenCentral()
+        maven("https://jitpack.io")
         gradlePluginPortal()
         maven {
             url = uri("https://artifact.bytedance.com/repository/Volcengine")
@@ -20,6 +21,7 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        maven("https://jitpack.io")
         maven {
             url = uri("https://artifact.bytedance.com/repository/Volcengine")
             name = ""

@@ -1,0 +1,77 @@
+[
+  {
+    "event": "history",
+    "id": "2",
+    "data": {
+      "id": "history-mxtbnp1g-f1749f1d",
+      "cursor": 2,
+      "sequence": null,
+      "changeId": null,
+      "at": "2026-12-18T18:28:47.620Z",
+      "source": [
+        "tracked-flow"
+      ],
+      "files": [],
+      "diagramCount": 1,
+      "charts": [
+        {
+          "id": "custom-checkout-tracked",
+          "title": "用户结账（登记的真实流程）",
+          "type": "sequence",
+          "beforeDigest": null,
+          "afterDigest": "57befac5b31befe74b58fb50877b43b3de03521022826024a0e21eed8253cd80",
+          "added": 15,
+          "removed": 0,
+          "modified": 1,
+          "changes": [
+            {
+              "collection": "参与者",
+              "addedCount": 6,
+              "removedCount": 0,
+              "modifiedCount": 0,
+              "truncated": 0
+            },
+            {
+              "collection": "消息",
+              "addedCount": 9,
+              "removedCount": 0,
+              "modifiedCount": 0,
+              "truncated": 0
+            },
+            {
+              "collection": "图表信息",
+              "addedCount": 0,
+              "removedCount": 0,
+              "modifiedCount": 1,
+              "truncated": 0
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "event": "authored",
+    "data": {
+      "action": "published",
+      "diagram": {
+        "id": "checkout-tracked",
+        "type": "sequence",
+        "title": "用户结账（登记的真实流程）",
+        "file": "checkout-tracked.json",
+        "visible": true,
+        "mode": "tracked",
+        "status": "代码追踪",
+        "digest": "57befac5b31befe74b58fb50877b43b3de03521022826024a0e21eed8253cd80",
+        "scope": [
+          "src/data/order-repository.ts",
+          "src/service/order-service.ts",
+          "src/service/pricing.ts",
+          "src/ui/checkout.ts"
+        ],
+        "flowDigest": "1f2264a8f7e329f89430f0297271c39db599977702662b1dc48a7277c66d200a",
+        "updatedAt": "2026-12-18T18:28:47.600Z"
+      }
+    }
+  }
+]

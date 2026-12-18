@@ -1,0 +1,39 @@
+EXPLAINED DRAWING                                                                                                                                                               DRAWING
+
+Push button: how a switch closes a circuit                                                                                                                        AN-003
+
+                          1                   1.5 V               PARTS
+                          2
+                                                  6               01 Cap
+                  43                                              02 Return spring
+                          58                                      03 Copper bridge
+                                                                  04 Contact posts
+                                                                  05 Frame and base
+                                                                  06 1.5 V cell
+                                                                  07 Bulb
+                                                                  08 Wires
+
+                                           7                      SPECIFICATION
+
+                              1.5 V · 0.3 A
+
+                                                                  Cell                1.5 V
+                                                                  Current             0.30 A when closed
+                                                                  Power               0.45 W
+                                                                  Travel              7 px to contact
+                                                                  Action              Momentary, spring return
+
+                                                                  RELEASED
+
+                                                                                                                                                                  1.5 V
+
+                                                                                                                                                   1.5 V · 0.3 A
+
+                                                                                                                                            1.5 V                                                                                  1.5 V
+                                                                           1.5 V · 0.3 A                                                                          1.5 V · 0.3 A
+
+01                02                          03                  04                                                                               05
+The loop is open  Press the cap               The bridge lands    Current goes round                                                               The bulb lights
+
+ANATOMY                                             NOT TO SCALE                                                                                                          A4 · 1 / 1
+

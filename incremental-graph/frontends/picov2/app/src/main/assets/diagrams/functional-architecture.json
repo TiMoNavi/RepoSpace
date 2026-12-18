@@ -1,0 +1,403 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "功能架构与依赖",
+    "output": "functional-architecture.html",
+    "locale": "zh-CN",
+    "animation": "trace",
+    "quality_profile": "standard"
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "feature-222d31288120",
+      "type": "backend",
+      "label": "PICO · 内容层",
+      "sublabel": "2 个文件 · 957 行",
+      "explanation": "PICO：桌面空间里的体积窗口：把取到的数据交给各个可视化面板并处理交互。",
+      "drilldowns": [
+        {
+          "href": "drill-g-222d31288120.html",
+          "label": "展开模块：PICO · 内容层"
+        }
+      ]
+    },
+    {
+      "id": "feature-a3bd6192920f",
+      "type": "backend",
+      "label": "PICO · 可视化层",
+      "sublabel": "13 个文件 · 7406 行",
+      "explanation": "PICO：只负责把依赖图、星云、工作台等画出来，数据由内容层传入。",
+      "drilldowns": [
+        {
+          "href": "drill-g-a3bd6192920f.html",
+          "label": "展开模块：PICO · 可视化层"
+        }
+      ]
+    },
+    {
+      "id": "feature-40db00dafaca",
+      "type": "backend",
+      "label": "PICO · 平台层",
+      "sublabel": "2 个文件 · 19 行",
+      "explanation": "PICO：PICO 平台适配：空间应用与系统接入。",
+      "drilldowns": [
+        {
+          "href": "drill-g-40db00dafaca.html",
+          "label": "展开模块：PICO · 平台层"
+        }
+      ]
+    },
+    {
+      "id": "feature-7abfdce33e92",
+      "type": "backend",
+      "label": "PICO · 应用入口",
+      "sublabel": "1 个文件 · 166 行",
+      "explanation": "PICO：PICO 应用入口：把内容层挂到空间窗口。",
+      "drilldowns": [
+        {
+          "href": "drill-g-7abfdce33e92.html",
+          "label": "展开模块：PICO · 应用入口"
+        }
+      ]
+    },
+    {
+      "id": "feature-376ef075c552",
+      "type": "backend",
+      "label": "PICO · 构建配置",
+      "sublabel": "4 个文件 · 346 行",
+      "explanation": "PICO：PICO 工程的 Gradle 构建脚本。",
+      "drilldowns": [
+        {
+          "href": "drill-g-376ef075c552.html",
+          "label": "展开模块：PICO · 构建配置"
+        }
+      ]
+    },
+    {
+      "id": "feature-8cbd6b2f5aeb",
+      "type": "backend",
+      "label": "PICO · 测试",
+      "sublabel": "2 个文件 · 106 行",
+      "explanation": "PICO：PICO 客户端的单元测试与设备端测试。",
+      "drilldowns": [
+        {
+          "href": "drill-g-8cbd6b2f5aeb.html",
+          "label": "展开模块：PICO · 测试"
+        }
+      ]
+    },
+    {
+      "id": "feature-d080bde25d97",
+      "type": "backend",
+      "label": "PICO · 连接层",
+      "sublabel": "1 个文件 · 77 行",
+      "explanation": "PICO：只负责从后端取数，数据交给内容层。",
+      "drilldowns": [
+        {
+          "href": "drill-g-d080bde25d97.html",
+          "label": "展开模块：PICO · 连接层"
+        }
+      ]
+    },
+    {
+      "id": "feature-175ee6d75613",
+      "type": "backend",
+      "label": "VS Code 扩展",
+      "sublabel": "470 个文件 · 237064 行",
+      "explanation": "工具与接入：VS Code 扩展：自动接入 AI 宿主的 hooks 与 MCP，并展示 AI 活动。",
+      "drilldowns": [
+        {
+          "href": "drill-g-175ee6d75613.html",
+          "label": "展开模块：VS Code 扩展"
+        }
+      ]
+    },
+    {
+      "id": "feature-6774c16e85c9",
+      "type": "backend",
+      "label": "共享客户端 · 后端协议",
+      "sublabel": "4 个文件 · 595 行",
+      "explanation": "网页端与共享客户端：Android 与 PICO 共用的 Kotlin 客户端：封装后端接口地址、数据契约与取数。",
+      "drilldowns": [
+        {
+          "href": "drill-g-6774c16e85c9.html",
+          "label": "展开模块：共享客户端 · 后端协议"
+        }
+      ]
+    },
+    {
+      "id": "feature-6b3e51464284",
+      "type": "backend",
+      "label": "后端 · 图计算与偏离引擎",
+      "sublabel": "25 个文件 · 12038 行",
+      "explanation": "后端：解析源码、维护共享代码图，对照理想架构算偏离、缓冲期与暂缓，并生成所有视图的数据。",
+      "drilldowns": [
+        {
+          "href": "drill-g-6b3e51464284.html",
+          "label": "展开模块：后端 · 图计算与偏离引擎"
+        }
+      ]
+    },
+    {
+      "id": "feature-bbd38a5e90e9",
+      "type": "backend",
+      "label": "后端 · 服务入口",
+      "sublabel": "4 个文件 · 2821 行",
+      "explanation": "后端：命令行与 HTTP/MCP 服务入口：启动监听，把代码图、偏离和视图通过接口提供给各个前端与 AI。",
+      "drilldowns": [
+        {
+          "href": "drill-g-bbd38a5e90e9.html",
+          "label": "展开模块：后端 · 服务入口"
+        }
+      ]
+    },
+    {
+      "id": "feature-42e1c118f616",
+      "type": "backend",
+      "label": "后端测试",
+      "sublabel": "20 个文件 · 3846 行",
+      "explanation": "工具与接入：后端与网页接线的自动化测试。",
+      "drilldowns": [
+        {
+          "href": "drill-g-42e1c118f616.html",
+          "label": "展开模块：后端测试"
+        }
+      ]
+    },
+    {
+      "id": "feature-543fd924332c",
+      "type": "backend",
+      "label": "安卓 · 可视化层",
+      "sublabel": "13 个文件 · 6353 行",
+      "explanation": "安卓：只负责把架构图画出来，数据由上层传入。",
+      "drilldowns": [
+        {
+          "href": "drill-g-543fd924332c.html",
+          "label": "展开模块：安卓 · 可视化层"
+        }
+      ]
+    },
+    {
+      "id": "feature-0d855bdb3362",
+      "type": "backend",
+      "label": "安卓 · 应用入口",
+      "sublabel": "1 个文件 · 376 行",
+      "explanation": "安卓：Android 应用入口：把连接层取到的数据交给可视化层显示。",
+      "drilldowns": [
+        {
+          "href": "drill-g-0d855bdb3362.html",
+          "label": "展开模块：安卓 · 应用入口"
+        }
+      ]
+    },
+    {
+      "id": "feature-b9c669d42739",
+      "type": "backend",
+      "label": "安卓 · 构建配置",
+      "sublabel": "4 个文件 · 301 行",
+      "explanation": "安卓：Android 工程的 Gradle 构建脚本。",
+      "drilldowns": [
+        {
+          "href": "drill-g-b9c669d42739.html",
+          "label": "展开模块：安卓 · 构建配置"
+        }
+      ]
+    },
+    {
+      "id": "feature-777103558a35",
+      "type": "backend",
+      "label": "安卓 · 测试",
+      "sublabel": "1 个文件 · 52 行",
+      "explanation": "安卓：Android 客户端的单元测试。",
+      "drilldowns": [
+        {
+          "href": "drill-g-777103558a35.html",
+          "label": "展开模块：安卓 · 测试"
+        }
+      ]
+    },
+    {
+      "id": "feature-5f126a27c7ec",
+      "type": "backend",
+      "label": "安卓 · 连接层",
+      "sublabel": "1 个文件 · 109 行",
+      "explanation": "安卓：只负责从后端取数，不应了解绘制用的数据模型。",
+      "drilldowns": [
+        {
+          "href": "drill-g-5f126a27c7ec.html",
+          "label": "展开模块：安卓 · 连接层"
+        }
+      ]
+    },
+    {
+      "id": "feature-943a2dcbeca5",
+      "type": "backend",
+      "label": "待归类 · fixtures/checkout-app",
+      "sublabel": "3 个文件 · 19 行",
+      "drilldowns": [
+        {
+          "href": "drill-g-943a2dcbeca5.html",
+          "label": "展开模块：待归类 · fixtures/checkout-app"
+        }
+      ]
+    },
+    {
+      "id": "feature-0cb8d7b9700e",
+      "type": "backend",
+      "label": "网页端 · 星云与仪表盘",
+      "sublabel": "17 个文件 · 65651 行",
+      "explanation": "网页端与共享客户端：网页端：3D 星云、依赖图、功能架构图和时间轴，只读后端数据并按偏离着色。",
+      "drilldowns": [
+        {
+          "href": "drill-g-0cb8d7b9700e.html",
+          "label": "展开模块：网页端 · 星云与仪表盘"
+        }
+      ]
+    },
+    {
+      "id": "feature-a44bc99a3a9a",
+      "type": "backend",
+      "label": "脚本与演示工具",
+      "sublabel": "3 个文件 · 493 行",
+      "explanation": "工具与接入：打包、演示数据生成等辅助脚本。",
+      "drilldowns": [
+        {
+          "href": "drill-g-a44bc99a3a9a.html",
+          "label": "展开模块：脚本与演示工具"
+        }
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "edge-bf424bd49ce2",
+      "from": "feature-222d31288120",
+      "to": "feature-a3bd6192920f",
+      "label": "15 次导入"
+    },
+    {
+      "id": "edge-9eb774f1ddcb",
+      "from": "feature-222d31288120",
+      "to": "feature-d080bde25d97",
+      "label": "1 次导入"
+    },
+    {
+      "id": "edge-5ca836c1ff9f",
+      "from": "feature-a3bd6192920f",
+      "to": "feature-d080bde25d97",
+      "label": "1 次导入"
+    },
+    {
+      "id": "edge-ef7002a457c2",
+      "from": "feature-a3bd6192920f",
+      "to": "feature-6774c16e85c9",
+      "label": "1 次导入"
+    },
+    {
+      "id": "edge-d0b498c3f245",
+      "from": "feature-40db00dafaca",
+      "to": "feature-7abfdce33e92",
+      "label": "1 次导入"
+    },
+    {
+      "id": "edge-1c2b282b8271",
+      "from": "feature-7abfdce33e92",
+      "to": "feature-222d31288120",
+      "label": "3 次导入"
+    },
+    {
+      "id": "edge-a73387b5d715",
+      "from": "feature-7abfdce33e92",
+      "to": "feature-a3bd6192920f",
+      "label": "3 次导入"
+    },
+    {
+      "id": "edge-4e5e78c0dd78",
+      "from": "feature-7abfdce33e92",
+      "to": "feature-d080bde25d97",
+      "label": "1 次导入"
+    },
+    {
+      "id": "edge-98829596be1e",
+      "from": "feature-8cbd6b2f5aeb",
+      "to": "feature-a3bd6192920f",
+      "label": "5 次导入"
+    },
+    {
+      "id": "edge-74e19ccb167f",
+      "from": "feature-8cbd6b2f5aeb",
+      "to": "feature-6774c16e85c9",
+      "label": "3 次导入"
+    },
+    {
+      "id": "edge-21fea96eb921",
+      "from": "feature-d080bde25d97",
+      "to": "feature-6774c16e85c9",
+      "label": "5 次导入"
+    },
+    {
+      "id": "edge-021d0b96a90e",
+      "from": "feature-bbd38a5e90e9",
+      "to": "feature-6b3e51464284",
+      "label": "26 次导入"
+    },
+    {
+      "id": "edge-21327420887d",
+      "from": "feature-42e1c118f616",
+      "to": "feature-6b3e51464284",
+      "label": "67 次导入"
+    },
+    {
+      "id": "edge-12931baf2a79",
+      "from": "feature-543fd924332c",
+      "to": "feature-6774c16e85c9",
+      "label": "1 次导入"
+    },
+    {
+      "id": "edge-fa0a4541ad04",
+      "from": "feature-0d855bdb3362",
+      "to": "feature-543fd924332c",
+      "label": "19 次导入"
+    },
+    {
+      "id": "edge-e4e18c63c529",
+      "from": "feature-0d855bdb3362",
+      "to": "feature-5f126a27c7ec",
+      "label": "1 次导入"
+    },
+    {
+      "id": "edge-3a8a8ecce2cb",
+      "from": "feature-777103558a35",
+      "to": "feature-6774c16e85c9",
+      "label": "3 次导入"
+    },
+    {
+      "id": "edge-cff6f4100d30",
+      "from": "feature-777103558a35",
+      "to": "feature-543fd924332c",
+      "label": "2 次导入"
+    },
+    {
+      "id": "edge-21456e70b45a",
+      "from": "feature-5f126a27c7ec",
+      "to": "feature-6774c16e85c9",
+      "label": "5 次导入"
+    },
+    {
+      "id": "edge-f73943914453",
+      "from": "feature-5f126a27c7ec",
+      "to": "feature-543fd924332c",
+      "label": "5 次导入"
+    },
+    {
+      "id": "edge-98a989d43b9c",
+      "from": "feature-a44bc99a3a9a",
+      "to": "feature-6b3e51464284",
+      "label": "1 次导入"
+    }
+  ]
+}

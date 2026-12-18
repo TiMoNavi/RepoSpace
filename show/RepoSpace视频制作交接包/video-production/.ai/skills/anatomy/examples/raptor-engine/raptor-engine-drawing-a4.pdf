@@ -1,0 +1,38 @@
+EXPLAINED DRAWING                                                                                                                                                  DRAWING
+
+Raptor 2: how a rocket engine works                                                                                                                  AN-001
+
+4                         1                                                               PARTS
+
+5                         2                                                               01 Gimbal and thrust puck
+                  10      3                                                               02 Oxygen turbopump
+                                                                                          03 Oxygen-rich preburner
+                                                                                       8  04 Oxygen duct and main valve
+                                                              7                           05 Engine controller and harness
+                          6                                                               06 Injector and main chamber
+                                              9                                           07 Hot-gas manifold
+                                                                                          08 Methane turbopump and fuel-rich preburner
+                                                                                          09 Downcomer and main fuel valve
+                                                                                          10 Plumbing
+                                                                                          11 Nozzle
+
+                                                                                          SPECIFICATION
+
+                                                                                          Cycle                                    Full-flow staged combustion
+                                                                                          Propellants                              LOX / methane
+                                                                                          Mixture                                  3.6 : 1
+                                                                                          Chamber                                  300 bar
+                                                                                          Thrust                                   230 tf, sea level
+                                                                                          Exit                                     1.3 m
+                                                                                          Dry mass                                 1,630 kg
+
+                                                                                                                        ASSEMBLED
+                          11
+
+                                                                                                                                   RAPTOR 2
+
+01                        02                      03                                      04                                                 05
+Pumps raise the pressure  Methane cools the bell  Preburners spin the pumps               Hot gases meet                                     Thrust
+
+ANATOMY                                           NOT TO SCALE                                                                                       A4 · 1 / 1
+

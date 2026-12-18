@@ -1,0 +1,105 @@
+[
+  {
+    "event": "workspace",
+    "data": {
+      "root": ".repospace",
+      "exists": true,
+      "branch": "default",
+      "branchSlug": "default",
+      "gitDetected": false,
+      "branchSpec": {
+        "exists": true,
+        "path": ".repospace/branches/default.md",
+        "title": "结账系统分支规格",
+        "featureLineCount": 0,
+        "featureLines": [],
+        "focusPaths": []
+      },
+      "rules": {
+        "forbidden": [
+          {
+            "from": "src/ui",
+            "to": "src/data",
+            "reason": "UI 不能绕过订单服务直连数据层"
+          }
+        ],
+        "layers": [],
+        "strictLayers": false
+      },
+      "pendingProposals": 0,
+      "driftCounts": {
+        "grace": 0,
+        "alert": 0,
+        "deferred": 0,
+        "resolved": 0
+      }
+    }
+  },
+  {
+    "event": "workspace",
+    "data": {
+      "root": ".repospace",
+      "exists": true,
+      "branch": "default",
+      "branchSlug": "default",
+      "gitDetected": false,
+      "branchSpec": {
+        "exists": true,
+        "path": ".repospace/branches/default.md",
+        "title": "结账系统分支规格",
+        "featureLineCount": 0,
+        "featureLines": [],
+        "focusPaths": []
+      },
+      "rules": {
+        "forbidden": [
+          {
+            "from": "src/ui",
+            "to": "src/data",
+            "reason": "UI 不能绕过订单服务直连数据层"
+          }
+        ],
+        "layers": [],
+        "strictLayers": false
+      },
+      "pendingProposals": 0,
+      "driftCounts": {
+        "grace": 0,
+        "alert": 0,
+        "deferred": 0,
+        "resolved": 0
+      }
+    }
+  },
+  {
+    "event": "explain",
+    "data": {
+      "oneLiner": "本仓库为 JS/TS 项目（共 3 个源码文件、3 个模块），核心枢纽模块为 src-service（1 文件，入度 1 / 出度 1），最强跨模块依赖为 src-service → src-data（权重 1），当前分支追踪「结账系统分支规格」，当前依赖结构整体健康。",
+      "summary": {
+        "files": 3,
+        "modules": 3,
+        "diagnostics": {
+          "errors": 0,
+          "warnings": 0,
+          "info": 0,
+          "suppressed": 0
+        },
+        "rulesEvaluated": [
+          "coupling/import-cycle",
+          "coupling/cycle",
+          "coupling/hub",
+          "coupling/concentration",
+          "coupling/internal-leak",
+          "complexity/function"
+        ],
+        "drift": {
+          "total": 0,
+          "grace": 0,
+          "alert": 0,
+          "deferred": 0,
+          "resolved": 0
+        }
+      }
+    }
+  }
+]

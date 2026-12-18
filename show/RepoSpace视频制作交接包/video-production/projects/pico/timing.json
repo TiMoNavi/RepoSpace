@@ -1,0 +1,1020 @@
+{
+  "version": 1,
+  "slug": "pico",
+  "title": "RepoSpace｜让项目结构始终清晰可控",
+  "language": "zh-CN",
+  "aspect": "16:9",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "duration": 184.7,
+  "frames": 5541,
+  "scriptHash": "37b9d5f8d47bb54410b9397113c72651365cc4ec331a5604d10fd7b19dc9ad9b",
+  "voice": {
+    "provider": "recorded",
+    "profile": "calm-male",
+    "label": "自录人声",
+    "description": "克制、理性，适合原理讲解、技术拆解、教程",
+    "language": "zh-CN",
+    "voiceName": null,
+    "rate": "+0%",
+    "pitch": "+0Hz",
+    "tone": "calm",
+    "model": null
+  },
+  "settings": {
+    "leadIn": 0.6,
+    "sceneLead": 0.25,
+    "sceneGap": 0.35,
+    "lineGap": 0.22,
+    "tail": 2.8
+  },
+  "captionsMaxWidth": 24,
+  "scenes": [
+    {
+      "id": "s1-hook",
+      "index": 0,
+      "title": "代码更快，结构更清晰",
+      "style": null,
+      "keywords": [],
+      "visual": "",
+      "motion": "",
+      "sfx": "",
+      "start": 0,
+      "end": 28.419,
+      "duration": 28.419,
+      "lines": [
+        {
+          "id": "s1-hook-L01",
+          "sceneId": "s1-hook",
+          "index": 0,
+          "text": "现在，Vibe Coding 已经是很多人的日常。但上下文一长，AI 常说“重构完成了”“接口接好了”，真去跑才发现，它没做完，甚至把原来的结构改乱了。",
+          "audio": "assets/voice/s1-hook-L01.mp3",
+          "duration": 12.411,
+          "start": 0.6,
+          "end": 13.011,
+          "words": []
+        },
+        {
+          "id": "s1-hook-L02",
+          "sceneId": "s1-hook",
+          "index": 1,
+          "text": "Stack Overflow 2025 年的调查显示，超过八成受访者正在使用或计划使用 AI 开发工具，真正信任它准确性的只有约三成，明确不信任的占到 46%。",
+          "audio": "assets/voice/s1-hook-L02.mp3",
+          "duration": 14.838,
+          "start": 13.231,
+          "end": 28.069,
+          "words": []
+        }
+      ]
+    },
+    {
+      "id": "s2-companion",
+      "index": 1,
+      "title": "把架构放在手边",
+      "style": null,
+      "keywords": [],
+      "visual": "",
+      "motion": "",
+      "sfx": "",
+      "start": 28.419,
+      "end": 60.747,
+      "duration": 32.328,
+      "lines": [
+        {
+          "id": "s2-companion-L01",
+          "sceneId": "s2-companion",
+          "index": 0,
+          "text": "所以我们做了 RepoSpace。在 VS Code 里装好插件，一键接好 MCP 和 Skill，照平常一样写代码。",
+          "audio": "assets/voice/s2-companion-L01.mp3",
+          "duration": 8.011,
+          "start": 28.669,
+          "end": 36.68,
+          "words": []
+        },
+        {
+          "id": "s2-companion-L02",
+          "sceneId": "s2-companion",
+          "index": 1,
+          "text": "它不占主屏：手边一台平板或手机，放在电脑旁连上局域网，就能当实时架构副屏。",
+          "audio": "assets/voice/s2-companion-L02.mp3",
+          "duration": 6.687,
+          "start": 36.9,
+          "end": 43.587,
+          "words": []
+        },
+        {
+          "id": "s2-companion-L03",
+          "sceneId": "s2-companion",
+          "index": 2,
+          "text": "AI 改代码时画面保持稳定；每完成一轮任务，自动增量刷新仓库的 3D 依赖星云、功能架构、目录树和业务时序图。",
+          "audio": "assets/voice/s2-companion-L03.mp3",
+          "duration": 11.169,
+          "start": 43.807,
+          "end": 54.976,
+          "words": []
+        },
+        {
+          "id": "s2-companion-L04",
+          "sceneId": "s2-companion",
+          "index": 3,
+          "text": "你也可以切换视角、拖动时间轴，从基线回看每一轮结构变化。",
+          "audio": "assets/voice/s2-companion-L04.mp3",
+          "duration": 5.201,
+          "start": 55.196,
+          "end": 60.397,
+          "words": []
+        }
+      ]
+    },
+    {
+      "id": "s3-space",
+      "index": 2,
+      "title": "打破屏幕边界",
+      "style": null,
+      "keywords": [],
+      "visual": "",
+      "motion": "",
+      "sfx": "",
+      "start": 60.747,
+      "end": 72.701,
+      "duration": 11.954,
+      "lines": [
+        {
+          "id": "s3-space-L01",
+          "sceneId": "s3-space",
+          "index": 0,
+          "text": "不过在手机或平板上，一次通常只能看一两张图。",
+          "audio": "assets/voice/s3-space-L01.mp3",
+          "duration": 4.052,
+          "start": 60.997,
+          "end": 65.049,
+          "words": []
+        },
+        {
+          "id": "s3-space-L02",
+          "sceneId": "s3-space",
+          "index": 1,
+          "text": "借助 PICO 空间计算，我们打破屏幕边界，把单块副屏扩展成多窗口并行的空间工作台。",
+          "audio": "assets/voice/s3-space-L02.mp3",
+          "duration": 7.082,
+          "start": 65.269,
+          "end": 72.351,
+          "words": []
+        }
+      ]
+    },
+    {
+      "id": "s4-workspace",
+      "index": 3,
+      "title": "你的空间工作台",
+      "style": null,
+      "keywords": [],
+      "visual": "",
+      "motion": "",
+      "sfx": "",
+      "start": 72.701,
+      "end": 112.461,
+      "duration": 39.76,
+      "lines": [
+        {
+          "id": "s4-workspace-L01",
+          "sceneId": "s4-workspace",
+          "index": 0,
+          "text": "戴上 PICO，正前方是远程编码界面，左侧常驻全局功能架构图，右侧固定提前约定的理想架构蓝图，周边按需钉住快捷文档和关注视图，所有窗口都与本地项目实时同步。",
+          "audio": "assets/voice/s4-workspace-L01.mp3",
+          "duration": 15.395,
+          "start": 72.951,
+          "end": 88.346,
+          "words": []
+        },
+        {
+          "id": "s4-workspace-L02",
+          "sceneId": "s4-workspace",
+          "index": 1,
+          "text": "桌面近处有三个立体视图位，放 3D 依赖图和混合星云；一碰就放大交互，闲置十秒自动缩小归位。",
+          "audio": "assets/voice/s4-workspace-L02.mp3",
+          "duration": 9.381,
+          "start": 88.566,
+          "end": 97.947,
+          "words": []
+        },
+        {
+          "id": "s4-workspace-L03",
+          "sceneId": "s4-workspace",
+          "index": 2,
+          "text": "屏幕下方是类似“我的世界”的空间物品栏。项目目录里新增的分支说明或架构图，会自动变成方块；拖出来就是面板，捏住边缘又能收回。收进物品栏后，在后台继续增量同步。",
+          "audio": "assets/voice/s4-workspace-L03.mp3",
+          "duration": 13.944,
+          "start": 98.167,
+          "end": 112.111,
+          "words": []
+        }
+      ]
+    },
+    {
+      "id": "s5-focus",
+      "index": 4,
+      "title": "聚焦核心链路",
+      "style": null,
+      "keywords": [],
+      "visual": "",
+      "motion": "",
+      "sfx": "",
+      "start": 112.461,
+      "end": 126.412,
+      "duration": 13.951,
+      "lines": [
+        {
+          "id": "s5-focus-L01",
+          "sceneId": "s5-focus",
+          "index": 0,
+          "text": "改核心业务线时，可开启聚焦模式，把原理图和调用链单独钉在视野里。之后每轮改动，系统都会追踪它对上下游的影响，直到手动取消。",
+          "audio": "assets/voice/s5-focus-L01.mp3",
+          "duration": 13.351,
+          "start": 112.711,
+          "end": 126.062,
+          "words": []
+        }
+      ]
+    },
+    {
+      "id": "s6-drift",
+      "index": 5,
+      "title": "让偏离及时可见",
+      "style": null,
+      "keywords": [],
+      "visual": "",
+      "motion": "",
+      "sfx": "",
+      "start": 126.412,
+      "end": 150.348,
+      "duration": 23.936,
+      "lines": [
+        {
+          "id": "s6-drift-L01",
+          "sceneId": "s6-drift",
+          "index": 0,
+          "text": "当 AI 严重偏离理想架构蓝图，且缓冲期内没有修正，系统会把偏离提示回传给 AI，同时把所有相关架构图的异常部分标红。",
+          "audio": "assets/voice/s6-drift-L01.mp3",
+          "duration": 11.471,
+          "start": 126.662,
+          "end": 138.133,
+          "words": []
+        },
+        {
+          "id": "s6-drift-L02",
+          "sceneId": "s6-drift",
+          "index": 1,
+          "text": "如果决定暂缓，告警一键降级为浅红，不再重复打扰。理想蓝图的修改和偏离确认，必须由开发者亲自操作，不会让 AI 擅自改掉设计基准。",
+          "audio": "assets/voice/s6-drift-L02.mp3",
+          "duration": 11.645,
+          "start": 138.353,
+          "end": 149.998,
+          "words": []
+        }
+      ]
+    },
+    {
+      "id": "s7-engine",
+      "index": 6,
+      "title": "来自真实源码",
+      "style": null,
+      "keywords": [],
+      "visual": "",
+      "motion": "",
+      "sfx": "",
+      "start": 150.348,
+      "end": 170.963,
+      "duration": 20.615,
+      "lines": [
+        {
+          "id": "s7-engine-L01",
+          "sceneId": "s7-engine",
+          "index": 0,
+          "text": "所有视图都由本地 AST 静态解析引擎增量生成，全程零 Token 消耗，反映源码的真实结构。",
+          "audio": "assets/voice/s7-engine-L01.mp3",
+          "duration": 8.661,
+          "start": 150.598,
+          "end": 159.259,
+          "words": []
+        },
+        {
+          "id": "s7-engine-L02",
+          "sceneId": "s7-engine",
+          "index": 1,
+          "text": "使用过程也完全无感：照常和 Agent 聊架构设计、推进 Vibe Coding，理想蓝图会自动沉淀，全端视图和偏离检测在后台静默同步。",
+          "audio": "assets/voice/s7-engine-L02.mp3",
+          "duration": 11.134,
+          "start": 159.479,
+          "end": 170.613,
+          "words": []
+        }
+      ]
+    },
+    {
+      "id": "s8-close",
+      "index": 7,
+      "title": "RepoSpace",
+      "style": null,
+      "keywords": [],
+      "visual": "",
+      "motion": "",
+      "sfx": "",
+      "start": 170.963,
+      "end": 184.7,
+      "duration": 13.737,
+      "lines": [
+        {
+          "id": "s8-close-L01",
+          "sceneId": "s8-close",
+          "index": 0,
+          "text": "AI 提升了写代码的速度，RepoSpace 让项目结构始终清晰可控。",
+          "audio": "assets/voice/s8-close-L01.mp3",
+          "duration": 5.666,
+          "start": 171.213,
+          "end": 176.879,
+          "words": []
+        },
+        {
+          "id": "s8-close-L02",
+          "sceneId": "s8-close",
+          "index": 1,
+          "text": "RepoSpace，面向 Vibe Coding 的跨端实时代码可视化工作台。",
+          "audio": "assets/voice/s8-close-L02.mp3",
+          "duration": 4.772,
+          "start": 177.099,
+          "end": 181.871,
+          "words": []
+        }
+      ]
+    }
+  ],
+  "lines": [
+    {
+      "id": "s1-hook-L01",
+      "sceneId": "s1-hook",
+      "index": 0,
+      "text": "现在，Vibe Coding 已经是很多人的日常。但上下文一长，AI 常说“重构完成了”“接口接好了”，真去跑才发现，它没做完，甚至把原来的结构改乱了。",
+      "audio": "assets/voice/s1-hook-L01.mp3",
+      "duration": 12.411,
+      "start": 0.6,
+      "end": 13.011,
+      "words": []
+    },
+    {
+      "id": "s1-hook-L02",
+      "sceneId": "s1-hook",
+      "index": 1,
+      "text": "Stack Overflow 2025 年的调查显示，超过八成受访者正在使用或计划使用 AI 开发工具，真正信任它准确性的只有约三成，明确不信任的占到 46%。",
+      "audio": "assets/voice/s1-hook-L02.mp3",
+      "duration": 14.838,
+      "start": 13.231,
+      "end": 28.069,
+      "words": []
+    },
+    {
+      "id": "s2-companion-L01",
+      "sceneId": "s2-companion",
+      "index": 0,
+      "text": "所以我们做了 RepoSpace。在 VS Code 里装好插件，一键接好 MCP 和 Skill，照平常一样写代码。",
+      "audio": "assets/voice/s2-companion-L01.mp3",
+      "duration": 8.011,
+      "start": 28.669,
+      "end": 36.68,
+      "words": []
+    },
+    {
+      "id": "s2-companion-L02",
+      "sceneId": "s2-companion",
+      "index": 1,
+      "text": "它不占主屏：手边一台平板或手机，放在电脑旁连上局域网，就能当实时架构副屏。",
+      "audio": "assets/voice/s2-companion-L02.mp3",
+      "duration": 6.687,
+      "start": 36.9,
+      "end": 43.587,
+      "words": []
+    },
+    {
+      "id": "s2-companion-L03",
+      "sceneId": "s2-companion",
+      "index": 2,
+      "text": "AI 改代码时画面保持稳定；每完成一轮任务，自动增量刷新仓库的 3D 依赖星云、功能架构、目录树和业务时序图。",
+      "audio": "assets/voice/s2-companion-L03.mp3",
+      "duration": 11.169,
+      "start": 43.807,
+      "end": 54.976,
+      "words": []
+    },
+    {
+      "id": "s2-companion-L04",
+      "sceneId": "s2-companion",
+      "index": 3,
+      "text": "你也可以切换视角、拖动时间轴，从基线回看每一轮结构变化。",
+      "audio": "assets/voice/s2-companion-L04.mp3",
+      "duration": 5.201,
+      "start": 55.196,
+      "end": 60.397,
+      "words": []
+    },
+    {
+      "id": "s3-space-L01",
+      "sceneId": "s3-space",
+      "index": 0,
+      "text": "不过在手机或平板上，一次通常只能看一两张图。",
+      "audio": "assets/voice/s3-space-L01.mp3",
+      "duration": 4.052,
+      "start": 60.997,
+      "end": 65.049,
+      "words": []
+    },
+    {
+      "id": "s3-space-L02",
+      "sceneId": "s3-space",
+      "index": 1,
+      "text": "借助 PICO 空间计算，我们打破屏幕边界，把单块副屏扩展成多窗口并行的空间工作台。",
+      "audio": "assets/voice/s3-space-L02.mp3",
+      "duration": 7.082,
+      "start": 65.269,
+      "end": 72.351,
+      "words": []
+    },
+    {
+      "id": "s4-workspace-L01",
+      "sceneId": "s4-workspace",
+      "index": 0,
+      "text": "戴上 PICO，正前方是远程编码界面，左侧常驻全局功能架构图，右侧固定提前约定的理想架构蓝图，周边按需钉住快捷文档和关注视图，所有窗口都与本地项目实时同步。",
+      "audio": "assets/voice/s4-workspace-L01.mp3",
+      "duration": 15.395,
+      "start": 72.951,
+      "end": 88.346,
+      "words": []
+    },
+    {
+      "id": "s4-workspace-L02",
+      "sceneId": "s4-workspace",
+      "index": 1,
+      "text": "桌面近处有三个立体视图位，放 3D 依赖图和混合星云；一碰就放大交互，闲置十秒自动缩小归位。",
+      "audio": "assets/voice/s4-workspace-L02.mp3",
+      "duration": 9.381,
+      "start": 88.566,
+      "end": 97.947,
+      "words": []
+    },
+    {
+      "id": "s4-workspace-L03",
+      "sceneId": "s4-workspace",
+      "index": 2,
+      "text": "屏幕下方是类似“我的世界”的空间物品栏。项目目录里新增的分支说明或架构图，会自动变成方块；拖出来就是面板，捏住边缘又能收回。收进物品栏后，在后台继续增量同步。",
+      "audio": "assets/voice/s4-workspace-L03.mp3",
+      "duration": 13.944,
+      "start": 98.167,
+      "end": 112.111,
+      "words": []
+    },
+    {
+      "id": "s5-focus-L01",
+      "sceneId": "s5-focus",
+      "index": 0,
+      "text": "改核心业务线时，可开启聚焦模式，把原理图和调用链单独钉在视野里。之后每轮改动，系统都会追踪它对上下游的影响，直到手动取消。",
+      "audio": "assets/voice/s5-focus-L01.mp3",
+      "duration": 13.351,
+      "start": 112.711,
+      "end": 126.062,
+      "words": []
+    },
+    {
+      "id": "s6-drift-L01",
+      "sceneId": "s6-drift",
+      "index": 0,
+      "text": "当 AI 严重偏离理想架构蓝图，且缓冲期内没有修正，系统会把偏离提示回传给 AI，同时把所有相关架构图的异常部分标红。",
+      "audio": "assets/voice/s6-drift-L01.mp3",
+      "duration": 11.471,
+      "start": 126.662,
+      "end": 138.133,
+      "words": []
+    },
+    {
+      "id": "s6-drift-L02",
+      "sceneId": "s6-drift",
+      "index": 1,
+      "text": "如果决定暂缓，告警一键降级为浅红，不再重复打扰。理想蓝图的修改和偏离确认，必须由开发者亲自操作，不会让 AI 擅自改掉设计基准。",
+      "audio": "assets/voice/s6-drift-L02.mp3",
+      "duration": 11.645,
+      "start": 138.353,
+      "end": 149.998,
+      "words": []
+    },
+    {
+      "id": "s7-engine-L01",
+      "sceneId": "s7-engine",
+      "index": 0,
+      "text": "所有视图都由本地 AST 静态解析引擎增量生成，全程零 Token 消耗，反映源码的真实结构。",
+      "audio": "assets/voice/s7-engine-L01.mp3",
+      "duration": 8.661,
+      "start": 150.598,
+      "end": 159.259,
+      "words": []
+    },
+    {
+      "id": "s7-engine-L02",
+      "sceneId": "s7-engine",
+      "index": 1,
+      "text": "使用过程也完全无感：照常和 Agent 聊架构设计、推进 Vibe Coding，理想蓝图会自动沉淀，全端视图和偏离检测在后台静默同步。",
+      "audio": "assets/voice/s7-engine-L02.mp3",
+      "duration": 11.134,
+      "start": 159.479,
+      "end": 170.613,
+      "words": []
+    },
+    {
+      "id": "s8-close-L01",
+      "sceneId": "s8-close",
+      "index": 0,
+      "text": "AI 提升了写代码的速度，RepoSpace 让项目结构始终清晰可控。",
+      "audio": "assets/voice/s8-close-L01.mp3",
+      "duration": 5.666,
+      "start": 171.213,
+      "end": 176.879,
+      "words": []
+    },
+    {
+      "id": "s8-close-L02",
+      "sceneId": "s8-close",
+      "index": 1,
+      "text": "RepoSpace，面向 Vibe Coding 的跨端实时代码可视化工作台。",
+      "audio": "assets/voice/s8-close-L02.mp3",
+      "duration": 4.772,
+      "start": 177.099,
+      "end": 181.871,
+      "words": []
+    }
+  ],
+  "captions": [
+    {
+      "index": 0,
+      "id": "cap-000",
+      "lineId": "s1-hook-L01",
+      "sceneId": "s1-hook",
+      "text": "现在，Vibe Coding 已经是很多人的日常。",
+      "start": 0.62,
+      "end": 4.743
+    },
+    {
+      "index": 1,
+      "id": "cap-001",
+      "lineId": "s1-hook-L01",
+      "sceneId": "s1-hook",
+      "text": "但上下文一长，AI 常说“重构完成了”“接口接好了”，",
+      "start": 4.763,
+      "end": 9.152
+    },
+    {
+      "index": 2,
+      "id": "cap-002",
+      "lineId": "s1-hook-L01",
+      "sceneId": "s1-hook",
+      "text": "真去跑才发现，它没做完，甚至把原来的结构改乱了。",
+      "start": 9.172,
+      "end": 13.011
+    },
+    {
+      "index": 3,
+      "id": "cap-003",
+      "lineId": "s1-hook-L02",
+      "sceneId": "s1-hook",
+      "text": "Stack Overflow 2025 年的调查显示，",
+      "start": 13.251,
+      "end": 18.299
+    },
+    {
+      "index": 4,
+      "id": "cap-004",
+      "lineId": "s1-hook-L02",
+      "sceneId": "s1-hook",
+      "text": "超过八成受访者正在使用或计划使用 AI 开发工具，",
+      "start": 18.319,
+      "end": 22.936
+    },
+    {
+      "index": 5,
+      "id": "cap-005",
+      "lineId": "s1-hook-L02",
+      "sceneId": "s1-hook",
+      "text": "真正信任它准确性的只有约三成，",
+      "start": 22.956,
+      "end": 25.718
+    },
+    {
+      "index": 6,
+      "id": "cap-006",
+      "lineId": "s1-hook-L02",
+      "sceneId": "s1-hook",
+      "text": "明确不信任的占到 46%。",
+      "start": 25.738,
+      "end": 28.069
+    },
+    {
+      "index": 7,
+      "id": "cap-007",
+      "lineId": "s2-companion-L01",
+      "sceneId": "s2-companion",
+      "text": "所以我们做了 RepoSpace。",
+      "start": 28.689,
+      "end": 31.037
+    },
+    {
+      "index": 8,
+      "id": "cap-008",
+      "lineId": "s2-companion-L01",
+      "sceneId": "s2-companion",
+      "text": "在 VS Code 里装好插件，一键接好 MCP 和 Skill，",
+      "start": 31.057,
+      "end": 35.518
+    },
+    {
+      "index": 9,
+      "id": "cap-009",
+      "lineId": "s2-companion-L01",
+      "sceneId": "s2-companion",
+      "text": "照平常一样写代码。",
+      "start": 35.538,
+      "end": 36.68
+    },
+    {
+      "index": 10,
+      "id": "cap-010",
+      "lineId": "s2-companion-L02",
+      "sceneId": "s2-companion",
+      "text": "它不占主屏：手边一台平板或手机，",
+      "start": 36.92,
+      "end": 39.852
+    },
+    {
+      "index": 11,
+      "id": "cap-011",
+      "lineId": "s2-companion-L02",
+      "sceneId": "s2-companion",
+      "text": "放在电脑旁连上局域网，就能当实时架构副屏。",
+      "start": 39.872,
+      "end": 43.587
+    },
+    {
+      "index": 12,
+      "id": "cap-012",
+      "lineId": "s2-companion-L03",
+      "sceneId": "s2-companion",
+      "text": "AI 改代码时画面保持稳定；每完成一轮任务，",
+      "start": 43.827,
+      "end": 48.335
+    },
+    {
+      "index": 13,
+      "id": "cap-013",
+      "lineId": "s2-companion-L03",
+      "sceneId": "s2-companion",
+      "text": "自动增量刷新仓库的 3D 依赖星云、功能架构、",
+      "start": 48.355,
+      "end": 53.005
+    },
+    {
+      "index": 14,
+      "id": "cap-014",
+      "lineId": "s2-companion-L03",
+      "sceneId": "s2-companion",
+      "text": "目录树和业务时序图。",
+      "start": 53.025,
+      "end": 54.976
+    },
+    {
+      "index": 15,
+      "id": "cap-015",
+      "lineId": "s2-companion-L04",
+      "sceneId": "s2-companion",
+      "text": "你也可以切换视角、拖动时间轴，",
+      "start": 55.216,
+      "end": 58.042
+    },
+    {
+      "index": 16,
+      "id": "cap-016",
+      "lineId": "s2-companion-L04",
+      "sceneId": "s2-companion",
+      "text": "从基线回看每一轮结构变化。",
+      "start": 58.062,
+      "end": 60.397
+    },
+    {
+      "index": 17,
+      "id": "cap-017",
+      "lineId": "s3-space-L01",
+      "sceneId": "s3-space",
+      "text": "不过在手机或平板上，一次通常只能看一两张图。",
+      "start": 61.017,
+      "end": 65.049
+    },
+    {
+      "index": 18,
+      "id": "cap-018",
+      "lineId": "s3-space-L02",
+      "sceneId": "s3-space",
+      "text": "借助 PICO 空间计算，我们打破屏幕边界，",
+      "start": 65.289,
+      "end": 69.039
+    },
+    {
+      "index": 19,
+      "id": "cap-019",
+      "lineId": "s3-space-L02",
+      "sceneId": "s3-space",
+      "text": "把单块副屏扩展成多窗口并行的空间工作台。",
+      "start": 69.059,
+      "end": 72.351
+    },
+    {
+      "index": 20,
+      "id": "cap-020",
+      "lineId": "s4-workspace-L01",
+      "sceneId": "s4-workspace",
+      "text": "戴上 PICO，正前方是远程编码界面，",
+      "start": 72.971,
+      "end": 76.761
+    },
+    {
+      "index": 21,
+      "id": "cap-021",
+      "lineId": "s4-workspace-L01",
+      "sceneId": "s4-workspace",
+      "text": "左侧常驻全局功能架构图，",
+      "start": 76.781,
+      "end": 79.13
+    },
+    {
+      "index": 22,
+      "id": "cap-022",
+      "lineId": "s4-workspace-L01",
+      "sceneId": "s4-workspace",
+      "text": "右侧固定提前约定的理想架构蓝图，",
+      "start": 79.15,
+      "end": 82.287
+    },
+    {
+      "index": 23,
+      "id": "cap-023",
+      "lineId": "s4-workspace-L01",
+      "sceneId": "s4-workspace",
+      "text": "周边按需钉住快捷文档和关注视图，",
+      "start": 82.307,
+      "end": 85.445
+    },
+    {
+      "index": 24,
+      "id": "cap-024",
+      "lineId": "s4-workspace-L01",
+      "sceneId": "s4-workspace",
+      "text": "所有窗口都与本地项目实时同步。",
+      "start": 85.465,
+      "end": 88.346
+    },
+    {
+      "index": 25,
+      "id": "cap-025",
+      "lineId": "s4-workspace-L02",
+      "sceneId": "s4-workspace",
+      "text": "桌面近处有三个立体视图位，",
+      "start": 88.586,
+      "end": 91.277
+    },
+    {
+      "index": 26,
+      "id": "cap-026",
+      "lineId": "s4-workspace-L02",
+      "sceneId": "s4-workspace",
+      "text": "放 3D 依赖图和混合星云；一碰就放大交互，",
+      "start": 91.297,
+      "end": 95.764
+    },
+    {
+      "index": 27,
+      "id": "cap-027",
+      "lineId": "s4-workspace-L02",
+      "sceneId": "s4-workspace",
+      "text": "闲置十秒自动缩小归位。",
+      "start": 95.784,
+      "end": 97.947
+    },
+    {
+      "index": 28,
+      "id": "cap-028",
+      "lineId": "s4-workspace-L03",
+      "sceneId": "s4-workspace",
+      "text": "屏幕下方是类似“我的世界”的空间物品栏。",
+      "start": 98.187,
+      "end": 101.757
+    },
+    {
+      "index": 29,
+      "id": "cap-029",
+      "lineId": "s4-workspace-L03",
+      "sceneId": "s4-workspace",
+      "text": "项目目录里新增的分支说明或架构图，",
+      "start": 101.777,
+      "end": 104.758
+    },
+    {
+      "index": 30,
+      "id": "cap-030",
+      "lineId": "s4-workspace-L03",
+      "sceneId": "s4-workspace",
+      "text": "会自动变成方块；拖出来就是面板，",
+      "start": 104.778,
+      "end": 107.582
+    },
+    {
+      "index": 31,
+      "id": "cap-031",
+      "lineId": "s4-workspace-L03",
+      "sceneId": "s4-workspace",
+      "text": "捏住边缘又能收回。收进物品栏后，",
+      "start": 107.602,
+      "end": 110.406
+    },
+    {
+      "index": 32,
+      "id": "cap-032",
+      "lineId": "s4-workspace-L03",
+      "sceneId": "s4-workspace",
+      "text": "在后台继续增量同步。",
+      "start": 110.426,
+      "end": 112.111
+    },
+    {
+      "index": 33,
+      "id": "cap-033",
+      "lineId": "s5-focus-L01",
+      "sceneId": "s5-focus",
+      "text": "改核心业务线时，可开启聚焦模式，",
+      "start": 112.731,
+      "end": 116.273
+    },
+    {
+      "index": 34,
+      "id": "cap-034",
+      "lineId": "s5-focus-L01",
+      "sceneId": "s5-focus",
+      "text": "把原理图和调用链单独钉在视野里。之后每轮改动，",
+      "start": 116.293,
+      "end": 121.307
+    },
+    {
+      "index": 35,
+      "id": "cap-035",
+      "lineId": "s5-focus-L01",
+      "sceneId": "s5-focus",
+      "text": "系统都会追踪它对上下游的影响，直到手动取消。",
+      "start": 121.327,
+      "end": 126.062
+    },
+    {
+      "index": 36,
+      "id": "cap-036",
+      "lineId": "s6-drift-L01",
+      "sceneId": "s6-drift",
+      "text": "当 AI 严重偏离理想架构蓝图，",
+      "start": 126.682,
+      "end": 129.833
+    },
+    {
+      "index": 37,
+      "id": "cap-037",
+      "lineId": "s6-drift-L01",
+      "sceneId": "s6-drift",
+      "text": "且缓冲期内没有修正，系统会把偏离提示回传给 AI，",
+      "start": 129.853,
+      "end": 134.693
+    },
+    {
+      "index": 38,
+      "id": "cap-038",
+      "lineId": "s6-drift-L01",
+      "sceneId": "s6-drift",
+      "text": "同时把所有相关架构图的异常部分标红。",
+      "start": 134.713,
+      "end": 138.133
+    },
+    {
+      "index": 39,
+      "id": "cap-039",
+      "lineId": "s6-drift-L02",
+      "sceneId": "s6-drift",
+      "text": "如果决定暂缓，告警一键降级为浅红，不再重复打扰。",
+      "start": 138.373,
+      "end": 142.78
+    },
+    {
+      "index": 40,
+      "id": "cap-040",
+      "lineId": "s6-drift-L02",
+      "sceneId": "s6-drift",
+      "text": "理想蓝图的修改和偏离确认，必须由开发者亲自操作，",
+      "start": 142.8,
+      "end": 147.147
+    },
+    {
+      "index": 41,
+      "id": "cap-041",
+      "lineId": "s6-drift-L02",
+      "sceneId": "s6-drift",
+      "text": "不会让 AI 擅自改掉设计基准。",
+      "start": 147.167,
+      "end": 149.998
+    },
+    {
+      "index": 42,
+      "id": "cap-042",
+      "lineId": "s7-engine-L01",
+      "sceneId": "s7-engine",
+      "text": "所有视图都由本地 AST 静态解析引擎增量生成，",
+      "start": 150.618,
+      "end": 155.081
+    },
+    {
+      "index": 43,
+      "id": "cap-043",
+      "lineId": "s7-engine-L01",
+      "sceneId": "s7-engine",
+      "text": "全程零 Token 消耗，反映源码的真实结构。",
+      "start": 155.101,
+      "end": 159.259
+    },
+    {
+      "index": 44,
+      "id": "cap-044",
+      "lineId": "s7-engine-L02",
+      "sceneId": "s7-engine",
+      "text": "使用过程也完全无感：照常和 Agent 聊架构设计、",
+      "start": 159.499,
+      "end": 163.796
+    },
+    {
+      "index": 45,
+      "id": "cap-045",
+      "lineId": "s7-engine-L02",
+      "sceneId": "s7-engine",
+      "text": "推进 Vibe Coding，理想蓝图会自动沉淀，",
+      "start": 163.816,
+      "end": 167.89
+    },
+    {
+      "index": 46,
+      "id": "cap-046",
+      "lineId": "s7-engine-L02",
+      "sceneId": "s7-engine",
+      "text": "全端视图和偏离检测在后台静默同步。",
+      "start": 167.91,
+      "end": 170.613
+    },
+    {
+      "index": 47,
+      "id": "cap-047",
+      "lineId": "s8-close-L01",
+      "sceneId": "s8-close",
+      "text": "AI 提升了写代码的速度，",
+      "start": 171.233,
+      "end": 173.378
+    },
+    {
+      "index": 48,
+      "id": "cap-048",
+      "lineId": "s8-close-L01",
+      "sceneId": "s8-close",
+      "text": "RepoSpace 让项目结构始终清晰可控。",
+      "start": 173.398,
+      "end": 176.879
+    },
+    {
+      "index": 49,
+      "id": "cap-049",
+      "lineId": "s8-close-L02",
+      "sceneId": "s8-close",
+      "text": "RepoSpace，",
+      "start": 177.119,
+      "end": 178.383
+    },
+    {
+      "index": 50,
+      "id": "cap-050",
+      "lineId": "s8-close-L02",
+      "sceneId": "s8-close",
+      "text": "面向 Vibe Coding 的跨端实时代码可视化工作台。",
+      "start": 178.403,
+      "end": 181.871
+    }
+  ],
+  "counts": {
+    "scenes": 8,
+    "lines": 18,
+    "captions": 51,
+    "words": 0
+  }
+}
