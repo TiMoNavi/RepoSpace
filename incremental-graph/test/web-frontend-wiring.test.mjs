@@ -6,9 +6,10 @@ import net from 'node:net';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { parseSourceFile, CodeGraph, buildArchitectureDiagram, functionalComponentOfModule } from '../src/lib/source-index.mjs';
+import { parseSourceFile, CodeGraph, buildArchitectureDiagram, functionalComponentOfModule, unclassifiedLabel } from '../src/lib/source-index.mjs';
 import { tintForFunctionalArchitecture, tintForDiagram, tintForTree, driftFindingsForAtlas } from '../src/lib/view-tint.mjs';
 import vm from 'node:vm';
+import os from 'node:os';
 import { buildTreeDiagram } from '../src/lib/source-index.mjs';
 import { createHash } from 'node:crypto';
 import { IncrementalIndex } from '../src/lib/incremental-index.mjs';
@@ -229,4 +230,57 @@ test('the galaxy client still parses, and drifting stars glow red instead of get
   assert.doesNotThrow(() => new vm.Script(source), 'a syntax error here blanks the whole 3D page');
   assert.ok(!source.includes('driftHalo'), 'the opaque halo sphere is gone');
   assert.ok(source.includes('DRIFT_GLOW_RED') && source.includes('driftGrowth') && source.includes('driftWeight'));
+});
+
+test('the architecture shipped with the repo flags exactly the two real violations in our own code', async () => {
+  const { WorkspaceStore } = await import('../src/lib/workspace-store.mjs');
+  const { IncrementalIndex } = await import('../src/lib/incremental-index.mjs');
+  const { DriftEngine } = await import('../src/lib/drift-engine.mjs');
+
+  const scratch = await fs.mkdtemp(path.join(os.tmpdir(), 'self-demo-'));
+  try {
+    // Read the shipped spec, but keep all state (ledger, ...) out of the repository.
+    const repospaceRoot = path.join(scratch, '.repospace');
+    await fs.mkdir(path.join(repospaceRoot, 'branches'), { recursive: true });
+    await fs.copyFile(path.join(appRoot, '.repospace', 'branches', 'default.md'), path.join(repospaceRoot, 'branches', 'default.md'));
+    const store = new WorkspaceStore({ projectRoot: appRoot, repospaceRoot });
+    assert.ok(store.readBranchSpec().exists, 'the shipped spec is found on any git branch (falls back to default.md)');
+    assert.equal(store.readRules().forbidden.length, 2);
+
+    const index = new IncrementalIndex({ projectRoot: appRoot, dataRoot: path.join(scratch, 'data'), render: false });
+    await index.initialize();
+    const engine = new DriftEngine({ workspaceStore: store, gracePeriodMs: 0, graceTurns: 1, gracePolicy: 'either' });
+    const { overlays } = engine.evaluate({ reports: [], graph: index.graph, treeFiles: index.state?.treeFiles || [], now: new Date() });
+    const titles = overlays.entries.map(entry => entry.title).sort();
+    assert.deepEqual(titles, ['禁止依赖违规：connection -> visualization', '禁止依赖违规：visualization -> connection'],
+      'Android: the connection layer imports the drawing models; PICO: the Celesketch panel imports the repository. Nothing else.');
+    const pico = overlays.entries.find(entry => entry.title.endsWith('visualization -> connection'));
+    assert.ok(pico.affectedFiles.some(file => file.endsWith('CelesketchWorkbenchPanel.kt')));
+  } finally {
+    await fs.rm(scratch, { recursive: true, force: true });
+  }
+});
+
+
+test('a diagram that cannot be laid out never takes the server down; deep paths get short, unique labels', async () => {
+  const { IncrementalIndex } = await import('../src/lib/incremental-index.mjs');
+  const a = unclassifiedLabel('frontends/android/app/src/main/java/com/example/codegraphandroid/connection');
+  const b = unclassifiedLabel('frontends/pico/app/src/main/java/com/example/codegraphvolumetric/p4c71ae29/connection');
+  assert.ok(a.length <= 45 && b.length <= 45, `short enough for a 248px box: ${a} / ${b}`);
+  assert.notEqual(a, b, 'two long ids must not collapse into one component');
+  assert.equal(unclassifiedLabel('src/lib'), '待归类 · src/lib', 'short ids are shown in full');
+
+  const scratch = await fs.mkdtemp(path.join(os.tmpdir(), 'render-resilience-'));
+  try {
+    const index = new IncrementalIndex({ projectRoot: scratch, dataRoot: path.join(scratch, 'data'), render: true });
+    const diagram = buildArchitectureDiagram(graphOf(SAMPLE), []);
+    diagram.components[0].label = '一个绝对放不进方框的超长标签'.repeat(30);
+    const html = await index.renderDiagramHtml('architecture', diagram);
+    assert.match(html, /暂时无法渲染/, 'a notice page instead of an exception');
+
+    const fine = await index.renderDiagramHtml('architecture', buildArchitectureDiagram(graphOf(SAMPLE), []));
+    assert.doesNotMatch(fine, /暂时无法渲染/, 'a healthy diagram still renders normally');
+  } finally {
+    await fs.rm(scratch, { recursive: true, force: true });
+  }
 });

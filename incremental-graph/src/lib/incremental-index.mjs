@@ -731,6 +731,7 @@ export class IncrementalIndex {
 
   // Render one diagram on demand (drill-down pages are generated per request, not stored).
   async renderDiagramHtml(type, diagram) {
+    fs.mkdirSync(this.dataRoot, { recursive: true });
     const stage = fs.mkdtempSync(path.join(this.dataRoot, '.drill-'));
     try {
       const input = path.join(stage, 'diagram.json');
@@ -743,9 +744,37 @@ export class IncrementalIndex {
     }
   }
 
+  // Render one Archify diagram. A layout failure must never take the server down (it used to exit the
+  // whole process at startup): retry with fewer connections, then fall back to an explanatory page.
   async #renderArchify(type, input, output) {
-    const empty = emptyView(type, await readJson(input));
+    const diagram = await readJson(input);
+    const empty = emptyView(type, diagram);
     if (empty) return fs.promises.writeFile(output, empty);
+    let firstError = null;
+    try { return await this.#spawnRenderer(type, input, output); }
+    catch (error) { firstError = error; }
+
+    const connections = Array.isArray(diagram.connections) ? diagram.connections : [];
+    for (const keep of [Math.ceil(connections.length / 2), 12, 6, 0]) {
+      if (keep >= connections.length) continue;
+      const thinned = { ...diagram, connections: connections.slice(0, keep) };
+      const retryInput = input.replace(/\.json$/, '') + '.retry.json';
+      try {
+        fs.writeFileSync(retryInput, JSON.stringify(thinned, null, 2) + '\n');
+        await this.#spawnRenderer(type, retryInput, output);
+        console.error(`Archify ${type} layout failed with ${connections.length} connections; rendered with ${keep}.`);
+        return;
+      } catch { /* try fewer */ } finally { fs.rmSync(retryInput, { force: true }); }
+    }
+    console.error(`Archify ${type} could not be rendered, serving a notice instead: ${String(firstError.message || firstError).split('\n')[0]}`);
+    const esc = text => String(text).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    return fs.promises.writeFile(output, '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>图暂时无法渲染</title>'
+      + '<style>body{margin:0;padding:48px;background:#08111f;color:#e8f0fb;font:15px/1.7 system-ui,sans-serif}code{color:#fca5a5}</style></head><body>'
+      + '<h2>这张图暂时无法渲染</h2><p>布局校验没有通过，其余视图和偏离告警不受影响。数据仍然保存在后端，换一个视图或缩小范围后会自动恢复。</p>'
+      + `<p><code>${esc(String(firstError.message || firstError).split('\n')[0].slice(0, 240))}</code></p></body></html>`);
+  }
+
+  async #spawnRenderer(type, input, output) {
     const { spawn } = await import('node:child_process');
     const renderer = path.join(APP_ROOT, 'vendor/archify/renderers', type, 'render-' + type + '.mjs');
     await new Promise((resolve, reject) => {

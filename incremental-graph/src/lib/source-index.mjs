@@ -9,7 +9,7 @@ const require = createRequire(import.meta.url);
 const ts = require(path.resolve(here, '../../vendor/archify/modules/code-analysis/vendor/typescript.cjs'));
 export const SOURCE = /\.(?:[cm]?[jt]sx?|kts?)$/i;
 export const KOTLIN_SOURCE = /\.kts?$/i;
-export const IGNORED = new Set(['.git', '.archify-incremental', '.archify-live', '.repospace', '.gradle', 'node_modules', 'Library', 'Temp', 'Obj', 'Logs', 'Build', 'Builds', 'dist', 'coverage', 'vendor']);
+export const IGNORED = new Set(['.git', '.archify-incremental', '.archify-live', '.repospace', '.agents', '.claude', '.codex', '.gradle', 'node_modules', 'Library', 'Temp', 'Obj', 'Logs', 'Build', 'Builds', 'dist', 'coverage', 'vendor']);
 const CANDIDATES = ['', '.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.mts', '.cts', '/index.ts', '/index.tsx', '/index.js', '/index.jsx', '/index.mjs', '/index.cjs'];
 
 function stripJsonc(text) {
@@ -940,12 +940,22 @@ export const functionalComponentId = label => 'feature-' + sha256(label).slice(0
 export const groupDrillName = label => 'drill-g-' + sha256(String(label)).slice(0, 12) + '.html';
 export const moduleDrillName = moduleId => 'drill-m-' + sha256(String(moduleId)).slice(0, 12) + '.html';
 
+// Label of a module nobody has classified yet. Deep paths (Gradle source sets, monorepos) are shortened because
+// Archify rejects labels wider than the component; a short hash keeps two shortened labels from colliding.
+export function unclassifiedLabel(moduleId) {
+  const id = String(moduleId);
+  if (id.length <= 30) return '待归类 · ' + id;
+  const parts = id.split('/').filter(Boolean);
+  const tail = parts.slice(-2).join('/');
+  return '待归类 · …/' + (tail.length > 26 ? tail.slice(-26) : tail) + ' ·' + sha256(id).slice(0, 4);
+}
+
 export function functionalComponentOfModule(features) {
-  return moduleId => functionalComponentId(featureRuleFor(features, moduleId)?.label || '待归类 · ' + moduleId);
+  return moduleId => functionalComponentId(featureRuleFor(features, moduleId)?.label || unclassifiedLabel(moduleId));
 }
 
 export function buildArchitectureDiagram(graph, features = []) {
-  const labelOf = id => featureRuleFor(features, id)?.label || '待归类 · ' + id;
+  const labelOf = id => featureRuleFor(features, id)?.label || unclassifiedLabel(id);
   const groups = new Map();
   for (const mod of graph.modules.values()) {
     const name = labelOf(mod.id);

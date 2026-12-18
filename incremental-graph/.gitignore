@@ -18,3 +18,8 @@ vscode-extension/backend/
 vscode-extension/skills/
 vendor/**/.archify-live/
 .archify-live/
+
+# demo run on our own repo, and per-branch workspace state (the branch spec .md files are tracked)
+data-self/
+.repospace/.local/
+.repospace/branches/*/

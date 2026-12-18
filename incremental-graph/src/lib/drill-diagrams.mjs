@@ -9,7 +9,7 @@
 // always match the code and the AI's classifications. Red / light red follow the same drift overlay
 // level by level: a parent is red when anything below it is.
 import { createHash } from 'node:crypto';
-import { featureRuleFor, groupDrillName, moduleDrillName } from './source-index.mjs';
+import { featureRuleFor, groupDrillName, moduleDrillName, unclassifiedLabel } from './source-index.mjs';
 
 const MAX_NODES = 36;
 const PARENT_PAGE = 'functional-architecture.html';
@@ -23,7 +23,7 @@ const worse = (a, b) => ((RANK[b] || 0) > (RANK[a] || 0) ? b : a || b);
 const key = (from, to) => `${from}\0${to}`;
 
 function groupsOf(graph, features) {
-  const labelOf = id => featureRuleFor(features, id)?.label || '待归类 · ' + id;
+  const labelOf = id => featureRuleFor(features, id)?.label || unclassifiedLabel(id);
   const groups = new Map();
   for (const mod of graph.modules.values()) {
     const label = labelOf(mod.id);
