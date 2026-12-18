@@ -17,8 +17,34 @@ export const MAX_FILES_PER_MODULE = 16;
 export const MAX_FUNCTIONS_PER_FILE = 12;
 export const MAX_SOURCES_PER_COMPONENT = 3;
 const MAX_CHILDREN = 320;
+// Archify's architecture layout validates label legibility and clean edges. Keep top-level
+// domains and cross-domain edges bounded so large repositories stay renderable.
+const MAX_DOMAINS = 10;
+const MAX_DOMAIN_EDGES = 14;
+const MAX_DOMAIN_LABEL_UNITS = 18;
+const MAX_NODE_LABEL_UNITS = 26;
 
 const sha = shortId;
+
+/** Clamp a label to a width budget (CJK / full-width = 2 units, ASCII = 1 unit). */
+export function clampLabel(text, maxUnits) {
+  const raw = String(text ?? '').replace(/\s+/g, ' ').trim();
+  let units = 0;
+  let out = '';
+  for (const ch of raw) {
+    const width = /[\u2e80-\u9fff\uf900-\ufaff\uff00-\uffef]/.test(ch) ? 2 : 1;
+    if (units + width > maxUnits - 1) return out.trimEnd() + '…';
+    units += width;
+    out += ch;
+  }
+  return out;
+}
+
+function staticDomainLabel(moduleId) {
+  if (moduleId === '(root)') return '根目录';
+  const first = moduleId.split('/')[0];
+  return clampLabel(first || moduleId, MAX_DOMAIN_LABEL_UNITS);
+}
 
 function featureLabelFor(features, moduleId) {
   const match = (features || []).find(
@@ -95,10 +121,10 @@ function aiRecord(view, moduleId) {
 function domainOfModule(moduleId, view, features) {
   const record = aiRecord(view, moduleId);
   if (record && typeof record.domain === 'string' && record.domain.trim()) {
-    return { label: record.domain.trim().slice(0, 40), source: 'ai' };
+    return { label: clampLabel(record.domain, MAX_DOMAIN_LABEL_UNITS), source: 'ai' };
   }
   const feature = featureLabelFor(features, moduleId);
-  return { label: feature || '待归类 · ' + moduleId, source: 'static' };
+  return { label: feature || staticDomainLabel(moduleId), source: 'static' };
 }
 
 function citeList(evidence, entries, limit = MAX_SOURCES_PER_COMPONENT) {
@@ -186,7 +212,7 @@ function buildFileDiagram(entry, fns, fnChild, parentName, evidence) {
     const component = {
       id: fnId(fn),
       type: 'backend',
-      label: `${fn.name}()`,
+      label: clampLabel(`${fn.name}()`, MAX_NODE_LABEL_UNITS),
       sublabel: `L${fn.line}–${fn.endLine} · 复杂度 ${fn.complexity}`,
       explanation: `静态事实：位于 ${file} 第 ${fn.line} 行，共 ${Math.max(1, fn.endLine - fn.line + 1)} 行，圈复杂度 ${fn.complexity}，函数内调用 ${(fn.calls || []).length} 处。`.slice(0, 1200),
       tag: '静态',
@@ -224,19 +250,26 @@ function buildFileDiagram(entry, fns, fnChild, parentName, evidence) {
   return { name: fnChild, kind: 'file', parent: parentName, diagram: finishEvidence(fnDiagram, evidence) };
 }
 
-function tallyEdges(pairs, idOf, suffix) {
+function tallyEdges(pairs, idOf, suffix, { limit = Infinity } = {}) {
   const tally = new Map();
   for (const [from, to, count = 1] of pairs) {
     if (!from || !to || from === to) continue;
     const key = from + '\0' + to;
     tally.set(key, (tally.get(key) || 0) + count);
   }
-  return [...tally.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([key, weight]) => {
-      const [from, to] = key.split('\0');
-      return { id: 'edge-' + sha('edge:' + key), from: idOf(from), to: idOf(to), label: `${weight} ${suffix}` };
-    });
+  let entries = [...tally.entries()];
+  if (entries.length > limit) {
+    entries = entries
+      .sort(([a, wa], [b, wb]) => (wb - wa) || a.localeCompare(b))
+      .slice(0, limit)
+      .sort(([a], [b]) => a.localeCompare(b));
+  } else {
+    entries.sort(([a], [b]) => a.localeCompare(b));
+  }
+  return entries.map(([key, weight]) => {
+    const [from, to] = key.split('\0');
+    return { id: 'edge-' + sha('edge:' + key), from: idOf(from), to: idOf(to), label: `${weight} ${suffix}` };
+  });
 }
 
 function moduleEdgePairs(graph, moduleIds, include) {
@@ -284,7 +317,21 @@ export function buildFunctionalArchitecture(graph, options = {}) {
     group.modules.push(id);
     if (domain.source === 'ai') group.source = 'ai';
   }
-  const domainList = [...groups.values()].sort((a, b) => a.label.localeCompare(b.label, 'zh-Hans-CN'));
+  let domainList = [...groups.values()].sort((a, b) => a.label.localeCompare(b.label, 'zh-Hans-CN'));
+  if (domainList.length > MAX_DOMAINS) {
+    // Presentation budget: keep the largest domains and fold the rest into one labelled group.
+    const ranked = [...domainList].sort((a, b) => b.modules.length - a.modules.length || a.label.localeCompare(b.label, 'zh-Hans-CN'));
+    const kept = ranked.slice(0, MAX_DOMAINS - 1);
+    const merged = { label: '其他领域', source: 'static', modules: [] };
+    for (const domain of ranked.slice(MAX_DOMAINS - 1)) {
+      merged.modules.push(...domain.modules);
+      if (domain.source === 'ai') merged.source = 'ai';
+    }
+    merged.modules.sort();
+    for (const id of merged.modules) domainByModule.set(id, { label: merged.label, source: merged.source });
+    for (const domain of kept) domain.modules.sort();
+    domainList = [...kept, merged].sort((a, b) => a.label.localeCompare(b.label, 'zh-Hans-CN'));
+  }
 
   const domainIdOf = label => 'domain-' + sha('domain:' + label);
   const moduleComponentId = id => 'module-' + sha('module:' + id);
@@ -340,7 +387,8 @@ export function buildFunctionalArchitecture(graph, options = {}) {
     moduleEdgePairs(graph, moduleIds, (from, to) => domainByModule.get(from)?.label !== domainByModule.get(to)?.label)
       .map(([from, to, weight]) => [domainByModule.get(from).label, domainByModule.get(to).label, weight]),
     label => domainIdOf(label),
-    '次导入'
+    '次导入',
+    { limit: MAX_DOMAIN_EDGES }
   );
 
   const aiModules = moduleIds.filter(id => aiRecord(view, id)).length;
@@ -398,7 +446,7 @@ export function buildFunctionalArchitecture(graph, options = {}) {
       const component = {
         id: moduleComponentId(id),
         type: 'backend',
-        label: id,
+        label: clampLabel(id, MAX_NODE_LABEL_UNITS),
         sublabel: `${mod.files} 个文件 · ${mod.loc} 行`,
         explanation: copy.explanation,
         tag: copy.tag,
@@ -451,7 +499,7 @@ export function buildFunctionalArchitecture(graph, options = {}) {
         const component = {
           id: 'file-' + sha(fileKey(file)),
           type: 'backend',
-          label: rel.length > 34 ? path.posix.basename(rel) : rel,
+          label: clampLabel(rel.length > 34 ? path.posix.basename(rel) : rel, MAX_NODE_LABEL_UNITS),
           sublabel: `${fns.length} 个函数 · ${fact.loc} 行`,
           explanation,
           tag: '静态',
