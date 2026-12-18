@@ -241,9 +241,46 @@ async function installCodexSkills() {
     fs.writeFileSync(vscodeMcpFile, JSON.stringify(vscodeMcp, null, 2) + '\n', 'utf8');
   }
 
+  // Configure host hooks (.claude/settings.json) for frictionless turn sync & drift alert injection
+  const hookBridgeScript = path.join(installedBackend, 'src', 'hook-bridge.mjs').replaceAll('\\', '/');
+  const claudeSettingsFile = path.join(workspaceRoot, '.claude', 'settings.json');
+  fs.mkdirSync(path.dirname(claudeSettingsFile), { recursive: true });
+  let claudeSettings = {};
+  if (fs.existsSync(claudeSettingsFile)) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(claudeSettingsFile, 'utf8'));
+      if (parsed && typeof parsed === 'object') claudeSettings = parsed;
+    } catch { /* keep clean fallback */ }
+  }
+  claudeSettings.hooks = { ...(claudeSettings.hooks || {}) };
+  const makeHookEntry = eventName => ({
+    hooks: [{ type: 'command', command: `${JSON.stringify(nodePath)} ${JSON.stringify(hookBridgeScript)} ${eventName}` }],
+  });
+  for (const eventName of ['UserPromptSubmit', 'PostToolUse', 'Stop']) {
+    const existingList = Array.isArray(claudeSettings.hooks[eventName]) ? claudeSettings.hooks[eventName] : [];
+    const alreadyConfigured = existingList.some(item => JSON.stringify(item).includes('hook-bridge.mjs'));
+    if (!alreadyConfigured) {
+      claudeSettings.hooks[eventName] = [...existingList, makeHookEntry(eventName)];
+    }
+  }
+  fs.writeFileSync(claudeSettingsFile, JSON.stringify(claudeSettings, null, 2) + '\n', 'utf8');
+
+  // Initialize .repospace/ workspace contract folder if absent
+  const repospaceRoot = path.join(workspaceRoot, '.repospace');
+  if (!fs.existsSync(repospaceRoot)) {
+    fs.mkdirSync(path.join(repospaceRoot, 'branches'), { recursive: true });
+    fs.mkdirSync(path.join(repospaceRoot, '.local'), { recursive: true });
+    fs.writeFileSync(path.join(repospaceRoot, '.gitignore'), '.local/\n', 'utf8');
+    fs.writeFileSync(
+      path.join(repospaceRoot, 'branches', 'main.md'),
+      '# 主分支功能线说明\n\n在此填写当前分支重点追踪的功能线、模块路径与禁止依赖规则，保存后 RepoSpace 会自动解析并持续追踪。\n\n## 功能线\n- 核心业务主链路\n\n## 架构约束（示例）\n- 禁止依赖: src/ui -> src/data : UI 层不直接访问数据层\n',
+      'utf8',
+    );
+  }
+
   vscode.window.showInformationMessage(installed.length
-    ? '已安装 Archify Skills，并同步配置 VS Code (.vscode/mcp.json) 与 Codex (.codex/config.toml) 工作区共享 MCP：' + installed.join('、')
-    : 'Archify Skills 已存在，已更新后端运行包并同步检查 .vscode/mcp.json 与 .codex/config.toml');
+    ? '已安装 Archify Skills，初始化 .repospace/，并配置 VS Code MCP、Codex 与 Claude Hooks：' + installed.join('、')
+    : '已更新后端运行包，并同步检查 .repospace/、.vscode/mcp.json、.codex/config.toml 与 .claude/settings.json Hooks');
 }
 
 function activate(context) {

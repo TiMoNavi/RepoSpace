@@ -6,7 +6,15 @@ import { randomUUID } from 'node:crypto';
 import { createHash } from 'node:crypto';
 import { buildSequenceDiagram } from './source-index.mjs';
 import { compareBlueprintWithCode, extractAndStripBlueprintMetadata } from './blueprint-alignment.mjs';
-import { compareArchitecture, architectureDeltaChangeRows } from '../../vendor/archify/delta/architecture-delta.mjs';
+import {
+  compareArchitecture,
+  architectureDeltaChangeRows,
+  extractArchitectureSvg,
+  extractArtifactCss,
+  annotateArchitectureSideSvg,
+  buildDeltaSvg,
+  renderArchitectureDeltaHtml,
+} from '../../vendor/archify/delta/architecture-delta.mjs';
 
 const APP_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const AUTHORED_TYPES = new Set([
@@ -414,6 +422,85 @@ export class AuthoredDiagrams {
     });
   }
 
+  proposalDeltaHtmlPath(proposalId) {
+    return path.join(this.root, 'views', 'proposal-delta-' + proposalId + '.html');
+  }
+
+  renderPlanProposalDeltaHtml(proposalId) {
+    return this.enqueue(async () => {
+      const store = this.#readProposalsStore();
+      const proposal = store.proposals.find(p => p.proposalId === proposalId);
+      if (!proposal) throw new Error('Plan proposal not found');
+      const cachedPath = this.proposalDeltaHtmlPath(proposalId);
+      if (fs.existsSync(cachedPath)) {
+        return {
+          proposalId,
+          html: await fs.promises.readFile(cachedPath, 'utf8'),
+          cached: true,
+        };
+      }
+      let baseDiagram = proposal.baseDiagram || null;
+      if (!baseDiagram) {
+        try { baseDiagram = JSON.parse(await fs.promises.readFile(this.jsonPath(proposal.planId), 'utf8')); }
+        catch { baseDiagram = null; }
+      }
+      const headDiagram = proposal.proposedDiagram;
+      if (!baseDiagram || !headDiagram || baseDiagram.diagram_type !== 'architecture' || headDiagram.diagram_type !== 'architecture') {
+        throw new Error('Visual Architecture Delta is only available for architecture plan proposals');
+      }
+      const receipt = compareArchitecture(baseDiagram, headDiagram);
+      fs.mkdirSync(this.root, { recursive: true });
+      const stage = fs.mkdtempSync(path.join(this.root, '.stage-delta-'));
+      try {
+        const renderArch = (diagram, name) => new Promise((resolve, reject) => {
+          const input = path.join(stage, name + '.architecture.json');
+          const output = path.join(stage, name + '.html');
+          fs.writeFileSync(input, stable(diagram), 'utf8');
+          const child = spawn(process.env.ARCHIFY_NODE || process.execPath, [rendererPath('architecture'), input, output], {
+            cwd: APP_ROOT,
+            windowsHide: true,
+            stdio: ['ignore', 'ignore', 'pipe'],
+          });
+          let stderr = '';
+          child.stderr.on('data', chunk => { stderr += chunk.toString(); });
+          child.once('error', reject);
+          child.once('close', code => code === 0
+            ? resolve(fs.readFileSync(output, 'utf8'))
+            : reject(new Error('Archify architecture renderer failed: ' + stderr.trim())));
+        });
+        const [baseHtml, headHtml] = await Promise.all([
+          renderArch(baseDiagram, 'base'),
+          renderArch(headDiagram, 'head'),
+        ]);
+        const baseSvgRaw = extractArchitectureSvg(baseHtml);
+        const headSvgRaw = extractArchitectureSvg(headHtml);
+        const artifactCss = extractArtifactCss(headHtml);
+        const baseSvg = annotateArchitectureSideSvg(baseSvgRaw, receipt, 'base');
+        const headSvg = annotateArchitectureSideSvg(headSvgRaw, receipt, 'head');
+        const deltaSvg = buildDeltaSvg(baseSvgRaw, headSvgRaw, receipt);
+        const html = renderArchitectureDeltaHtml({
+          receipt,
+          baseSvg,
+          deltaSvg,
+          headSvg,
+          baseHtml,
+          headHtml,
+          artifactCss,
+        });
+        atomicWrite(cachedPath, html);
+        return {
+          proposalId,
+          html,
+          receipt,
+          changeRows: architectureDeltaChangeRows(receipt),
+          cached: false,
+        };
+      } finally {
+        fs.rmSync(stage, { recursive: true, force: true });
+      }
+    });
+  }
+
   delete(id) {
     return this.enqueue(async () => {
       if (!slugPattern.test(id)) throw new Error('Invalid diagram id');
@@ -514,6 +601,7 @@ export class AuthoredDiagrams {
         summary: String(approvalOptions.summary || '').trim() || null,
         proposedBy: approvalOptions.proposedBy || 'AI',
         diff: this.#summarizePlanDiff(previousDiagram, finalDiagram),
+        baseDiagram: previousDiagram,
         proposedDiagram: finalDiagram,
         proposedBindings: bindings,
         createdAt: new Date().toISOString(),

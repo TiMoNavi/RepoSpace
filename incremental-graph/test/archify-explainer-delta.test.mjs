@@ -6,6 +6,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WorkspaceStore } from '../src/lib/workspace-store.mjs';
 import { AuthoredDiagrams } from '../src/lib/authored-diagrams.mjs';
+import { parseSourceFile, CodeGraph } from '../src/lib/source-index.mjs';
+import { buildDriftRemediationTask, buildEntryQuestion } from '../src/lib/remediation-task.mjs';
 
 const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -98,4 +100,63 @@ test('Blueprint update proposals compute real Archify architecture-delta changeR
   assert.equal(proposed.proposal.diff.archifyDelta?.engine, 'archify-architecture-delta');
   assert.ok(Array.isArray(proposed.proposal.diff.archifyDelta?.changeRows));
   assert.ok(proposed.proposal.diff.archifyDelta.changeRows.length >= 2, 'captures added cache, connection, and modified UI label');
+
+  // Render full Before / Delta / After Visual Delta HTML via vendor/archify
+  const visualDelta = await authored.renderPlanProposalDeltaHtml(proposed.proposal.proposalId);
+  assert.equal(visualDelta.cached, false);
+  assert.match(visualDelta.html, /ARCHITECTURE DELTA/);
+  assert.match(visualDelta.html, /data-delta-state="added"/);
+  assert.ok(visualDelta.html.length > 10_000, 'produces complete visual delta HTML page');
+
+  const visualDeltaCached = await authored.renderPlanProposalDeltaHtml(proposed.proposal.proposalId);
+  assert.equal(visualDeltaCached.cached, true);
+});
+
+test('buildDriftRemediationTask and buildEntryQuestion produce grounded source evidence and AI handoff', async t => {
+  const workspace = await fs.mkdtemp(path.join(appRoot, 'test', '.case-remediation-'));
+  t.after(() => fs.rm(workspace, { recursive: true, force: true }));
+
+  await fs.mkdir(path.join(workspace, 'src', 'ui'), { recursive: true });
+  await fs.mkdir(path.join(workspace, 'src', 'data'), { recursive: true });
+  const uiCode = `import { queryDb } from '../data/db.ts';\nexport function renderCheckout() {\n  return queryDb();\n}\n`;
+  const dbCode = `export function queryDb() {\n  return ['order-1'];\n}\n`;
+  await fs.writeFile(path.join(workspace, 'src', 'ui', 'checkout.ts'), uiCode);
+  await fs.writeFile(path.join(workspace, 'src', 'data', 'db.ts'), dbCode);
+
+  const graph = new CodeGraph({
+    'src/ui/checkout.ts': parseSourceFile('src/ui/checkout.ts', uiCode),
+    'src/data/db.ts': parseSourceFile('src/data/db.ts', dbCode),
+  });
+
+  const handoff = buildDriftRemediationTask({
+    driftEntry: {
+      id: 'drift-abc123',
+      blueprintId: 'main-plan',
+      branch: 'main',
+      kind: 'forbidden-edge',
+      severity: 'critical',
+      status: 'alert',
+      visualState: 'red',
+      title: '禁止依赖违规：src/ui -> src/data',
+      reason: 'UI 层不得绕过服务层直连数据层',
+      from: 'src/ui',
+      to: 'src/data',
+      affectedModules: ['src/ui', 'src/data'],
+      affectedFiles: ['src/ui/checkout.ts', 'src/data/db.ts'],
+    },
+    projectRoot: workspace,
+    graph,
+  });
+  assert.equal(handoff.task.taskId, 'task-drift-abc123');
+  assert.equal(handoff.task.codeEvidence.length, 2);
+  assert.deepEqual(handoff.task.codeEvidence[0].callees, ['src/data/db.ts']);
+  assert.match(handoff.markdown, /架构偏离修复任务/);
+  assert.match(handoff.markdown, /renderCheckout/);
+  assert.match(handoff.markdown, /archify_propose_plan_update/);
+
+  const q = buildEntryQuestion({ entry: 'src/data/db.ts', symbol: 'queryDb', projectRoot: workspace, graph });
+  assert.equal(q.indexed, true);
+  assert.deepEqual(q.callers, ['src/ui/checkout.ts']);
+  assert.equal(q.focusedFunction?.name, 'queryDb');
+  assert.match(q.snippet.excerpt, /queryDb/);
 });

@@ -316,6 +316,10 @@ function renderProposals(payload) {
     if ((diff.connectionsRemoved || []).length) pills.append(make('span', '-连线 ' + diff.connectionsRemoved.join(', '), 'pill miss'));
     card.append(pills);
     const actions = make('div', undefined, 'actions');
+    const deltaLink = make('a', '查看前后对比图 (Visual Delta)', 'btn');
+    deltaLink.href = apiUrl('/api/blueprints/proposals/' + encodeURIComponent(prop.proposalId) + '/delta.html');
+    deltaLink.target = '_blank';
+    deltaLink.rel = 'noopener';
     const approveBtn = make('button', '确认更新理想架构', 'confirm');
     approveBtn.onclick = async () => {
       approveBtn.disabled = true;
@@ -333,7 +337,7 @@ function renderProposals(payload) {
       });
       await refresh();
     };
-    actions.append(approveBtn, rejectBtn);
+    actions.append(deltaLink, approveBtn, rejectBtn);
     card.append(actions);
     proposalsBox.append(card);
   }
@@ -382,6 +386,22 @@ function renderDrifts(drift) {
       };
       actions.append(undeferBtn);
     }
+    const copyTaskBtn = make('button', '复制 AI 修复任务', 'btn');
+    copyTaskBtn.onclick = async () => {
+      copyTaskBtn.disabled = true;
+      try {
+        const res = await fetch(apiUrl('/api/drift/' + encodeURIComponent(entry.id) + '/task'), { cache: 'no-store' });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || '生成任务失败');
+        if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(data.markdown);
+        copyTaskBtn.textContent = '已复制修复任务';
+      } catch (error) {
+        driftSummary.textContent = error.message;
+      } finally {
+        setTimeout(() => { copyTaskBtn.textContent = '复制 AI 修复任务'; copyTaskBtn.disabled = false; }, 1600);
+      }
+    };
+    actions.append(copyTaskBtn);
     card.append(actions);
     driftsBox.append(card);
   }

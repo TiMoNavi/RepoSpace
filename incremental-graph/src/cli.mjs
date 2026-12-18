@@ -16,6 +16,7 @@ import { WatchlistStore } from './lib/watchlist.mjs';
 import { AutoTurnDetector } from './lib/auto-turn-detector.mjs';
 import { WorkbenchStore } from './lib/workbench-store.mjs';
 import { explainArchitecture } from './lib/archify-explainer.mjs';
+import { buildDriftRemediationTask, buildEntryQuestion } from './lib/remediation-task.mjs';
 import { enrichGalaxyWithFunctionalLayer } from './lib/galaxy-3d.mjs';
 import { SessionActivityStore } from './lib/session-activity.mjs';
 import { AiWindowsMonitor } from './lib/ai-windows-monitor.mjs';
@@ -570,6 +571,20 @@ function startServer(onShutdown = () => {}) {
       res.end();
       return;
     }
+    const proposalDeltaRoute = /^\/api\/blueprints\/proposals\/(prop-[a-z0-9-]+)\/delta\.html$/.exec(url.pathname);
+    if (proposalDeltaRoute) {
+      if (req.method !== 'GET') { res.writeHead(405, { Allow: 'GET' }); res.end(); return; }
+      try {
+        const rendered = await authored.renderPlanProposalDeltaHtml(proposalDeltaRoute[1]);
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(rendered.html);
+      } catch (error) {
+        const status = /not found/i.test(error.message) ? 404 : 400;
+        res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: error.message }));
+      }
+      return;
+    }
     const proposalDecisionRoute = /^\/api\/blueprints\/proposals\/(prop-[a-z0-9-]+)\/(approve|reject)$/.exec(url.pathname);
     if (proposalDecisionRoute) {
       if (req.method !== 'POST') { res.writeHead(405, { Allow: 'POST' }); res.end(); return; }
@@ -605,6 +620,31 @@ function startServer(onShutdown = () => {}) {
       const outcome = await evaluateDrift();
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify(outcome));
+      return;
+    }
+    const driftTaskRoute = /^\/api\/drift\/(drift-[a-z0-9-]+)\/task$/.exec(url.pathname);
+    if (driftTaskRoute) {
+      if (req.method !== 'GET') { res.writeHead(405, { Allow: 'GET' }); res.end(); return; }
+      try {
+        const overlays = driftEngine.getOverlays();
+        const entry = (overlays.entries || []).find(item => item.id === driftTaskRoute[1]);
+        if (!entry) {
+          res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify({ error: 'Drift entry not found: ' + driftTaskRoute[1] }));
+          return;
+        }
+        const handoff = buildDriftRemediationTask({
+          driftEntry: entry,
+          projectRoot: sourceRoot,
+          graph: index.graph,
+          branchSpec: workspaceStore.readBranchSpec(),
+        });
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify(handoff));
+      } catch (error) {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: error.message }));
+      }
       return;
     }
     const driftActionRoute = /^\/api\/drift\/(drift-[a-z0-9-]+)\/(defer|undefer)$/.exec(url.pathname);
@@ -792,6 +832,25 @@ function startServer(onShutdown = () => {}) {
         res.end(JSON.stringify(result));
       } catch (error) {
         res.writeHead(error.message.startsWith('Diagram already exists') || error.message.startsWith('Diagram changed') ? 409 : 400, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: error.message }));
+      }
+      return;
+    }
+    if (url.pathname === '/api/explain/question') {
+      if (req.method !== 'GET') { res.writeHead(405, { Allow: 'GET' }); res.end(); return; }
+      try {
+        const entry = url.searchParams.get('entry') || '';
+        const symbol = url.searchParams.get('symbol') || null;
+        const orientation = buildEntryQuestion({
+          entry,
+          symbol,
+          projectRoot: sourceRoot,
+          graph: index.graph,
+        });
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify(orientation));
+      } catch (error) {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
         res.end(JSON.stringify({ error: error.message }));
       }
       return;
@@ -1259,19 +1318,95 @@ function startServer(onShutdown = () => {}) {
       res.end(aiWindows3dHtml());
       return;
     }
-    const match = /^\/view\/(dependency-3d|galaxy-3d|celesketch-3d|functional-architecture|file-tree|local-sequence)\.html$/.exec(url.pathname);
+function injectDriftOverlayIntoHtml(html, overlays) {
+  if (!html || !overlays) return html;
+  const alertCount = overlays.summary?.alert || 0;
+  const deferredCount = overlays.summary?.deferred || 0;
+  const payload = JSON.stringify({
+    branch: overlays.branch,
+    summary: overlays.summary,
+    byModule: overlays.byModule || {},
+    byFile: overlays.byFile || {},
+  }).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+  const script = `<script>(function(){
+    var o=${payload};
+    window.__REPOSPACE_DRIFT_OVERLAY=o;
+    var mods=Object.keys(o.byModule||{});
+    var files=Object.keys(o.byFile||{});
+    var alerts=(o.summary&&o.summary.alert)||0;
+    var deferred=(o.summary&&o.summary.deferred)||0;
+    if(!alerts&&!deferred&&!mods.length&&!files.length)return;
+    var badge=document.createElement('div');
+    badge.id='repospace-drift-badge';
+    badge.style.cssText='position:fixed;z-index:2147483647;top:10px;right:12px;padding:6px 11px;border-radius:999px;font:600 12px/1.3 system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.45);display:flex;gap:8px;align-items:center;'+(alerts>0?'background:#4c1118;color:#ffd6d6;border:1px solid #ef4444;':'background:#2e191e;color:#fecaca;border:1px solid #fca5a5;');
+    badge.textContent=(alerts>0?'深红偏离 '+alerts+' 处':'')+(alerts&&deferred?' · ':'')+(deferred>0?'浅红暂缓 '+deferred+' 处':'');
+    document.body.appendChild(badge);
+    function matchState(txt){
+      if(!txt)return null;
+      var s=String(txt).replace(/\\\\/g,'/').trim();
+      var state=null;
+      for(var i=0;i<files.length;i++){
+        var f=files[i];
+        var base=f.split('/').pop();
+        if(s===f||s.indexOf(f)>=0||(base&&base.length>3&&s===base)){
+          var st=o.byFile[f].visualState;
+          if(st==='red')return 'red';
+          if(st==='light_red')state='light_red';
+        }
+      }
+      for(var j=0;j<mods.length;j++){
+        var m=mods[j];
+        var mBase=m.split('/').pop();
+        if(s===m||s.indexOf(m)>=0||(mBase&&mBase.length>2&&s===mBase)){
+          var ms=o.byModule[m].visualState;
+          if(ms==='red')return 'red';
+          if(ms==='light_red')state='light_red';
+        }
+      }
+      return state;
+    }
+    function applySvgTint(){
+      var nodes=document.querySelectorAll('svg g[data-node-id], svg g.node, svg g.tree-node, svg g.participant, svg g');
+      for(var i=0;i<nodes.length;i++){
+        var g=nodes[i];
+        if(g.children.length>12)continue;
+        var label=g.getAttribute('data-node-id')||g.getAttribute('data-path')||g.textContent||'';
+        var st=matchState(label);
+        if(!st)continue;
+        var rect=g.querySelector('rect, circle, ellipse, polygon');
+        if(rect){
+          rect.style.stroke=st==='red'?'#ef4444':'#fca5a5';
+          rect.style.strokeWidth=st==='red'?'3px':'2px';
+          if(st==='light_red')rect.style.strokeDasharray='5 3';
+          rect.style.filter=st==='red'?'drop-shadow(0 0 6px rgba(239,68,68,.85))':'none';
+        }
+      }
+    }
+    if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',applySvgTint);
+    else applySvgTint();
+    setTimeout(applySvgTint,450);
+  })();</script>`;
+  if (/<\/body>/i.test(html)) return html.replace(/<\/body>/i, script + '</body>');
+  return html + script;
+}
+
+const match = /^\/view\/(dependency-3d|galaxy-3d|celesketch-3d|functional-architecture|file-tree|local-sequence)\.html$/.exec(url.pathname);
     if (match) {
       const file = path.join(dataRoot, 'views', `${match[1]}.html`);
-      try { const body = await fs.promises.readFile(file); res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(body); }
+      try {
+        const body = await fs.promises.readFile(file, 'utf8');
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(injectDriftOverlayIntoHtml(body, driftEngine.getOverlays()));
+      }
       catch { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('视图尚未生成'); }
       return;
     }
     const customView = /^\/view\/custom\/([a-z0-9][a-z0-9-]{0,63})\.html$/.exec(url.pathname);
     if (customView) {
       try {
-        const body = await fs.promises.readFile(authored.htmlPath(customView[1]));
-        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-        res.end(body);
+        const body = await fs.promises.readFile(authored.htmlPath(customView[1]), 'utf8');
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(injectDriftOverlayIntoHtml(body, driftEngine.getOverlays()));
       } catch { res.writeHead(404); res.end('图表尚未生成'); }
       return;
     }

@@ -94,6 +94,16 @@ test('Celesketch 3D builds 3-level code hierarchy with real import edges, mounts
   assert.equal(assetRes.status, 200);
   assert.match(assetRes.headers.get('content-type') || '', /javascript/);
 
+  // Vite's worker URL is rooted at /assets even when the app is mounted under
+  // /celesketch-app, so the shared UI/API host must serve this route too.
+  const workerName = (await fs.readdir(path.join(distDir, 'assets')))
+    .find(name => /^routes\.worker-[^/]+\.js$/.test(name));
+  assert.ok(workerName, 'compiled Celesketch routing worker exists');
+  const workerRes = await fetch(`http://127.0.0.1:${port}/assets/${workerName}`);
+  assert.equal(workerRes.status, 200);
+  assert.match(workerRes.headers.get('content-type') || '', /javascript/);
+  assert.ok((await workerRes.text()).length > 0, 'routing worker response is not empty');
+
   const fontRes = await fetch(`http://127.0.0.1:${port}/fonts/inter-latin.woff2`);
   assert.equal(fontRes.status, 200);
 

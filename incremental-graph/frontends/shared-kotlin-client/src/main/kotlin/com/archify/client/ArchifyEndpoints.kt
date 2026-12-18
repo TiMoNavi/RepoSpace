@@ -12,6 +12,7 @@ data class ArchifyEndpointConfig(
     val connectTimeoutMs: Int = 2_200,
     val readTimeoutMs: Int = 5_000,
     val maxResponseBytes: Int = 8 * 1024 * 1024,
+    val authToken: String? = null,
 ) {
     val normalizedCandidates: List<String> = candidateBaseUrls
         .map { it.trim().trimEnd('/') }

@@ -6,11 +6,13 @@ import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
 import java.net.URL
+import java.net.URLEncoder
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONException
+import org.json.JSONObject
 
 /**
  * Unified HTTP connection client shared between Android (2D/Planar) and PICO Spatial (Volumetric 3D + 2D).
@@ -103,7 +105,127 @@ class ArchifyBackendClient(
         return response.baseUrl to entries
     }
 
-    private fun executeGet(baseUrl: String, path: String): String {
+    suspend fun requestApiJson(
+        method: String,
+        apiPath: String,
+        jsonBody: String? = null,
+    ): ArchifyFetchResult = withContext(Dispatchers.IO) {
+        val normalizedPath = if (apiPath.startsWith("/")) apiPath else "/$apiPath"
+        val pathOnly = normalizedPath.substringBefore('?')
+        if (!ArchifyContract.isSafeApiPath(pathOnly)) {
+            throw ArchifyClientException("Rejected non-local endpoint: $normalizedPath")
+        }
+        val candidates = orderedEndpoints()
+        if (candidates.isEmpty()) {
+            throw ArchifyClientException("No valid Archify backend endpoints configured")
+        }
+        var lastError: ArchifyClientException? = null
+        for (baseUrl in candidates) {
+            try {
+                val body = executeRequest(baseUrl, method, normalizedPath, jsonBody)
+                lastActiveBaseUrl.set(baseUrl)
+                return@withContext ArchifyFetchResult(
+                    baseUrl = baseUrl,
+                    path = normalizedPath,
+                    rawJson = ArchifyContract.stripBom(body),
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (err: ArchifyClientException) {
+                lastError = err
+            }
+        }
+        throw (lastError ?: ArchifyClientException("Unable to connect to Archify backend"))
+    }
+
+    suspend fun fetchWorkspace(): ArchifyFetchResult = requestApiJson("GET", "/api/workspace")
+
+    suspend fun fetchExplain(target: String? = null): ArchifyFetchResult {
+        val query = target?.trim()?.takeIf { it.isNotEmpty() }
+            ?.let { "?target=" + URLEncoder.encode(it, Charsets.UTF_8.name()) }
+            ?: ""
+        return requestApiJson("GET", "/api/explain$query")
+    }
+
+    suspend fun fetchDrift(): ArchifyFetchResult = requestApiJson("GET", "/api/drift")
+
+    suspend fun deferDrift(driftId: String, reason: String = "用户在空间工作台暂缓处理"): ArchifyFetchResult {
+        val payload = JSONObject().put("reason", reason).toString()
+        return requestApiJson("POST", "/api/drift/$driftId/defer", payload)
+    }
+
+    suspend fun undeferDrift(driftId: String): ArchifyFetchResult =
+        requestApiJson("POST", "/api/drift/$driftId/undefer", "{}")
+
+    suspend fun fetchPlanProposals(): ArchifyFetchResult =
+        requestApiJson("GET", "/api/blueprints/proposals")
+
+    suspend fun fetchWatches(): ArchifyFetchResult =
+        requestApiJson("GET", "/api/watches")
+
+    suspend fun fetchWorkbench(clientId: String = "pico"): ArchifyFetchResult {
+        val encoded = URLEncoder.encode(clientId, Charsets.UTF_8.name())
+        return requestApiJson("GET", "/api/workbench?clientId=$encoded")
+    }
+
+    suspend fun placeWorkbenchSlot(
+        clientId: String = "pico",
+        diagramId: String,
+        slotId: String? = null,
+        title: String = "",
+        pose: JSONObject? = null,
+    ): ArchifyFetchResult {
+        val body = JSONObject().apply {
+            put("clientId", clientId)
+            put("diagramId", diagramId)
+            if (!slotId.isNullOrBlank()) put("slotId", slotId)
+            if (title.isNotBlank()) put("title", title)
+            if (pose != null) put("pose", pose)
+        }
+        return requestApiJson("POST", "/api/workbench/slots", body.toString())
+    }
+
+    suspend fun moveWorkbenchSlot(
+        clientId: String = "pico",
+        slotId: String,
+        pose: JSONObject,
+    ): ArchifyFetchResult {
+        val body = JSONObject().put("clientId", clientId).put("pose", pose)
+        return requestApiJson("PUT", "/api/workbench/slots/$slotId", body.toString())
+    }
+
+    suspend fun freezeWorkbenchSlot(
+        clientId: String = "pico",
+        slotId: String,
+        eventId: String? = null,
+    ): ArchifyFetchResult {
+        val body = JSONObject().apply {
+            put("clientId", clientId)
+            if (!eventId.isNullOrBlank()) put("eventId", eventId)
+        }
+        return requestApiJson("POST", "/api/workbench/slots/$slotId/freeze", body.toString())
+    }
+
+    suspend fun unfreezeWorkbenchSlot(
+        clientId: String = "pico",
+        slotId: String,
+    ): ArchifyFetchResult {
+        val body = JSONObject().put("clientId", clientId)
+        return requestApiJson("POST", "/api/workbench/slots/$slotId/unfreeze", body.toString())
+    }
+
+    suspend fun removeWorkbenchSlot(
+        clientId: String = "pico",
+        slotId: String,
+    ): ArchifyFetchResult {
+        val encoded = URLEncoder.encode(clientId, Charsets.UTF_8.name())
+        return requestApiJson("DELETE", "/api/workbench/slots/$slotId?clientId=$encoded")
+    }
+
+    private fun executeGet(baseUrl: String, path: String): String =
+        executeRequest(baseUrl, "GET", path, null)
+
+    private fun executeRequest(baseUrl: String, method: String, path: String, jsonBody: String?): String {
         val currentConfig = configRef.get()
         val connection = try {
             URL("$baseUrl$path").openConnection() as HttpURLConnection
@@ -112,12 +234,22 @@ class ArchifyBackendClient(
         }
 
         try {
-            connection.requestMethod = "GET"
+            connection.requestMethod = method
             connection.connectTimeout = currentConfig.connectTimeoutMs
             connection.readTimeout = currentConfig.readTimeoutMs
             connection.useCaches = false
             connection.instanceFollowRedirects = false
             connection.setRequestProperty("Accept", "application/json")
+            currentConfig.authToken?.trim()?.takeIf { it.isNotEmpty() }?.let { token ->
+                connection.setRequestProperty("Authorization", "Bearer $token")
+                connection.setRequestProperty("X-Archify-Token", token)
+            }
+            if (jsonBody != null) {
+                val bytes = jsonBody.toByteArray(Charsets.UTF_8)
+                connection.doOutput = true
+                connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                connection.outputStream.use { it.write(bytes) }
+            }
 
             val status = try {
                 connection.responseCode
