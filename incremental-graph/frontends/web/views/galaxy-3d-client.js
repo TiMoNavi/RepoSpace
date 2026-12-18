@@ -1259,8 +1259,9 @@
             const arm = k % sp.arms;
             const onArm = Math.ceil((n - arm) / sp.arms);
             const t = (Math.floor(k / sp.arms) + 0.55) / Math.max(1, onArm);
-            const r = sp.Rd * (0.30 + 0.52 * t) * (0.94 + seededRand(seed) * 0.12);
-            return sp.at(r, arm, (seededRand(seed + 'th') - 0.5) * 0.12, (seededRand(seed + 'y') - 0.5) * sp.Rd * 0.06);
+            // 星团散落在核心周围（中心特写里的亮团块），只大致跟随旋臂根部，不再沿臂排到外圈
+            const r = sp.Rd * (0.20 + 0.40 * t) * (0.90 + seededRand(seed) * 0.20);
+            return sp.at(r, arm, (seededRand(seed + 'th') - 0.5) * 1.1, (seededRand(seed + 'y') - 0.5) * sp.Rd * 0.14);
           }
           const tmpV = new THREE.Vector3();
           const WHITE = new THREE.Color(1, 1, 1);
@@ -1670,10 +1671,10 @@
             const CELL = 0.30, CAP = 5;
             const grid = new Map();
             const cellKey = (x, y, z) => ((Math.floor(x / CELL) + 512) * 1024 + (Math.floor(y / CELL) + 512)) * 1024 + (Math.floor(z / CELL) + 512);
-            const tryPlace = (x, y, z) => {
+            const tryPlace = (x, y, z, cap) => {
               const k = cellKey(x, y, z);
               const n = grid.get(k) || 0;
-              if (n >= CAP) return false;
+              if (n >= (cap || CAP)) return false;
               grid.set(k, n + 1);
               return true;
             };
@@ -1762,28 +1763,36 @@
               }
               return null;
             };
-            // 星系三成分（相当于旋涡星系中心区域的特写）：核球 26%（暖白、饱满）/ 内段旋臂 56%（宽、团块感）/ 盘面 18%
+            // 星系 = 完整旋涡星系的“中心特写”：按完整星系（核球 20% / 旋臂 62% / 盘面 18%）采样，
+            // 只保留半径 < CROP 的部分，再放大 1/CROP 填满星系尺寸。裁切后核球自然占主导，旋臂只剩根部。
+            // （sp.r0 = 0.26Rd 即完整星系的 0.12 × 放大倍数，星团在臂上的位置与点云一致）
+            const CROP = 0.45, ZK = 1 / CROP;
             const SV = new THREE.Vector3();
             const sampleGalaxy = (n) => {
               const sp = n.ref.spiral;
-              const Rd = sp.Rd;
-              const u = rnd();
-              if (u < 0.26) {
-                const o = sampleOffset({ h: Rd * 0.20, flat: false });
-                if (!o) return null;
-                SV.copy(sp.diskX).multiplyScalar(o.dx).addScaledVector(sp.diskZ, o.dz).addScaledVector(sp.diskN, o.dy * 0.6);
-                return { x: SV.x, y: SV.y, z: SV.z, comp: 0, rn: o.r / Rd };
+              const Rd = sp.Rd, Rf = Rd;                 // Rf：完整星系（放大前）的半径；裁切半径 CROP·Rf 放大后正好是 Rd
+              for (let tries = 0; tries < 24; tries++) {
+                const u = rnd();
+                if (u < 0.20) {
+                  const o = sampleOffset({ h: Rf * 0.11, flat: false });
+                  if (!o || o.r > Rf * CROP) continue;
+                  SV.copy(sp.diskX).multiplyScalar(o.dx).addScaledVector(sp.diskZ, o.dz).addScaledVector(sp.diskN, o.dy * 0.6).multiplyScalar(ZK);
+                  return { x: SV.x, y: SV.y, z: SV.z, comp: 0, rn: o.r * ZK / Rd };
+                }
+                if (u < 0.82) {
+                  // 旋臂根部：越靠核越密，靠近裁切边缘逐渐淡出（硬裁切会让正面看起来像一圈环）
+                  const rnF = 0.08 + (CROP - 0.08) * Math.pow(rnd(), 1.5);
+                  if (rnd() < Math.pow(rnF / CROP, 3)) continue;
+                  const rF = rnF * Rf + gauss() * Rf * 0.03;
+                  sp.at(Math.max(0.02, rF * ZK), Math.floor(rnd() * sp.arms), gauss() * (0.16 + 0.12 * rnF), gauss() * Rf * 0.035 * ZK, SV);
+                  return { x: SV.x, y: SV.y, z: SV.z, comp: 1, rn: rF * ZK / Rd };
+                }
+                const rnF = -Math.log(Math.max(1e-4, rnd())) * 0.20;
+                if (rnF > CROP) continue;
+                sp.flat(rnF * Rf * ZK, rnd() * Math.PI * 2, gauss() * Rf * 0.04 * ZK, SV);
+                return { x: SV.x, y: SV.y, z: SV.z, comp: 2, rn: rnF * ZK };
               }
-              if (u < 0.82) {
-                const rn = 0.16 + 0.86 * Math.pow(rnd(), 0.9);
-                const r = rn * Rd + gauss() * Rd * 0.05;
-                const spread = 0.13 + 0.08 * rn;
-                sp.at(Math.max(0.02, r), Math.floor(rnd() * sp.arms), gauss() * spread, gauss() * Rd * 0.06 * (1.1 - 0.5 * rn), SV);
-                return { x: SV.x, y: SV.y, z: SV.z, comp: 1, rn };
-              }
-              const rn = Math.min(1.05, -Math.log(Math.max(1e-4, rnd())) * 0.42);
-              sp.flat(rn * Rd, rnd() * Math.PI * 2, gauss() * Rd * 0.07, SV);
-              return { x: SV.x, y: SV.y, z: SV.z, comp: 2, rn };
+              return null;
             };
             const ARM_TINT = new THREE.Color('#d8e8ff');
             order.forEach((ni) => {
@@ -1792,7 +1801,8 @@
                 for (let attempt = 0; attempt < 6; attempt++) {
                   const o = sampleGalaxy(n);
                   if (!o) return;
-                  if (!tryPlace(n.home.x + o.x, n.home.y + o.y, n.home.z + o.z)) continue;
+                  // 星系核心本来就该致密：上限放宽到 28，只防极端堆叠；上限过低会把核心挤空、点被推到外圈成环
+                  if (!tryPlace(n.home.x + o.x, n.home.y + o.y, n.home.z + o.z, 28)) continue;
                   const mag = magnitude();
                   let bright;
                   if (o.comp === 0) {
@@ -1879,25 +1889,25 @@
               if (n.kind === 'g') {
                 const sp = n.ref.spiral;
                 const Rd = sp.Rd;
-                // 核球暖光
+                // 核球暖光（完整星系核球光晕的放大）
                 for (let k = 0; k < 4; k++) {
                   haze.push({
-                    x: gauss() * Rd * 0.05, y: gauss() * Rd * 0.03, z: gauss() * Rd * 0.05,
-                    owner: ni, size: Rd * (0.80 + rnd() * 0.30),
-                    col: n.col.clone().lerp(WHITE, 0.35).lerp(WARM, 0.3), a: 0.24
+                    x: gauss() * Rd * 0.10, y: gauss() * Rd * 0.06, z: gauss() * Rd * 0.10,
+                    owner: ni, size: Rd * (1.05 + rnd() * 0.35),
+                    col: n.col.clone().lerp(WARM, 0.6), a: 0.20
                   });
                 }
-                // 沿旋臂的星云：连续的柔光带勾出旋臂形状
-                const perArm = 22;
+                // 旋臂根部的柔光：只取完整星系里 r < CROP 的那一段
+                const perArm = 9;
                 for (let arm = 0; arm < sp.arms; arm++) {
                   for (let k = 0; k < perArm; k++) {
-                    const rn = 0.18 + 0.80 * (k + rnd() * 0.8) / perArm;
-                    const v = sp.at(rn * Rd, arm, gauss() * 0.10, gauss() * Rd * 0.04);
+                    const rnF = 0.12 + (CROP - 0.12) * (k + rnd() * 0.8) / perArm;
+                    const v = sp.at(rnF * ZK * Rd, arm, gauss() * 0.06, gauss() * Rd * 0.05);
                     haze.push({
                       x: v.x, y: v.y, z: v.z, owner: ni,
-                      size: Rd * (0.36 + 0.20 * (1 - rn) + rnd() * 0.10),
-                      col: n.col.clone().lerp(WARM, Math.max(0, 0.4 - rn) * 0.8),
-                      a: 0.13 * (1.15 - 0.6 * rn)
+                      size: Rd * (0.55 + rnd() * 0.20),
+                      col: n.col.clone().lerp(WARM, Math.max(0, 0.4 - rnF) * 0.8),
+                      a: 0.12
                     });
                   }
                 }
