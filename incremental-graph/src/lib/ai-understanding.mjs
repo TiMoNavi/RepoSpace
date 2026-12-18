@@ -132,7 +132,7 @@ export function buildModulePrompt(graph, moduleId, files, neighbors, { projectRo
   return lines.join('\n');
 }
 
-function validateResult(raw, moduleFns) {
+export function validateModuleResult(raw, moduleFns) {
   if (!raw || typeof raw !== 'object') throw new Error('模型结果缺少字段');
   const domain = cleanLine(raw.domain, 24).replace(/[\/\\]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^["“”'']+|["“”'']+$/g, '');
   const title = cleanLine(raw.title, 40);
@@ -468,7 +468,7 @@ export class AiUnderstanding {
           modelStats = result.stats;
           usage.calls += 1;
         }
-        const valid = validateResult(raw, moduleFns);
+        const valid = validateModuleResult(raw, moduleFns);
         usage.promptBytes += promptBytes;
         state.modules[id] = {
           id,

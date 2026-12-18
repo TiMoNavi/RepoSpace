@@ -1,0 +1,284 @@
+{
+  "generatedAt": "2026-12-18T16:20:45.577Z",
+  "model": {
+    "provider": "ollama",
+    "model": "qwen2.5:1.5b"
+  },
+  "endpoint": "http://127.0.0.1:11434",
+  "fixture": {
+    "files": [
+      "src/billing/coupon.ts",
+      "src/billing/checkout.ts",
+      "src/payment/card.ts",
+      "src/auth/token.ts",
+      "src/auth/session.ts",
+      "src/notify/email.ts"
+    ],
+    "commit": "923ea2af3c9fce98efc1b9e2442e80139962fcf8"
+  },
+  "tasks": [
+    {
+      "id": "classify-billing",
+      "kind": "classify",
+      "request": "给 src/billing 模块做功能域归类",
+      "baseline": {
+        "parsed": true,
+        "schemaOk": true,
+        "groundedOk": true,
+        "accurateOk": true,
+        "details": [],
+        "fullOk": true,
+        "calls": 1,
+        "elapsedMs": 664,
+        "promptChars": 1077,
+        "rawPreview": "{\"domain\":\"功能域\",\"title\":\"结算模块\",\"explanation\":\"结算模块负责计算订单总金额并应用优惠券。\",\"keyFunctions\":[\"calculateTotal\",\"submitOrder\"]}",
+        "error": null
+      },
+      "engineered": {
+        "parsed": true,
+        "schemaOk": true,
+        "groundedOk": true,
+        "accurateOk": true,
+        "details": [],
+        "fullOk": true,
+        "calls": 2,
+        "repairCalls": 1,
+        "attempts": 2,
+        "elapsedMs": 1985,
+        "promptChars": 917,
+        "errors": [],
+        "rawPreview": "{\"domain\":\"计费核心\",\"explanation\":\"负责订单金额计算与优惠券核销，向上层提供计费能力。\",\"keyFunctions\":[\"calculateTotal\",\"applyCoupon\",\"submitOrder\"],\"title\":\"订单计费\"}"
+      }
+    },
+    {
+      "id": "classify-auth",
+      "kind": "classify",
+      "request": "给 src/auth 模块做功能域归类",
+      "baseline": {
+        "parsed": true,
+        "schemaOk": false,
+        "groundedOk": true,
+        "accurateOk": true,
+        "details": [
+          "缺少 domain/explanation/keyFunctions"
+        ],
+        "fullOk": false,
+        "calls": 1,
+        "elapsedMs": 465,
+        "promptChars": 799,
+        "rawPreview": "{\"domain\":\"功能域\",\"title\":\"session\",\"explanation\":\"创建和验证会话。\",\"keyFunctions\":[\"createSession\",\"validateSession\"]}",
+        "error": null
+      },
+      "engineered": {
+        "parsed": true,
+        "schemaOk": true,
+        "groundedOk": true,
+        "accurateOk": true,
+        "details": [],
+        "fullOk": true,
+        "calls": 1,
+        "repairCalls": 0,
+        "attempts": 1,
+        "elapsedMs": 938,
+        "promptChars": 639,
+        "errors": [],
+        "rawPreview": "{\"domain\":\"认证\",\"explanation\":\"负责用户认证和会话管理，向上层提供认证和会话能力。\",\"keyFunctions\":[\"createSession\",\"validateSession\",\"signToken\"],\"title\":\"认证核心\"}"
+      }
+    },
+    {
+      "id": "question-checkout-deps",
+      "kind": "question",
+      "request": "结算入口 checkout.ts 的 calculateTotal 依赖了哪些函数或模块？",
+      "baseline": {
+        "parsed": true,
+        "schemaOk": true,
+        "groundedOk": true,
+        "accurateOk": true,
+        "details": [],
+        "fullOk": true,
+        "calls": 1,
+        "elapsedMs": 859,
+        "promptChars": 1052,
+        "rawPreview": "{ \"answer\": \"calculateTotal() 依赖了 applyCoupon() 和 chargeCard() 函数或模块。\", \"citations\": [ { \"path\": \"src/billing/checkout.ts\" } ], \"confidence\": \"high\" }",
+        "error": null
+      },
+      "engineered": {
+        "parsed": true,
+        "schemaOk": true,
+        "groundedOk": true,
+        "accurateOk": true,
+        "details": [],
+        "fullOk": true,
+        "calls": 1,
+        "repairCalls": 0,
+        "attempts": 1,
+        "elapsedMs": 1888,
+        "promptChars": 902,
+        "errors": [],
+        "rawPreview": "{ \"answer\": \"calculateTotal 依赖了 applyCoupon 和 chargeCard 函数或模块。\", \"citations\": [ { \"path\": \"src/billing/checkout.ts\", \"line\": 5 }, { \"path\": \"src/billing/coupon.ts\", \"line\": 3 }, {"
+      }
+    },
+    {
+      "id": "question-session-token",
+      "kind": "question",
+      "request": "登录会话的令牌是在哪个文件、由哪个函数生成的？",
+      "baseline": {
+        "parsed": true,
+        "schemaOk": true,
+        "groundedOk": true,
+        "accurateOk": true,
+        "details": [],
+        "fullOk": true,
+        "calls": 1,
+        "elapsedMs": 995,
+        "promptChars": 740,
+        "rawPreview": "{ \"answer\": \"登录会话的令牌是在 src/auth/session.ts 文件中生成的，由 createSession 函数调用 signToken 函数生成。\", \"citations\": [ { \"path\": \"src/auth/session.ts\" } ], \"confidence\": \"high\" }",
+        "error": null
+      },
+      "engineered": {
+        "parsed": true,
+        "schemaOk": true,
+        "groundedOk": true,
+        "accurateOk": true,
+        "details": [],
+        "fullOk": true,
+        "calls": 1,
+        "repairCalls": 0,
+        "attempts": 1,
+        "elapsedMs": 987,
+        "promptChars": 590,
+        "errors": [],
+        "rawPreview": "{\"answer\":\"登录会话的令牌是在 src/auth/token.ts 文件、由 signToken 函数生成的。\",\"citations\":[{\"path\":\"src/auth/token.ts\",\"line\":3}],\"confidence\":\"high\"}"
+      }
+    },
+    {
+      "id": "question-email-impact",
+      "kind": "question",
+      "request": "如果要给 sendEmail 增加重试机制，主要需要修改哪个文件？",
+      "baseline": {
+        "parsed": true,
+        "schemaOk": true,
+        "groundedOk": true,
+        "accurateOk": true,
+        "details": [],
+        "fullOk": true,
+        "calls": 1,
+        "elapsedMs": 438,
+        "promptChars": 554,
+        "rawPreview": "{\"answer\":\"src/notify/email.ts\",\"citations\":[{\"path\":\"src/notify/email.ts\"}],\"confidence\":\"high\"}",
+        "error": null
+      },
+      "engineered": {
+        "parsed": true,
+        "schemaOk": true,
+        "groundedOk": true,
+        "accurateOk": true,
+        "details": [],
+        "fullOk": true,
+        "calls": 1,
+        "repairCalls": 0,
+        "attempts": 1,
+        "elapsedMs": 777,
+        "promptChars": 404,
+        "errors": [],
+        "rawPreview": "{\"answer\":\"主要需要修改 src/notify/email.ts 文件。\",\"citations\":[{\"path\":\"src/notify/email.ts\",\"line\":5}],\"confidence\":\"high\"}"
+      }
+    },
+    {
+      "id": "plan-coupon-extract",
+      "kind": "plan",
+      "request": "把优惠券校验逻辑从结算模块中独立出来，给出小步重构计划",
+      "baseline": {
+        "parsed": true,
+        "schemaOk": false,
+        "groundedOk": true,
+        "accurateOk": true,
+        "details": [
+          "summary/steps(2~4)/files 结构不完整"
+        ],
+        "fullOk": false,
+        "calls": 1,
+        "elapsedMs": 3349,
+        "promptChars": 1056,
+        "rawPreview": "{ \"summary\": \"总结\", \"steps\": [ { \"title\": \"步骤\", \"detail\": \"1. 将优惠券校验逻辑从结算模块中独立出来。2. 创建一个新的模块来处理优惠券校验逻辑。3. 将优惠券校验逻辑从结算模块中独立出来。\", \"files\": [ \"src/billing/checkout.ts\", \"src/billing/co",
+        "error": null
+      },
+      "engineered": {
+        "parsed": true,
+        "schemaOk": true,
+        "groundedOk": true,
+        "accurateOk": true,
+        "details": [],
+        "fullOk": true,
+        "calls": 2,
+        "repairCalls": 1,
+        "attempts": 2,
+        "elapsedMs": 14211,
+        "promptChars": 884,
+        "errors": [],
+        "rawPreview": "{ \"risks\": [], \"steps\": [ { \"detail\": \"提取优惠券校验逻辑到一个新的模块，命名为 `couponValidator`。\", \"files\": [ \"src/billing/couponValidator.ts\", \"src/billing/checkout.ts\", \"src/billing/coupon.ts\", \"s"
+      }
+    },
+    {
+      "id": "plan-session-expiry",
+      "kind": "plan",
+      "request": "给会话校验增加过期时间检查，给出小步实现计划",
+      "baseline": {
+        "parsed": true,
+        "schemaOk": false,
+        "groundedOk": true,
+        "accurateOk": true,
+        "details": [
+          "summary/steps(2~4)/files 结构不完整"
+        ],
+        "fullOk": false,
+        "calls": 1,
+        "elapsedMs": 2210,
+        "promptChars": 761,
+        "rawPreview": "{ \"summary\": \"总结：为了给会话校验增加过期时间检查，需要在 `src/auth/session.ts` 文件中修改 `createSession` 函数，添加过期时间检查逻辑。\", \"steps\": [ { \"title\": \"步骤\", \"detail\": \"在 `src/auth/session.ts` 文件中，找到 `createSessi",
+        "error": null
+      },
+      "engineered": {
+        "parsed": true,
+        "schemaOk": true,
+        "groundedOk": true,
+        "accurateOk": true,
+        "details": [],
+        "fullOk": true,
+        "calls": 1,
+        "repairCalls": 0,
+        "attempts": 1,
+        "elapsedMs": 2559,
+        "promptChars": 589,
+        "errors": [],
+        "rawPreview": "{ \"risks\": [], \"steps\": [ { \"detail\": \"在 `createSession` 函数中添加过期时间检查。\", \"files\": [\"src/auth/session.ts\"], \"title\": \"增加过期时间检查\" }, { \"detail\": \"在 `validateSession` 函数中添加过期时间检查。\", \"fi"
+      }
+    }
+  ],
+  "summary": {
+    "baseline": {
+      "total": 7,
+      "jsonRate": 100,
+      "schemaRate": 57,
+      "groundedRate": 100,
+      "accurateRate": 100,
+      "fullRate": 57,
+      "calls": 7,
+      "repairCalls": 0,
+      "avgElapsedMs": 1283,
+      "avgPromptChars": 863
+    },
+    "engineered": {
+      "total": 7,
+      "jsonRate": 100,
+      "schemaRate": 100,
+      "groundedRate": 100,
+      "accurateRate": 100,
+      "fullRate": 100,
+      "calls": 9,
+      "repairCalls": 2,
+      "avgElapsedMs": 3335,
+      "avgPromptChars": 704
+    }
+  }
+}
