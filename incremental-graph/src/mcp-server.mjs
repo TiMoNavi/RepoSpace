@@ -313,6 +313,50 @@ async function callTool(name, args = {}) {
     const symbol = args.symbol ? '&symbol=' + encodeURIComponent(String(args.symbol)) : '';
     return getJson('/api/explain/question?entry=' + encodeURIComponent(entry) + symbol);
   }
+  if (name === 'archify_incremental_scope') {
+    return getJson('/api/incremental-scope');
+  }
+  if (name === 'archify_classify_module') {
+    const response = await fetch(baseUrl + '/api/workspace/features', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        path: args.path,
+        label: args.label,
+        domain: args.domain || '',
+        summary: args.summary || '',
+        kind: args.kind || 'module',
+      }),
+      signal: AbortSignal.timeout(5000),
+    });
+    const value = await response.json();
+    if (!response.ok) throw new Error(value.error || 'Unable to classify module');
+    return value;
+  }
+  if (name === 'archify_patch_diagram') {
+    const id = String(args.id || '');
+    if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(id)) throw new Error('Invalid diagram id');
+    const response = await fetch(baseUrl + '/api/authored/' + id + '/patch', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        expectedDigest: args.expectedDigest,
+        upsertComponents: args.upsertComponents,
+        removeComponentIds: args.removeComponentIds,
+        upsertConnections: args.upsertConnections,
+        removeConnectionIds: args.removeConnectionIds,
+        removeConnections: args.removeConnections,
+        upsertBindings: args.upsertBindings,
+        metaPatch: args.metaPatch,
+        reason: args.reason || '',
+        summary: args.summary || '',
+      }),
+      signal: AbortSignal.timeout(30_000),
+    });
+    const value = await response.json();
+    if (!response.ok) throw new Error(value.error || 'Unable to patch diagram');
+    return value;
+  }
   if (name === 'archify_workbench_slots') {
     const clientId = String(args.clientId || 'default');
     const action = String(args.action || 'list');
@@ -489,6 +533,9 @@ const tools = [
   { name: 'archify_publish_explainer', description: '发布原版 Archify Skill 创作的一页架构解释（.archify.md 或 explainer JSON，结论先行 + 交互图/步骤/对比表），由 vendor/archify 原生 explainer 渲染器生成交互页面并挂载到工作台。', inputSchema: { type: 'object', required: ['id'], properties: { id: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{0,63}$' }, markdown: { type: 'string', description: '按 Archify explainer-authoring.md 编写的 .archify.md 原文（第一段为一句话结论）。' }, diagram: { type: 'object', description: '可选：explainer JSON 格式输入。' }, title: { type: 'string' }, visible: { type: 'boolean', default: true }, expectedDigest: { type: 'string' } } } },
   { name: 'archify_drift_task', description: '把一条架构偏离告警（不传 driftId 则默认取首条深红告警）打包成带源码片段、上下游调用关系与验收标准的结构化 AI 修复任务单（JSON + Markdown）。', inputSchema: { type: 'object', properties: { driftId: { type: 'string', description: '可选：指定 drift-xxx ID。' } } } },
   { name: 'archify_question_entry', description: '针对指定源码入口文件（及可选函数名）生成带上下游调用方、导入依赖与有限源码片段的结构化阅读证据，供问题导向调查使用。', inputSchema: { type: 'object', required: ['entry'], properties: { entry: { type: 'string', description: '仓库相对文件路径，如 src/ui/checkout.ts。' }, symbol: { type: 'string', description: '可选：聚焦定位的函数名。' } } } },
+  { name: 'archify_incremental_scope', description: '获取最小递归增量作用域：仅返回未归类新功能块、本轮变更模块、1-hop 上下游以及受影响的图表切片，避免全仓重读。', inputSchema: { type: 'object', properties: {} } },
+  { name: 'archify_classify_module', description: '为未归类的新功能模块写入语义归类（落盘至 .repospace/branches/<branch>/features.json），一次归类全图共享。', inputSchema: { type: 'object', required: ['path', 'label'], properties: { path: { type: 'string', description: '模块路径，如 src/promo。' }, label: { type: 'string', description: '业务功能名称，如 优惠券核销引擎。' }, domain: { type: 'string', description: '可选：所属功能域，如 交易核心。' }, summary: { type: 'string', description: '可选：一句话职责说明。' } } } },
+  { name: 'archify_patch_diagram', description: '对已有架构图/蓝图执行局部增量 Patch（只增删改受影响的组件、连线与 bindings，不重写全图）。若目标为 mode=plan 理想蓝图，会自动转为待用户确认提案。', inputSchema: { type: 'object', required: ['id', 'expectedDigest'], properties: { id: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{0,63}$' }, expectedDigest: { type: 'string' }, upsertComponents: { type: 'array', items: { type: 'object' } }, removeComponentIds: { type: 'array', items: { type: 'string' } }, upsertConnections: { type: 'array', items: { type: 'object' } }, removeConnectionIds: { type: 'array', items: { type: 'string' } }, removeConnections: { type: 'array', items: { type: 'object' } }, upsertBindings: { type: 'object' }, metaPatch: { type: 'object' }, reason: { type: 'string' } } } },
   { name: 'archify_workbench_slots', description: '管理 PICO/Web 工作台多面板槽位布局与历史快照冻结（list / place / freeze / unfreeze / remove）。', inputSchema: { type: 'object', properties: { action: { type: 'string', enum: ['list', 'place', 'freeze', 'unfreeze', 'remove'], default: 'list' }, clientId: { type: 'string', default: 'default' }, slotId: { type: 'string' }, diagramId: { type: 'string' }, title: { type: 'string' }, pose: { type: 'object' }, eventId: { type: 'string' } } } },
   { name: 'archify_compare_blueprint', description: '将已挂载的理想蓝图（mode=plan）与当前实时代码图谱（CodeGraph）进行确定性对照，输出已落地、部分落地、未落地模块及未规划新增模块，方便用户与 AI 讨论架构进展与偏差。', inputSchema: { type: 'object', properties: { id: { type: 'string', description: '可选：指定某张 plan 蓝图 ID；不传则对比所有已保存的理想蓝图。' } } } },
   { name: 'archify_begin_turn', description: '标记一轮 AI 对话修改开始。多文件修改期间暂存文件监听事件，等到 archify_end_turn 时一次性原子同步多张图并生成单条对话级历史记录。支持多 AI 窗口并发登记。', inputSchema: { type: 'object', properties: { turnId: { type: 'string' }, windowId: { type: 'string', description: '当前 AI 对话窗口标识。' }, sessionId: { type: 'string' }, agent: { type: 'string', description: 'AI 名称（如 Copilot、Codex、Claude）。' }, summary: { type: 'string', description: '本轮对话意图摘要。' } } } },

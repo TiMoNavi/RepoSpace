@@ -17,6 +17,7 @@ import { AutoTurnDetector } from './lib/auto-turn-detector.mjs';
 import { WorkbenchStore } from './lib/workbench-store.mjs';
 import { explainArchitecture } from './lib/archify-explainer.mjs';
 import { buildDriftRemediationTask, buildEntryQuestion } from './lib/remediation-task.mjs';
+import { buildIncrementalScope, buildWatchFocusDiagram } from './lib/incremental-scope.mjs';
 import { enrichGalaxyWithFunctionalLayer } from './lib/galaxy-3d.mjs';
 import { SessionActivityStore } from './lib/session-activity.mjs';
 import { AiWindowsMonitor } from './lib/ai-windows-monitor.mjs';
@@ -479,7 +480,7 @@ function startServer(onShutdown = () => {}) {
         oneLiner: latestExplanation?.oneLiner || null,
         driftSummary: driftOverlays.summary,
         driftAlerts: driftOverlays.activeAlerts,
-        activeWatches: watchlistStore.contextSummary(index.graph),
+        activeWatches: watchlistStore.contextSummary(index.graph, driftOverlays),
         featureCoverage: index.featureCoverage(),
         views: Object.keys(state?.views || {}),
         enabledViews: state?.enabledViews || VIEW_NAMES,
@@ -489,12 +490,20 @@ function startServer(onShutdown = () => {}) {
     if (url.pathname === '/api/catalog') {
       const userDiagrams = await authored.list();
       const enabledViews = index.state?.enabledViews || VIEW_NAMES;
-      const titles = { 'dependency-3d': '整体代码 3D 依赖图', 'galaxy-3d': '星系知识图谱 3D', 'celesketch-3d': '空间架构工作台 3D', 'ai-windows-3d': 'AI 对话窗口 3D', 'functional-architecture': '功能架构图', 'file-tree': '源码目录概览', 'local-sequence': '局部时序图' };
+      const driftOverlays = driftEngine.getOverlays();
+      const watchItems = watchlistStore.contextSummary(index.graph, driftOverlays);
+      const titles = { 'dependency-3d': '整体代码 3D 依赖图', 'galaxy-3d': '功能-代码混合星云 3D', 'celesketch-3d': '空间架构工作台 3D', 'ai-windows-3d': 'AI 对话窗口 3D', 'functional-architecture': '功能架构图', 'file-tree': '源码目录概览', 'local-sequence': '局部时序图' };
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify({
         diagrams: [
           ...VIEW_NAMES.filter(id => enabledViews.includes(id)).map(id => ({ id, title: titles[id], type: id })),
           { id: 'ai-windows-3d', title: titles['ai-windows-3d'], type: 'ai-windows-3d' },
+          ...watchItems.map(w => ({
+            id: 'watch:' + w.id,
+            title: (w.driftState === 'red' ? '🔴 ' : w.driftState === 'light_red' ? '🩷 ' : '') + '关注 · ' + w.title,
+            type: 'watch-focus',
+            driftState: w.driftState,
+          })),
           ...userDiagrams.filter(item => item.visible).map(item => ({ ...item, title: (item.status ? item.status + ' · ' : '') + item.title, id: 'custom:' + item.id })),
         ],
       }));
@@ -943,6 +952,102 @@ function startServer(onShutdown = () => {}) {
       }
       return;
     }
+    if (url.pathname === '/api/incremental-scope') {
+      if (req.method !== 'GET') { res.writeHead(405, { Allow: 'GET' }); res.end(); return; }
+      try {
+        const changedFiles = index.state?.lastUpdate?.changed || [];
+        const scope = await buildIncrementalScope({
+          graph: index.graph,
+          workspaceStore,
+          authored,
+          driftEngine,
+          watchlistStore,
+          changedFiles,
+          flowFeatures: index.flow?.features || [],
+        });
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify(scope));
+      } catch (error) {
+        res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: error.message }));
+      }
+      return;
+    }
+    if (url.pathname === '/api/workspace/features') {
+      if (req.method === 'GET') {
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ features: workspaceStore.readFeatures() }));
+        return;
+      }
+      if (req.method !== 'POST') { res.writeHead(405, { Allow: 'GET, POST' }); res.end(); return; }
+      try {
+        const payload = JSON.parse(await readRequestBody(req) || '{}');
+        const saved = workspaceStore.upsertFeature(payload);
+        publishEvent('workspace', workspaceStore.summary());
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify(saved));
+      } catch (error) {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: error.message }));
+      }
+      return;
+    }
+    const watchDiagramJsonRoute = /^\/api\/watches\/([a-z0-9][a-z0-9-]{0,63})\/diagram\.json$/.exec(url.pathname);
+    if (watchDiagramJsonRoute) {
+      if (req.method !== 'GET') { res.writeHead(405, { Allow: 'GET' }); res.end(); return; }
+      const watch = watchlistStore.list().find(w => w.id === watchDiagramJsonRoute[1]);
+      if (!watch) { res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify({ error: 'Watch not found' })); return; }
+      const diagram = buildWatchFocusDiagram(watch, index.graph, driftEngine.getOverlays());
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify(diagram));
+      return;
+    }
+    const watchViewHtmlRoute = /^\/view\/watch\/([a-z0-9][a-z0-9-]{0,63})\.html$/.exec(url.pathname);
+    if (watchViewHtmlRoute) {
+      const watch = watchlistStore.list().find(w => w.id === watchViewHtmlRoute[1]);
+      if (!watch) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('关注视图不存在或已撤销'); return; }
+      try {
+        const overlays = driftEngine.getOverlays();
+        const diagram = buildWatchFocusDiagram(watch, index.graph, overlays);
+        const cleanForRenderer = {
+          schema_version: 1,
+          diagram_type: 'architecture',
+          meta: {
+            title: diagram.meta.title,
+            subtitle: diagram.meta.subtitle,
+            output: 'watch.html',
+          },
+          layout: diagram.layout,
+          components: diagram.components.map(({ id, type, label, sublabel }) => ({ id, type, label, sublabel })),
+          connections: diagram.connections.map(({ id, from, to, label }) => ({ id, from, to, label })),
+        };
+        const renderer = path.join(APP_ROOT, 'vendor/archify/renderers/architecture/render-architecture.mjs');
+        const stage = await fs.promises.mkdtemp(path.join(dataRoot, '.watch-render-'));
+        try {
+          const input = path.join(stage, 'watch.architecture.json');
+          const output = path.join(stage, 'watch.html');
+          await fs.promises.writeFile(input, JSON.stringify(cleanForRenderer, null, 2) + '\n');
+          await new Promise((resolve, reject) => {
+            const child = spawn(process.env.ARCHIFY_NODE || process.execPath, [renderer, input, output], {
+              cwd: APP_ROOT, windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'],
+            });
+            let stderr = '';
+            child.stderr.on('data', c => { stderr += c.toString(); });
+            child.once('error', reject);
+            child.once('close', code => code === 0 ? resolve() : reject(new Error(stderr.trim() || 'renderer failed')));
+          });
+          const html = await fs.promises.readFile(output, 'utf8');
+          res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+          res.end(injectDriftOverlayIntoHtml(html, overlays));
+        } finally {
+          await fs.promises.rm(stage, { recursive: true, force: true });
+        }
+      } catch (error) {
+        res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end('无法渲染关注逻辑图：' + error.message);
+      }
+      return;
+    }
     if (url.pathname === '/api/watches') {
       if (req.method === 'GET') {
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -1200,6 +1305,30 @@ function startServer(onShutdown = () => {}) {
       }
       return;
     }
+    const authoredPatchRoute = /^\/api\/authored\/([a-z0-9][a-z0-9-]{0,63})\/patch$/.exec(url.pathname);
+    if (authoredPatchRoute) {
+      if (req.method !== 'PATCH' && req.method !== 'POST') { res.writeHead(405, { Allow: 'PATCH, POST' }); res.end(); return; }
+      try {
+        const payload = JSON.parse(await readRequestBody(req) || '{}');
+        const activeTurn = payload.turn || resolveCurrentTurnContext();
+        const result = await authored.patchDiagram(authoredPatchRoute[1], payload, {
+          expectedDigest: payload.expectedDigest,
+          visible: payload.visible,
+          reason: payload.reason || '',
+          summary: payload.summary || '',
+          proposedBy: payload.proposedBy || activeTurn?.agent || 'AI',
+          historyContext: activeTurn ? { turn: activeTurn } : {},
+        });
+        if (!result.pendingApproval) await evaluateDrift({ turn: activeTurn });
+        res.writeHead(result.pendingApproval ? 202 : 200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify(result));
+      } catch (error) {
+        const status = /not found/i.test(error.message) ? 404 : /already exists|changed since/i.test(error.message) ? 409 : 400;
+        res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: error.message }));
+      }
+      return;
+    }
     const authoredRoute = /^\/api\/authored\/([a-z0-9][a-z0-9-]{0,63})(?:\/visibility)?$/.exec(url.pathname);
     if (authoredRoute) {
       try {
@@ -1327,6 +1456,7 @@ function injectDriftOverlayIntoHtml(html, overlays) {
     summary: overlays.summary,
     byModule: overlays.byModule || {},
     byFile: overlays.byFile || {},
+    byEdge: overlays.byEdge || {},
   }).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
   const script = `<script>(function(){
     var o=${payload};
@@ -1379,6 +1509,24 @@ function injectDriftOverlayIntoHtml(html, overlays) {
           rect.style.strokeWidth=st==='red'?'3px':'2px';
           if(st==='light_red')rect.style.strokeDasharray='5 3';
           rect.style.filter=st==='red'?'drop-shadow(0 0 6px rgba(239,68,68,.85))':'none';
+        }
+      }
+      var edges=document.querySelectorAll('svg path[data-edge-id], svg g[data-edge-id] path, svg path.edge');
+      var edgeKeys=Object.keys(o.byEdge||{});
+      for(var e=0;e<edges.length;e++){
+        var p=edges[e];
+        var eid=p.getAttribute('data-edge-id')||p.getAttribute('data-from')||p.parentElement&&p.parentElement.textContent||'';
+        var est=matchState(eid);
+        if(!est&&edgeKeys.length){
+          for(var ek=0;ek<edgeKeys.length;ek++){
+            var parts=edgeKeys[ek].split('\\u0000');
+            if(eid.indexOf(parts[0])>=0&&eid.indexOf(parts[1])>=0){ est=o.byEdge[edgeKeys[ek]].visualState; break; }
+          }
+        }
+        if(est==='red'||est==='light_red'){
+          p.style.stroke=est==='red'?'#ef4444':'#fca5a5';
+          p.style.strokeWidth=est==='red'?'3px':'2px';
+          if(est==='light_red')p.style.strokeDasharray='5 3';
         }
       }
     }

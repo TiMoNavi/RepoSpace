@@ -176,6 +176,84 @@ export class AuthoredDiagrams {
     });
   }
 
+  /**
+   * Apply a scoped incremental patch to an existing diagram without rewriting untouched nodes.
+   * For mode=plan diagrams, automatically routes through the user-approval proposal flow.
+   */
+  patchDiagram(id, patch = {}, options = {}) {
+    return this.enqueue(async () => {
+      if (!slugPattern.test(id)) throw new Error('Invalid diagram id');
+      const registry = await this.registry();
+      const existing = registry.diagrams.find(item => item.id === id);
+      if (!existing) throw new Error('Authored diagram not found');
+      if (existing.type === 'explainer') throw new Error('Use publishExplainer to update explainer pages');
+      const expectedDigest = options?.expectedDigest ?? patch?.expectedDigest;
+      if (expectedDigest === undefined) {
+        throw new Error('Diagram already exists. Read its current digest and pass expectedDigest before patching.');
+      }
+      if (existing.digest !== expectedDigest) {
+        throw new Error('Diagram changed since it was read. Current digest is ' + existing.digest + '.');
+      }
+
+      const currentDiagram = JSON.parse(await fs.promises.readFile(this.jsonPath(id), 'utf8'));
+      const currentBindings = existing.bindings || await this.readBlueprintBindings(id) || {};
+      const nextDiagram = structuredClone(currentDiagram);
+
+      if (patch.metaPatch && typeof patch.metaPatch === 'object') {
+        nextDiagram.meta = { ...(nextDiagram.meta || {}), ...patch.metaPatch };
+      }
+
+      // Apply component upserts & removals
+      if (Array.isArray(nextDiagram.components) || Array.isArray(patch.upsertComponents)) {
+        const removeSet = new Set(Array.isArray(patch.removeComponentIds) ? patch.removeComponentIds.map(String) : []);
+        const map = new Map((nextDiagram.components || []).filter(c => !removeSet.has(String(c.id))).map(c => [String(c.id), c]));
+        for (const item of Array.isArray(patch.upsertComponents) ? patch.upsertComponents : []) {
+          if (!item || !item.id) continue;
+          const prev = map.get(String(item.id)) || {};
+          map.set(String(item.id), { ...prev, ...item });
+        }
+        nextDiagram.components = [...map.values()];
+      }
+
+      // Apply connection upserts & removals
+      if (Array.isArray(nextDiagram.connections) || Array.isArray(patch.upsertConnections)) {
+        const removeIds = new Set(Array.isArray(patch.removeConnectionIds) ? patch.removeConnectionIds.map(String) : []);
+        const removePairs = new Set(Array.isArray(patch.removeConnections) ? patch.removeConnections.map(c => `${c.from}\0${c.to}`) : []);
+        const kept = (nextDiagram.connections || []).filter(c =>
+          !removeIds.has(String(c.id || '')) && !removePairs.has(`${c.from}\0${c.to}`));
+        for (const conn of Array.isArray(patch.upsertConnections) ? patch.upsertConnections : []) {
+          if (!conn || !conn.from || !conn.to) continue;
+          const idx = kept.findIndex(c => (conn.id && c.id === conn.id) || (c.from === conn.from && c.to === conn.to));
+          if (idx >= 0) kept[idx] = { ...kept[idx], ...conn };
+          else kept.push({ id: conn.id || `c-${conn.from}-${conn.to}`, ...conn });
+        }
+        nextDiagram.connections = kept;
+      }
+
+      const nextBindings = existing.mode === 'plan'
+        ? { ...currentBindings, ...(patch.upsertBindings && typeof patch.upsertBindings === 'object' ? patch.upsertBindings : {}) }
+        : null;
+
+      return this.save(
+        id,
+        nextDiagram,
+        options?.visible !== undefined ? Boolean(options.visible) : existing.visible,
+        existing.mode,
+        null,
+        expectedDigest,
+        { source: 'scoped-patch', ...(options?.historyContext || {}) },
+        nextBindings,
+        {
+          requireApproval: existing.mode === 'plan' && options?.requireApproval !== false,
+          approvedByUser: Boolean(options?.approvedByUser),
+          reason: patch.reason || options?.reason || 'Scoped incremental architecture patch',
+          summary: patch.summary || options?.summary || '',
+          proposedBy: options?.proposedBy || 'AI',
+        },
+      );
+    });
+  }
+
   #readProposalsStore() {
     if (this.workspaceStore) return this.workspaceStore.readProposals();
     try {

@@ -176,9 +176,18 @@ export class WatchlistStore {
     return { impactedWatches, watches: store.watches };
   }
 
-  contextSummary(graph = null) {
+  contextSummary(graph = null, driftOverlays = null) {
+    const byFile = driftOverlays?.byFile || {};
+    const byModule = driftOverlays?.byModule || {};
     return this.list().map(watch => {
       const scope = graph ? this.resolveScopeFiles(watch, graph) : { direct: watch.paths || [], neighbors: [] };
+      let driftState = 'none';
+      for (const file of [...scope.direct, ...scope.neighbors]) {
+        const mod = file.includes('/') ? file.split('/').slice(0, -1).slice(0, 2).join('/') : '(root)';
+        const st = byFile[file]?.visualState || byModule[mod]?.visualState || 'none';
+        if (st === 'red') { driftState = 'red'; break; }
+        if (st === 'light_red') driftState = 'light_red';
+      }
       return {
         id: watch.id,
         title: watch.title,
@@ -187,6 +196,7 @@ export class WatchlistStore {
         functions: watch.functions,
         ...(watch.diagramId ? { diagramId: watch.diagramId } : {}),
         ...(watch.notes ? { notes: watch.notes } : {}),
+        driftState,
         matchedFiles: scope.direct.slice(0, 15),
         directNeighborCount: scope.neighbors.length,
         lastImpactedAt: watch.lastImpactedAt,

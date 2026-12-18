@@ -218,6 +218,10 @@ export class WorkspaceStore {
     return path.join(this.branchDir(branchSlug), 'rules.json');
   }
 
+  featuresPath(branchSlug = this.currentBranch().branchSlug) {
+    return path.join(this.branchDir(branchSlug), 'features.json');
+  }
+
   agentRunsDir() {
     return path.join(this.localRoot, 'agent-runs');
   }
@@ -375,6 +379,37 @@ export class WorkspaceStore {
   writeJson(file, value) {
     this.ensureInitialized();
     atomicWrite(file, stable(value));
+  }
+
+  readFeatures(branchInfo = this.currentBranch()) {
+    const data = this.readJson(this.featuresPath(branchInfo.branchSlug), { version: 1, branch: branchInfo.branch, features: [] });
+    return Array.isArray(data.features) ? data.features : [];
+  }
+
+  upsertFeature({ path: targetPath, label, domain = '', summary = '', kind = 'module' } = {}, branchInfo = this.currentBranch()) {
+    const cleanPath = normalizePosix(targetPath);
+    const cleanLabel = String(label || '').trim();
+    if (!cleanPath || !cleanLabel) throw new Error('Feature classification requires path and label');
+    const current = this.readFeatures(branchInfo);
+    const now = new Date().toISOString();
+    const existing = current.find(item => item.path === cleanPath);
+    const entry = {
+      path: cleanPath,
+      label: cleanLabel,
+      ...(String(domain || '').trim() ? { domain: String(domain).trim() } : {}),
+      ...(String(summary || '').trim() ? { summary: String(summary).trim() } : {}),
+      kind: String(kind || 'module'),
+      createdAt: existing?.createdAt || now,
+      updatedAt: now,
+    };
+    const next = [...current.filter(item => item.path !== cleanPath), entry].sort((a, b) => a.path.localeCompare(b.path));
+    this.writeJson(this.featuresPath(branchInfo.branchSlug), {
+      version: 1,
+      branch: branchInfo.branch,
+      updatedAt: now,
+      features: next,
+    });
+    return { feature: entry, features: next };
   }
 
   readProposals(branchInfo = this.currentBranch()) {

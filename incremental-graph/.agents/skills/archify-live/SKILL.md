@@ -36,7 +36,15 @@ The original Archify authoring skill is preserved beside this skill at `../archi
 - Watched items are automatically evaluated on every change (including 1-hop callers/callees) and injected into `activeWatches` on subsequent turns.
 - When the user no longer needs to track a logic item or custom diagram, revoke it cleanly with `archify_unwatch_logic` or `archify_delete_diagram`.
 
-## 6. Turn synchronization & workbench slots
+## 6. Recursive scoped incremental updates (Skill + Scope + Patch)
+
+When code changes introduce new modules or alter boundaries, **do NOT rescan the entire repository or rewrite full diagram JSON**:
+1. Call `archify_incremental_scope` to inspect ONLY `unclassifiedModules`, `changedModules`, their 1-hop callers/callees, and the impacted slice of existing diagrams.
+2. **L1 (Module classification)**: For each unclassified new module, call `archify_classify_module(path, label, domain, summary)` once. It persists to `.repospace/branches/<branch>/features.json` and immediately updates all views.
+3. **L2 (Scoped diagram patch)**: Only if module boundaries or cross-module dependencies changed, call `archify_patch_diagram(id, expectedDigest, { upsertComponents, upsertConnections, upsertBindings, reason })` to patch ONLY the affected neighborhood. If the target is a `mode: "plan"` blueprint, it automatically creates a user-approval proposal with a Visual Architecture Delta.
+4. **Stop recursion** if the change is purely internal to an already-classified module (0 extra AI calls needed).
+
+## 7. Turn synchronization & workbench slots
 
 - In `hybrid` / `turn` mode, wrap multi-file edits with `archify_begin_turn` / `archify_end_turn` (or `archify_commit_turn`), or configure the host's hooks to POST to `/api/hooks/turn`.
 - Use `archify_workbench_slots` to inspect, place, freeze (pinning history snapshots against eviction), or unfreeze multi-panel views on the PICO/Web desk.

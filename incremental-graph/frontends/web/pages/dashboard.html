@@ -247,7 +247,9 @@ function select(id) {
   nav.querySelector('[data-view="' + CSS.escape(active) + '"]')?.classList.add('active');
   const url = item.id.startsWith('custom:')
     ? apiUrl('/view/custom/' + item.id.slice(7) + '.html')
-    : apiUrl('/view/' + item.id + '.html');
+    : item.id.startsWith('watch:')
+      ? apiUrl('/view/watch/' + item.id.slice(6) + '.html')
+      : apiUrl('/view/' + item.id + '.html');
   frame.src = url;
   live.classList.add('active');
   drawTimeline();
@@ -631,7 +633,9 @@ async function load() {
         refreshRepoSpaceStatus();
       },
       watch() {
+        refreshCatalog().catch(() => {});
         refreshRepoSpaceStatus();
+        if (active.startsWith('watch:') && !selectedEvent) frame.src = frame.src.split('?')[0] + '?v=' + Date.now();
       },
     },
     onError() {
