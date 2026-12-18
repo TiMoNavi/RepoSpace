@@ -73,7 +73,32 @@ npm run test:e2e  # 实时监听端到端（$2）
 
 ### 2.3 实际运行网页版
 
-`{{WEB_SECTION}}`
+本机 watcher 以 `--ai` 启动（数据目录在 `/tmp/repospace-ai-accept/web-data`，与仓库分离）：
+
+```sh
+cd incremental-graph
+node src/cli.mjs watch --source <RepoSpace 根目录> --flow flows/ai-architecture.json \
+  --out /tmp/repospace-ai-accept/web-data --ai --ai-provider ollama --ai-model qwen2.5:1.5b \
+  --port 4173 --ui-port 4174
+# 另一个终端：用 playwright-core + 本机 Chrome 打开仪表盘并逐项检查
+node scripts/web-check.mjs --ui http://127.0.0.1:4174 --api http://127.0.0.1:4173 \
+  --out /tmp/repospace-ai-accept/web --source <RepoSpace 根目录> \
+  --edit incremental-graph/src/lib/empty-view.mjs
+```
+
+`scripts/web-check.mjs` 打开 `http://127.0.0.1:4174/?view=functional-architecture` 后的实测结果：
+
+| 检查项 | 实测结果 |
+| --- | --- |
+| 仪表盘 AI 徽标 | `AI 理解 10/10 模块 · ollama · qwen2.5:1.5b`（![dashboard](assets/ai-architecture/dashboard.jpg)） |
+| 顶层功能架构图 | 6 个 AI 功能域（核心引擎 / 测试 / 代码分析 / 前端 / 界面视图 / checkout），副标题「AI 增量理解 10/10 个模块 · ollama · qwen2.5:1.5b」；6 个域节点均有 `explanation`、源码证据与下钻链接（`Archify.sourceEvidence.available() === true`） |
+| 功能解释 | Alt+点击节点打开 Semantic Passport，点「解释」按钮显示 AI 归纳文字（![passport](assets/ai-architecture/passport-explanation.jpg)） |
+| 源码证据 | Passport 列出已验证引用（如 `option() L19–24 ↗ incremental-graph/scripts/web-check.mjs`）；链接指向 GitHub 固定提交 `…/blob/9f19c238…/…#L19-L24` |
+| 四级下钻 | 测试域 → 模块层（`incremental-graph/scripts`、`incremental-graph/test`，带「返回上一级」）→ 文件层（`web-check.mjs` 等 4 个文件）→ 函数层（`web-check.mjs` 的 12 个函数与 `frameByUrl() → sleep()` 1 次调用，![functions](assets/ai-architecture/drilldown-functions.jpg)）；每层保留解释/证据与父图返回 |
+| 实时增量更新 | 修改 `incremental-graph/src/lib/empty-view.mjs`：仅 `incremental-graph/src` 被 AI 重算（requested=1，unchanged=9，calls=1，3,968 B，AI 2.8 s，5.4 s 后仪表盘可见更新）；还原文件后再重算该模块 1 次（1.56 s）；SSE 推送后 iframe 与徽标自动刷新 |
+| 重启复用 | 重启 watcher 复用 `ai-understanding.json`：仅因期间提交改动了 2 个文件而重算 `incremental-graph/src` 1 次，其余 9 个模块 unchanged |
+
+截图存于仓库 `docs/assets/ai-architecture/`（由上文脚本生成，未包含私有仓库内容）。
 
 ## 3. 已知边界
 
