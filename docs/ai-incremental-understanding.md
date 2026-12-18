@@ -1,0 +1,84 @@
+# AI 增量代码理解与递归功能架构（2026-12-18）
+
+本页记录本次后端任务的设计、接口与实测证据：把功能架构图从“按目录规则静态分组”升级为
+**真实模型驱动的增量代码理解**，并恢复 Archify 架构图的三项能力——**功能解释（`explanation`）**、
+**源码证据（`sources` → HTML Passport 中的已验证引用）** 与 **逐层下钻（`drilldowns`）**：
+功能域 → 模块 → 文件 → 函数。
+
+## 1. 方案概述
+
+| 能力 | 实现 | 说明 |
+| --- | --- | --- |
+| AI 增量代码理解 | `incremental-graph/src/lib/ai-understanding.mjs` | 每个模块一条记录（功能域 `domain`、标题 `title`、功能解释 `explanation`、关键函数 `keyFunctions`），按模块静态事实摘要缓存；只有事实变化或新增的模块才重新调用模型，未变模块复用缓存，不重复计费/计时 |
+| 模型提供方 | `--ai-provider ollama`（本地模型，默认 `qwen2.5:1.5b`）、`--ai-provider command`（外部可执行文件：stdin JSON → stdout JSON）、`--ai-provider auto`（有 `--ai-command` 用命令，否则探测本地 ollama）、`off` | 模型输出做 JSON 与字段校验，`keyFunctions` 只保留模块中真实存在的函数名；模型不可用、超时或输出无效时明确记录失败，不缓存伪结果 |
+| 递归功能架构 | `incremental-graph/src/lib/functional-architecture.mjs` | 用 AI 功能域 `L1 功能域 → L2 模块 → L3 文件 → L4 函数` 生成四级 Archify `architecture` 图；域与模块层带 AI 解释，文件与函数层是静态事实＋源码行号；每层组件都带下钻链接与源码证据 |
+| 源码证据回填 | `incremental-graph/src/lib/repo-evidence.mjs` + Archify `repository-evidence` | 引用 `{path,line,end_line,label}` 先与当前 Git `HEAD` 校验（路径存在、行号在范围内），再交给 Archify 渲染器验证并写入 HTML 的 `archify-source-evidence-data`（Passport 展示并可点击打开来源）；未提交文件的引用会被丢弃而不是让渲染失败 |
+| 不冒充 AI | `tag` / `meta.subtitle` / `explanation` 前缀 | 有 AI 记录 → `tag: "AI"` 与模型返回的解释；模型不可用 → `AI 理解不可用`＋`待 AI 理解` 标签；未启用 → `静态` / `静态结构（未启用 AI 理解）`。静态分组只是结构回退，文字上明确标注 |
+| 兼容性 | 既有视图名、`/api/status`、`/api/views`、`/api/diagrams/*.json`、`/view/*.html`、SSE `/events`、MCP 17 工具与 Android/PICO 连接层全部保留 | 只做加法：`/api/status` 增加 `ai`、`functionalStats`；新增 `/api/understanding`、`/view/functional-architecture.<child>.html`、MCP `archify_understanding`；`celesketch-3d` 仍使用原来的静态架构图 |
+
+### 运行时数据流
+
+1. `IncrementalIndex` 完成一次增量索引（`source-index.mjs` / `CodeGraph` 解析改动文件）后，若配置了 AI 且本轮有变更（初始、文件改动或路径别名变化），在后台串行调度一次 `AiUnderstanding.refresh()`。
+2. `refresh()` 为每个模块计算 `digest = sha256(文件路径 + 内容哈希 + 行数 + 顶层函数与行号 + 导入说明符)`；`digest` 与缓存记录一致 → 跳过（`unchanged`）；不一致且调用成功 → 覆盖记录并计数 `promptBytes`、模型调用次数、耗时。
+3. AI 刷新结束后调用 `index.update([], { aiRefresh: true })` 重新生成 `functional-architecture` 与子图清单；内容变化才发布（不产生重复更新），并记录一条 `source: "ai-understanding"` 的历史事件；SSE `update` 事件让 Web/Android/PICO 正常刷新。
+4. 模型不可用或某模块失败：保留旧记录（若有），`lastRun.failed` 与 `health.reason` 记录原因；架构图使用旧解释或回退到静态标签，依赖事实始终由静态分析提供、不受影响。
+
+### 递归功能架构与 Archify 能力
+
+- **`explanation`**：AI 模块记录拼成 `标题：解释 关键函数：a()、b()`（L1 功能域带有“AI 归纳（N 个模块）…”），写入组件 `explanation` 字段；Archify 架构模板在 Semantic Passport 中展示（`archify-explanations-data`）。
+- **`sources`**：组件携带 1~3 条源码引用（`path` + 可选 `line`/`end_line`/`label`，如 `startEngine()`）；只保留能在 `HEAD` 校验通过的引用；当图内存在任何 `sources` 时写 `meta.repository = { url, revision }`，并在渲染器进程中以 `ARCHIFY_REPO_ROOT` 指向 Git 顶层目录，让 Archify `verifyRepositoryEvidence` 重新校验并输出 `archify-source-evidence-data`（`verified: true`）。分支工作区含未提交改动时，只丢失受影响文件的引用，渲染不会失败。
+- **`drilldowns`**：每个有下钻目标的组件带 `drilldowns: [{ href: "functional-architecture.<kind>-<id>.html", label, diagram_type: "architecture" }]`；子图 `meta.parentHref` 指回父图（Archify 的返回按钮）。子图清单写入 `data/diagrams/functional-architecture.children.json`；首次请求 `/view/functional-architecture.<kind>-<id>.html` 时后端用 Archify 架构渲染器按需生成并缓存到 `data/views/children/`（按子图 digest 失效）。
+- **规模预算**（保证 36 模块 / 960 文件的大仓库也能通过 Archify 布局校验）：功能域最多 10 个（超出保留最大的 9 个并合并为“其他领域”）；顶层跨域依赖取权重最高的 14 条；每模块展开最大的 16 个文件；每文件最多 12 个顶层函数；子图总预算 320 张，优先保证功能域与模块层可下钻；标签按显示宽度截断（CJK=2、ASCII=1）；静态回退按模块首段目录分组（短标签），不会生成超长“待归类 · 路径”标签。
+
+### 接口
+
+- CLI：`watch` / `build` 新增 `--ai`、`--ai-provider auto|ollama|command|off`、`--ai-model`、`--ai-endpoint`、`--ai-command`、`--ai-timeout-ms`、`--evidence-link-mode auto|web|local-only`。未加 `--ai` 或环境变量 `ARCHIFY_AI_PROVIDER` / `ARCHIFY_AI_COMMAND` 时保持原行为（无模型调用，`tokenCalls` 仍为 0，既有测试不变）。
+- HTTP：`GET /api/understanding`（`aiStatus` + 逐模块 AI 记录）；`POST /api/understanding` `{ force?: boolean }`（手动触发一次刷新，等待完成返回摘要）；`GET /api/status` 增加 `ai` 与 `functionalStats`；`GET /view/functional-architecture.<child>.html` 按需渲染下钻子图。
+- MCP：新增 `archify_understanding`（读取上述状态，可 `module` 过滤）；`archify_status` 的返回自动带上 `ai` 字段。
+- 外部命令契约（`command` provider / 任意本地模型桥）：stdin 收到 `{ version: 1, system, modules: [{ id, prompt }] }`，stdout 返回 `{ results: [{ id, domain, title, explanation, keyFunctions, promptBytes? }] }`；单次超时由 `--ai-timeout-ms` 控制。
+- Web：仪表盘头部新增 AI 状态徽标（`AI 理解 10/10 模块 · ollama · qwen2.5:1.5b` / `AI 理解不可用 · 静态结构` / `AI 理解未启用`），随 SSE 更新刷新。
+
+## 2. 验证与实测
+
+所有测试均在本机执行（macOS 26.5.2 arm64，Node v25.8.2，本地模型 ollama `qwen2.5:1.5b`，零云端上传）。
+私有仓库只记录聚合指标，不含源码或模型返回原文。
+
+### 2.1 自动化测试
+
+```sh
+cd incremental-graph
+npm test          # 16 项通过（含新增 test/ai-architecture.test.mjs 3 项）
+npm run test:e2e  # 实时监听端到端（$2）
+```
+
+- `test/ai-architecture.test.mjs`：用本地 `command` 测试桩（契约不变，非真实模型）验证
+  （1）域→模块→文件→函数四级子图、drilldowns/parentHref、AI 解释与已验证源码证据进入 Archify HTML；
+  （2）只改一个文件时模型只收到该模块 1 次请求（`unchanged` 保留缓存且不重新调用）；
+  （3）模型不可用时回退为显式“静态/待 AI 理解”结构且依赖图不受影响。
+- 顺带修复了重构后已失效的 e2e 断言（历史/仪表盘页已改用共享 `connection/archify-client.js` 的 `connectEvents()` 订阅 `/events?since=`）。
+
+### 2.2 三个真实仓库交叉测试
+
+脚本：`node scripts/ai-acceptance.mjs --label <name> --source <repo> --out <dir> [--link-mode local-only] --incremental <file>`。
+每个仓库跑两轮模型：初始全量（逐模块 AI 理解）→ 改动一个文件 → 观察只重跑受影响模块 → 还原文件。
+
+| 仓库 | 版本 | 源文件 | 模块 | AI 功能域 | 函数 | 子图（域/模块/文件） | 源码引用 | 初始索引 | 初始 AI（调用/提示字节） | 增量改动（重跑模块 / 调用 / 字节 / 总耗时） |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Archify | `tt-a1i/archify` @ `694919b` | 960 | 36 | 9（全部 AI） | 35,314 | 301（9/36/256） | 2,036 | 19.0 s | 101.2 s（36 次 / 97,947 B） | 1 个模块（`archify/renderers`）/ 1 次 / 3,987 B / 25.3 s（索引 19.0 s） |
+| RepoSpace | `TiMoNavi/RepoSpace` @ `1bf97ed7` | 495 | 10 | 6（全部 AI） | 19,373 | 79（6/10/63） | 570 | 3.4 s | 23.4 s（10 次 / 27,680 B） | 1 个模块（`incremental-graph/src`）/ 1 次 / 3,968 B / 4.7 s（索引 1.3 s） |
+| 地瓜黑客松（私有） | 私有仓库 @ `fb7e4c0`（`--link-mode local-only`） | 2 | 1 | 1（全部 AI） | 104 | 4（1/1/2） | 7 | 0.43 s | 2.85 s（1 次 / 2,477 B） | 1 个模块（`site`）/ 1 次 / 2,495 B / 3.0 s（索引 0.36 s） |
+
+> 说明：上表为 2026-12-18 本机实测；初始 AI 时间为 36/10/1 次本地 1.5B 模型调用之和（每次约 1–4 s，首次加载更慢），
+> 增量耗时包含索引更新 + 1 次本地模型调用 + 两张视图重渲染。模型不可用/断网场景由单测与降级用例覆盖。
+
+### 2.3 实际运行网页版
+
+`{{WEB_SECTION}}`
+
+## 3. 已知边界
+
+- 本机 ollama `qwen2.5:1.5b` 是 1.5B 小模型：解释基本可用，但功能域命名不够稳定（个别模块可能归到泛化或英文域名）；可切换更大模型（`--ai-model`）或外部命令。模型只看到模块级摘要与两段代码节选，不读取整仓。
+- AI 理解停留在模块层（功能域 + 模块）；文件与函数层为静态事实（行号、复杂度、调用关系与源码证据）。没有对文件/函数做逐条模型解释。
+- `sources` 只校验 `HEAD` 中存在的文件与行号范围；未提交的新文件或超出原行数的引用会被丢弃，直到提交后下次重建。
+- 大仓库的规模预算（10 个域 / 14 条跨域边 / 16 文件 / 12 函数 / 320 子图）是演示呈现上限，不是分析上限：全部模块的 AI 记录与函数事实都保留在数据文件中。
+- 私有仓库测试通过本地 ollama 完成，未上传任何源码；`evidence-link-mode=local-only` 不生成公开链接。
