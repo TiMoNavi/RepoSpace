@@ -9,6 +9,30 @@ function normalizeHookEvent(rawEvent) {
   return 'context';
 }
 
+const HINT_BUDGET = 1200;
+
+// What the AI reads at the start of a turn: where the drift is and why, within a fixed budget.
+// Deferring is the user's decision, so the AI is told to fix the code or propose a blueprint
+// change instead.
+export function buildPromptHint(alerts = [], watches = []) {
+  const lines = [];
+  if (alerts.length) {
+    lines.push(`存在 ${alerts.length} 条未暂缓的架构偏离告警（深红），请优先修复，或用蓝图提案说明为何理想架构应改变；暂缓只能由用户决定，不要自行暂缓：`);
+    for (const alert of alerts.slice(0, 3)) {
+      const where = (alert.affectedFiles || []).slice(0, 3).join('、') || (alert.affectedModules || []).slice(0, 3).join('、');
+      lines.push(`- [${alert.severity || 'high'}] ${alert.title || alert.kind}${where ? `（${where}）` : ''}：${String(alert.reason || '').slice(0, 140)}`);
+    }
+    if (alerts.length > 3) lines.push(`- 另有 ${alerts.length - 3} 条，见 archify_get_alerts`);
+  }
+  if (watches.length) {
+    const names = watches.slice(0, 4).map(w => w.title || w.id).filter(Boolean).join('、');
+    lines.push(`用户重点关注 ${watches.length} 个逻辑区域${names ? `（${names}）` : ''}，改动相关文件时请留意影响。`);
+  }
+  if (!lines.length) return null;
+  const text = lines.join('\n');
+  return text.length > HINT_BUDGET ? text.slice(0, HINT_BUDGET - 1) + '…' : text;
+}
+
 export class AutoTurnDetector {
   constructor({ turnCoordinator, onAutoCommit = () => {} } = {}) {
     this.turnCoordinator = turnCoordinator;
@@ -123,12 +147,7 @@ export class AutoTurnDetector {
         featureLines: workspace?.branchSpec?.featureLines || [],
         driftAlerts: activeAlerts,
         activeWatches,
-        promptHint: activeAlerts.length || activeWatches.length
-          ? [
-            activeAlerts.length ? `存在 ${activeAlerts.length} 条未暂缓的架构偏离告警（深红），请优先关注并修复。` : null,
-            activeWatches.length ? `当前分支有 ${activeWatches.length} 个用户重点关注的逻辑区域，改动相关文件时请留意影响。` : null,
-          ].filter(Boolean).join(' ')
-          : null,
+        promptHint: buildPromptHint(activeAlerts, activeWatches),
       },
     };
   }
