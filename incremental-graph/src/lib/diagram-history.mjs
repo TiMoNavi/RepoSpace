@@ -5,8 +5,69 @@ import { gzipSync, gunzipSync } from 'node:zlib';
 
 const hash = value => createHash('sha256').update(value).digest('hex');
 const stable = value => JSON.stringify(value, null, 2) + '\n';
-const MAX_ENTRIES = 100;
-const MAX_BLOB_BYTES = 200 * 1024 * 1024;
+export const DEFAULT_MAX_ENTRIES = 10_000;
+export const DEFAULT_MAX_BLOB_BYTES = 2 * 1024 * 1024 * 1024;
+
+function normalizeMaxEntries(value) {
+  if (value === 0 || value === Infinity || value === 'Infinity' || value === 'unlimited') return Infinity;
+  const num = Number(value);
+  if (!Number.isFinite(num) || num < 0) return DEFAULT_MAX_ENTRIES;
+  return Math.max(1, Math.floor(num));
+}
+
+function normalizeMaxBlobBytes(value) {
+  if (value === 0 || value === Infinity || value === 'Infinity' || value === 'unlimited') return Infinity;
+  const num = Number(value);
+  if (!Number.isFinite(num) || num < 0) return DEFAULT_MAX_BLOB_BYTES;
+  return Math.max(1024, Math.floor(num));
+}
+
+function normalizeTurn(turn) {
+  if (!turn || typeof turn !== 'object') return null;
+  const normalized = {};
+  if (turn.turnId != null && String(turn.turnId).trim()) normalized.turnId = String(turn.turnId).trim().slice(0, 128);
+  if (turn.windowId != null && String(turn.windowId).trim()) normalized.windowId = String(turn.windowId).trim().slice(0, 128);
+  if (turn.sessionId != null && String(turn.sessionId).trim()) normalized.sessionId = String(turn.sessionId).trim().slice(0, 200);
+  if (turn.agent != null && String(turn.agent).trim()) normalized.agent = String(turn.agent).trim().slice(0, 100);
+  if (turn.summary != null && String(turn.summary).trim()) normalized.summary = String(turn.summary).trim().slice(0, 1000);
+  if (turn.startedAt != null && String(turn.startedAt).trim()) normalized.startedAt = String(turn.startedAt).trim().slice(0, 64);
+  if (turn.endedAt != null && String(turn.endedAt).trim()) normalized.endedAt = String(turn.endedAt).trim().slice(0, 64);
+  if (turn.autoClosed) normalized.autoClosed = true;
+  return Object.keys(normalized).length ? normalized : null;
+}
+
+function mergeTurn(existing, incoming) {
+  const base = normalizeTurn(existing);
+  const next = normalizeTurn(incoming);
+  if (!base) return next;
+  if (!next) return base;
+  return {
+    ...base,
+    ...next,
+    startedAt: base.startedAt && next.startedAt
+      ? (base.startedAt <= next.startedAt ? base.startedAt : next.startedAt)
+      : (base.startedAt || next.startedAt),
+    endedAt: base.endedAt && next.endedAt
+      ? (base.endedAt >= next.endedAt ? base.endedAt : next.endedAt)
+      : (next.endedAt || base.endedAt),
+    ...(next.summary || base.summary ? { summary: next.summary || base.summary } : {}),
+  };
+}
+
+function compactTurn(turn) {
+  const normalized = normalizeTurn(turn);
+  if (!normalized) return null;
+  const compact = {};
+  if (normalized.turnId) compact.turnId = normalized.turnId;
+  if (normalized.windowId) compact.windowId = normalized.windowId;
+  if (normalized.sessionId) compact.sessionId = normalized.sessionId;
+  if (normalized.agent) compact.agent = normalized.agent;
+  if (normalized.summary) compact.summary = normalized.summary;
+  if (normalized.startedAt) compact.startedAt = normalized.startedAt;
+  if (normalized.endedAt) compact.endedAt = normalized.endedAt;
+  if (normalized.autoClosed) compact.autoClosed = true;
+  return Object.keys(compact).length ? compact : null;
+}
 
 function atomicWrite(file, content) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -35,6 +96,22 @@ function collections(diagram) {
     add('文件', diagram.facts?.files);
     add('导入关系', diagram.facts?.imports);
     add('函数', diagram.facts?.functions);
+  }
+  if (diagram.liveDataset?.clustersDef) {
+    add('星系', diagram.liveDataset.clustersDef);
+    const clusters = [];
+    const stars = [];
+    const walkGroups = groups => {
+      for (const g of groups || []) {
+        clusters.push(g);
+        if (Array.isArray(g.systems)) stars.push(...g.systems);
+        if (Array.isArray(g.groups)) walkGroups(g.groups);
+      }
+    };
+    for (const c of diagram.liveDataset.clustersDef) walkGroups(c.groups);
+    add('星团', clusters);
+    add('恒星系', stars);
+    add('越权红线', diagram.liveDataset.redViolations);
   }
   add('节点', diagram.nodes);
   add('组件', diagram.components);
@@ -128,13 +205,14 @@ function changeSummary(change) {
 }
 
 export class DiagramHistory {
-  constructor({ dataRoot, maxEntries = MAX_ENTRIES, maxBlobBytes = MAX_BLOB_BYTES, onRecord = () => {} } = {}) {
+  constructor({ dataRoot, maxEntries = DEFAULT_MAX_ENTRIES, maxBlobBytes = DEFAULT_MAX_BLOB_BYTES, onRecord = () => {} } = {}) {
     this.root = path.join(path.resolve(dataRoot), 'history');
     this.indexFile = path.join(this.root, 'index.json');
+    this.baselineFile = path.join(this.root, 'baseline.json');
     this.eventsRoot = path.join(this.root, 'events');
     this.blobsRoot = path.join(this.root, 'blobs');
-    this.maxEntries = Math.max(1, Number(maxEntries) || MAX_ENTRIES);
-    this.maxBlobBytes = Math.max(1024, Number(maxBlobBytes) || MAX_BLOB_BYTES);
+    this.maxEntries = normalizeMaxEntries(maxEntries);
+    this.maxBlobBytes = normalizeMaxBlobBytes(maxBlobBytes);
     this.onRecord = onRecord;
   }
 
@@ -162,10 +240,112 @@ export class DiagramHistory {
     }
   }
 
-  record({ changeId = null, sequence = null, at = new Date().toISOString(), source = 'code-index', files = [], diagrams = [] } = {}) {
+  recordBaseline({ at = new Date().toISOString(), source = 'baseline', files = [], diagrams = [], overwrite = false } = {}) {
+    if (!diagrams.length) return this.baseline();
+    const existing = readJson(this.baselineFile);
+    if (existing && !overwrite) {
+      let changed = false;
+      const currentDiagrams = Array.isArray(existing.diagrams) ? [...existing.diagrams] : [];
+      for (const item of diagrams) {
+        if (currentDiagrams.some(entry => entry.id === item.id)) continue;
+        const snapshotValue = item.after ?? item.diagram ?? null;
+        if (!snapshotValue) continue;
+        const afterDigest = this.writeSnapshot(snapshotValue);
+        currentDiagrams.push({
+          id: item.id,
+          title: item.title || item.id,
+          type: item.type || 'unknown',
+          beforeDigest: null,
+          afterDigest,
+          diff: [],
+        });
+        changed = true;
+      }
+      if (!changed) return this.baseline();
+      currentDiagrams.sort((a, b) => a.title.localeCompare(b.title));
+      const mergedBaseline = {
+        ...existing,
+        files: [...new Set([...(existing.files || []), ...(files || [])])].slice(0, 500),
+        diagrams: currentDiagrams,
+        charts: currentDiagrams.map(changeSummary),
+        diagramCount: currentDiagrams.length,
+      };
+      atomicWrite(this.baselineFile, stable(mergedBaseline));
+      return this.baseline();
+    }
+
+    const entries = [];
+    for (const item of diagrams) {
+      const snapshotValue = item.after ?? item.diagram ?? null;
+      if (!snapshotValue) continue;
+      const afterDigest = this.writeSnapshot(snapshotValue);
+      const existingEntry = entries.find(entry => entry.id === item.id);
+      const entry = {
+        id: item.id,
+        title: item.title || item.id,
+        type: item.type || 'unknown',
+        beforeDigest: null,
+        afterDigest,
+        diff: [],
+      };
+      if (existingEntry) entries[entries.indexOf(existingEntry)] = entry;
+      else entries.push(entry);
+    }
+    if (!entries.length) return this.baseline();
+    entries.sort((a, b) => a.title.localeCompare(b.title));
+    const record = {
+      id: 'baseline',
+      isBaseline: true,
+      pinned: true,
+      step: 0,
+      label: '#0 初始基线',
+      at,
+      source: Array.isArray(source) ? [...new Set(source)] : [source],
+      files: [...new Set(files || [])].slice(0, 500),
+      diagramCount: entries.length,
+      charts: entries.map(changeSummary),
+      diagrams: entries,
+    };
+    atomicWrite(this.baselineFile, stable(record));
+    return this.baseline();
+  }
+
+  readBaseline() {
+    const event = readJson(this.baselineFile);
+    if (!event || !Array.isArray(event.diagrams)) return null;
+    return {
+      ...event,
+      id: 'baseline',
+      isBaseline: true,
+      pinned: true,
+      diagrams: event.diagrams.map(item => ({
+        ...item,
+        beforeUrl: null,
+        afterUrl: item.afterDigest ? `/history/view/baseline/${encodeURIComponent(item.id)}/after` : null,
+      })),
+    };
+  }
+
+  baseline() {
+    return this.readBaseline();
+  }
+
+  record({
+    changeId = null,
+    sequence = null,
+    at = new Date().toISOString(),
+    source = 'code-index',
+    files = [],
+    diagrams = [],
+    pinned = false,
+    turn = null,
+    mergeByTurn = false,
+  } = {}) {
     if (!diagrams.length) return null;
     const index = this.index();
-    const matched = changeId ? index.events.find(event => event.changeId === changeId) : null;
+    const incomingTurn = normalizeTurn(turn);
+    const matched = (changeId ? index.events.find(event => event.changeId === changeId) : null)
+      || (mergeByTurn && incomingTurn?.turnId ? index.events.find(event => event.turn?.turnId === incomingTurn.turnId) : null);
     const id = matched?.id || 'history-' + Date.now().toString(36) + '-' + randomUUID().slice(0, 8);
     const eventFile = path.join(this.eventsRoot, id + '.json');
     const event = matched ? (readJson(eventFile) || { ...matched, diagrams: [] }) : {
@@ -174,8 +354,14 @@ export class DiagramHistory {
     event.at = at || event.at;
     event.sequence = sequence ?? event.sequence;
     event.changeId = changeId || event.changeId;
-    event.source = [...new Set([...(Array.isArray(event.source) ? event.source : [event.source]), source])];
-    event.files = [...new Set([...(event.files || []), ...(files || [])])].slice(0, 200);
+    const sources = Array.isArray(source) ? source : [source];
+    event.source = [...new Set([...(Array.isArray(event.source) ? event.source : [event.source]), ...sources].filter(Boolean))];
+    event.files = [...new Set([...(event.files || []), ...(files || [])])].slice(0, 500);
+    const isPinned = Boolean(event.pinned || matched?.pinned || pinned);
+    if (isPinned) event.pinned = true;
+    const mergedTurn = mergeTurn(event.turn || matched?.turn, incomingTurn);
+    if (mergedTurn) event.turn = mergedTurn;
+
     for (const item of diagrams) {
       const beforeDigest = this.writeSnapshot(item.before);
       const afterDigest = this.writeSnapshot(item.after);
@@ -201,6 +387,8 @@ export class DiagramHistory {
       id: event.id, cursor: event.cursor, sequence: event.sequence, changeId: event.changeId, at: event.at,
       source: event.source, files: event.files, diagramCount: event.diagramCount,
       charts: event.charts,
+      ...(event.pinned ? { pinned: true } : {}),
+      ...(event.turn ? { turn: compactTurn(event.turn) } : {}),
     };
     const events = [...index.events.filter(entry => entry.id !== event.id), summary].sort((a, b) => a.at.localeCompare(b.at));
     index.events = events;
@@ -212,13 +400,13 @@ export class DiagramHistory {
     return summary;
   }
 
-  prune(index = this.index()) {
-    index.events.sort((a, b) => a.at.localeCompare(b.at));
-    while (index.events.length > this.maxEntries) {
-      const removed = index.events.shift();
-      fs.rmSync(path.join(this.eventsRoot, removed.id + '.json'), { force: true });
-    }
+  #collectReferencedBlobs(index) {
     const references = new Set();
+    const baseline = readJson(this.baselineFile);
+    for (const chart of baseline?.diagrams || []) {
+      if (chart.beforeDigest) references.add(chart.beforeDigest);
+      if (chart.afterDigest) references.add(chart.afterDigest);
+    }
     for (const entry of index.events) {
       const event = readJson(path.join(this.eventsRoot, entry.id + '.json'));
       for (const chart of event?.diagrams || []) {
@@ -226,24 +414,39 @@ export class DiagramHistory {
         if (chart.afterDigest) references.add(chart.afterDigest);
       }
     }
+    return references;
+  }
+
+  #selectEvictionIndex(events) {
+    const unpinnedIdx = events.findIndex(item => !item.pinned);
+    return unpinnedIdx >= 0 ? unpinnedIdx : 0;
+  }
+
+  prune(index = this.index()) {
+    index.events.sort((a, b) => a.at.localeCompare(b.at));
+    if (Number.isFinite(this.maxEntries)) {
+      while (index.events.length > this.maxEntries) {
+        const evictIdx = this.#selectEvictionIndex(index.events);
+        const [removed] = index.events.splice(evictIdx, 1);
+        fs.rmSync(path.join(this.eventsRoot, removed.id + '.json'), { force: true });
+      }
+    }
+    const references = this.#collectReferencedBlobs(index);
     let blobs = [];
     try { blobs = fs.readdirSync(this.blobsRoot).filter(name => /^[a-f0-9]{64}\.json\.gz$/.test(name)); }
     catch (error) { if (error.code !== 'ENOENT') throw error; }
     for (const name of blobs) if (!references.has(name.slice(0, 64))) fs.rmSync(path.join(this.blobsRoot, name), { force: true });
+    if (!Number.isFinite(this.maxBlobBytes)) return;
     let bytes = blobs.reduce((sum, name) => {
       try { return sum + fs.statSync(path.join(this.blobsRoot, name)).size; } catch { return sum; }
     }, 0);
     while (bytes > this.maxBlobBytes && index.events.length > 1) {
-      const removed = index.events.shift();
+      const unpinnedIdx = index.events.findIndex((item, idx) => !item.pinned && idx < index.events.length - 1);
+      const evictIdx = unpinnedIdx >= 0 ? unpinnedIdx : 0;
+      if (index.events[evictIdx]?.pinned && unpinnedIdx < 0) break;
+      const [removed] = index.events.splice(evictIdx, 1);
       fs.rmSync(path.join(this.eventsRoot, removed.id + '.json'), { force: true });
-      const remaining = new Set();
-      for (const entry of index.events) {
-        const event = readJson(path.join(this.eventsRoot, entry.id + '.json'));
-        for (const chart of event?.diagrams || []) {
-          if (chart.beforeDigest) remaining.add(chart.beforeDigest);
-          if (chart.afterDigest) remaining.add(chart.afterDigest);
-        }
-      }
+      const remaining = this.#collectReferencedBlobs(index);
       for (const name of blobs) if (!remaining.has(name.slice(0, 64))) {
         try { bytes -= fs.statSync(path.join(this.blobsRoot, name)).size; } catch {}
         fs.rmSync(path.join(this.blobsRoot, name), { force: true });
@@ -253,20 +456,25 @@ export class DiagramHistory {
 
   list(limit = 50) {
     const index = this.index();
-    const safeLimit = Math.max(1, Math.min(this.maxEntries, Number(limit) || 20));
+    const cap = Number.isFinite(this.maxEntries) ? this.maxEntries : Math.max(index.events.length, 10_000);
+    const requested = Number(limit);
+    const safeLimit = Math.max(1, Math.min(cap, Number.isFinite(requested) && requested > 0 ? Math.floor(requested) : 20));
     return index.events.slice(-safeLimit).reverse();
   }
 
   since(cursor = 0, limit = this.maxEntries) {
     const index = this.index();
     const after = Math.max(0, Number(cursor) || 0);
-    const safeLimit = Math.max(1, Math.min(this.maxEntries, Number(limit) || this.maxEntries));
+    const cap = Number.isFinite(this.maxEntries) ? this.maxEntries : Math.max(index.events.length, 10_000);
+    const requested = Number(limit);
+    const safeLimit = Math.max(1, Math.min(cap, Number.isFinite(requested) && requested > 0 ? Math.floor(requested) : cap));
     return index.events.filter(event => (Number(event.cursor) || 0) > after)
       .sort((a, b) => (a.cursor || 0) - (b.cursor || 0))
       .slice(0, safeLimit);
   }
 
   read(id) {
+    if (id === 'baseline') return this.readBaseline();
     if (!/^history-[a-z0-9-]{1,64}$/.test(String(id || ''))) return null;
     const event = readJson(path.join(this.eventsRoot, id + '.json'));
     if (!event) return null;
@@ -282,6 +490,12 @@ export class DiagramHistory {
 
   snapshot(id, diagramId, side) {
     if (!['before', 'after'].includes(side)) return null;
+    if (id === 'baseline') {
+      if (side === 'before') return null;
+      const baseline = this.readBaseline();
+      const chart = baseline?.diagrams.find(item => item.id === diagramId);
+      return chart?.afterDigest ? this.readSnapshot(chart.afterDigest) : null;
+    }
     const event = this.read(id);
     const chart = event?.diagrams.find(item => item.id === diagramId);
     if (!chart) return null;

@@ -23,6 +23,7 @@ function replaceDirectory(source, target) {
 }
 
 replaceDirectory(path.join(workspaceRoot, 'src'), path.join(backendTarget, 'src'));
+replaceDirectory(path.join(workspaceRoot, 'frontends', 'web'), path.join(backendTarget, 'frontends', 'web'));
 replaceDirectory(path.join(workspaceRoot, 'flows'), path.join(backendTarget, 'flows'));
 replaceDirectory(path.join(workspaceRoot, 'vendor', 'archify'), path.join(backendTarget, 'vendor', 'archify'));
 replaceDirectory(path.join(workspaceRoot, '.agents', 'skills'), skillsTarget);

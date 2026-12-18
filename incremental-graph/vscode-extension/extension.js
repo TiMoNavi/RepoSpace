@@ -6,6 +6,7 @@ const { spawn } = require('node:child_process');
 
 let watcher;
 let watcherUrl;
+let frontendUrl;
 let watcherPid;
 let watcherOwner = false;
 let workspaceRoot;
@@ -41,8 +42,19 @@ async function waitForHealth(url, timeout = 15000) {
   throw new Error('Archify watcher did not become ready at ' + url);
 }
 
+function resolveFrontendUrl(health, apiPort, configuredUiPort) {
+  const activeUiPort = Number(health?.uiPort ?? configuredUiPort ?? 0);
+  if (activeUiPort > 0 && activeUiPort !== apiPort) {
+    return 'http://127.0.0.1:' + activeUiPort + '/?api=' + encodeURIComponent('http://127.0.0.1:' + apiPort);
+  }
+  return 'http://127.0.0.1:' + apiPort + '/';
+}
+
 async function startWatcher() {
+  const host = String(setting('host', '127.0.0.1') || '127.0.0.1').trim();
   const port = Number(setting('port', 4173));
+  const uiPort = Number(setting('uiPort', 4174));
+  const syncMode = String(setting('syncMode', 'hybrid') || 'hybrid');
   watcherUrl = 'http://127.0.0.1:' + port;
   const sourceRoot = resolveConfigured(setting('projectRoot', '.'));
   const appRoot = backendRoot();
@@ -56,7 +68,9 @@ async function startWatcher() {
     }
     if (existing.dataRoot && path.resolve(existing.dataRoot).toLowerCase() !== path.resolve(dataRoot).toLowerCase()) throw new Error('Archify 监听器正在使用其他输出目录，请保持 archify.dataRoot 一致。');
     if (existing.flowFile && path.resolve(existing.flowFile).toLowerCase() !== path.resolve(flowFile).toLowerCase()) throw new Error('Archify 监听器正在使用其他流程配置，请保持 archify.flowFile 一致。');
-    return existing.ready ? existing : waitForHealth(watcherUrl);
+    const readyHealth = existing.ready ? existing : await waitForHealth(watcherUrl);
+    frontendUrl = resolveFrontendUrl(readyHealth, port, uiPort);
+    return readyHealth;
   }
   const projectHash = crypto.createHash('sha256').update(path.resolve(sourceRoot).toLowerCase()).digest('hex').slice(0, 24);
   const lockFile = path.join(sourceRoot, '.archify-live', 'locks', projectHash + '.json');
@@ -68,17 +82,21 @@ async function startWatcher() {
       if (lock.port !== port) throw new Error('此项目的 Archify 监听器已使用端口 ' + lock.port + '，请让所有 VS Code 窗口保持相同的 archify.port。');
       if (ownerHealth.dataRoot && path.resolve(ownerHealth.dataRoot).toLowerCase() !== path.resolve(dataRoot).toLowerCase()) throw new Error('其他窗口正在使用不同的 archify.dataRoot，请保持设置一致。');
       if (ownerHealth.flowFile && path.resolve(ownerHealth.flowFile).toLowerCase() !== path.resolve(flowFile).toLowerCase()) throw new Error('其他窗口正在使用不同的 archify.flowFile，请保持设置一致。');
-      return ownerHealth.ready ? ownerHealth : waitForHealth(ownerUrl);
+      const readyHealth = ownerHealth.ready ? ownerHealth : await waitForHealth(ownerUrl);
+      frontendUrl = resolveFrontendUrl(readyHealth, lock.port, uiPort);
+      return readyHealth;
     }
   } catch (error) {
     if (/已使用端口|different archify|不同的 archify/.test(error.message)) throw error;
   }
   const nodePath = setting('nodePath', 'node');
   const views = setting('enabledViews', ['dependency-3d', 'functional-architecture', 'file-tree']);
-  watcher = spawn(nodePath, [
+  const cliArgs = [
     path.join(appRoot, 'src/cli.mjs'), 'watch', '--source', sourceRoot,
-    '--flow', flowFile, '--out', dataRoot, '--port', String(port), '--views', views.join(','),
-  ], { cwd: appRoot, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ARCHIFY_NODE: nodePath } });
+    '--flow', flowFile, '--out', dataRoot, '--host', host, '--port', String(port),
+    '--ui-port', String(uiPort), '--sync-mode', syncMode, '--views', views.join(','),
+  ];
+  watcher = spawn(nodePath, cliArgs, { cwd: appRoot, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ARCHIFY_NODE: nodePath } });
   watcherPid = watcher.pid;
   watcherOwner = true;
   watcher.stderr.on('data', chunk => console.error('[Archify]', chunk.toString().trim()));
@@ -87,6 +105,7 @@ async function startWatcher() {
   });
   const health = await waitForHealth(watcherUrl);
   if (health.pid !== watcherPid) watcherOwner = false;
+  frontendUrl = resolveFrontendUrl(health, port, uiPort);
   return health;
 }
 
@@ -96,10 +115,14 @@ function ensureWatcher() {
 }
 
 function dashboardHtml() {
-  const safeUrl = watcherUrl.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
+  const targetUrl = frontendUrl || (watcherUrl + '/');
+  const targetOrigin = new URL(targetUrl).origin;
+  const apiOrigin = new URL(watcherUrl).origin;
+  const allowedFrames = [...new Set([targetOrigin, apiOrigin])].join(' ');
+  const safeSrc = targetUrl.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
   return '<!doctype html><html><head><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; frame-src '
-    + safeUrl + '; script-src \'unsafe-inline\'; style-src \'unsafe-inline\';"><style>html,body,iframe{width:100%;height:100%;padding:0;margin:0;border:0;overflow:hidden;background:#09111f}</style>'
-    + '</head><body><iframe title="Archify live graphs" src="' + safeUrl + '/"></iframe></body></html>';
+    + allowedFrames + '; connect-src ' + allowedFrames + '; script-src \'unsafe-inline\'; style-src \'unsafe-inline\';"><style>html,body,iframe{width:100%;height:100%;padding:0;margin:0;border:0;overflow:hidden;background:#09111f}</style>'
+    + '</head><body><iframe title="Archify live graphs" src="' + safeSrc + '"></iframe></body></html>';
 }
 
 class ArchifyViewProvider {
@@ -156,34 +179,71 @@ async function installCodexSkills() {
   }
   const appRoot = backendRoot();
   const installedBackend = path.join(workspaceRoot, '.archify-live', 'backend');
-  if (!fs.existsSync(path.join(installedBackend, 'src', 'mcp-server.mjs'))) {
-    fs.mkdirSync(installedBackend, { recursive: true });
-    for (const name of ['src', 'flows']) fs.cpSync(path.join(appRoot, name), path.join(installedBackend, name), { recursive: true });
+  fs.mkdirSync(installedBackend, { recursive: true });
+  for (const name of ['src', 'flows']) fs.cpSync(path.join(appRoot, name), path.join(installedBackend, name), { recursive: true, force: true });
+  if (!fs.existsSync(path.join(installedBackend, 'vendor', 'archify'))) {
     fs.cpSync(path.join(appRoot, 'vendor', 'archify'), path.join(installedBackend, 'vendor', 'archify'), { recursive: true });
   }
+  const sourceRoot = resolveConfigured(setting('projectRoot', '.'));
+  const flowSetting = setting('flowFile', '');
+  const flowFile = flowSetting ? resolveConfigured(flowSetting) : path.join(installedBackend, 'flows', 'unconfigured.json');
+  const dataRoot = resolveConfigured(setting('dataRoot', '.archify-live'));
+  const nodePath = setting('nodePath', 'node');
+  const apiHost = String(setting('host', '127.0.0.1') || '127.0.0.1');
+  const apiPort = String(setting('port', 4173));
+  const uiPort = String(setting('uiPort', 4174));
+  const syncMode = String(setting('syncMode', 'hybrid') || 'hybrid');
+  const views = setting('enabledViews', ['dependency-3d', 'functional-architecture', 'file-tree']).join(',');
+  const mcpEntryScript = path.join(installedBackend, 'src', 'mcp-server.mjs');
+  const mcpEnv = {
+    ARCHIFY_PROJECT_ROOT: sourceRoot,
+    ARCHIFY_FLOW: flowFile,
+    ARCHIFY_OUT: dataRoot,
+    ARCHIFY_HOST: apiHost,
+    ARCHIFY_PORT: apiPort,
+    ARCHIFY_UI_PORT: uiPort,
+    ARCHIFY_SYNC_MODE: syncMode,
+    ARCHIFY_VIEWS: views,
+  };
+
   const configFile = path.join(workspaceRoot, '.codex', 'config.toml');
   fs.mkdirSync(path.dirname(configFile), { recursive: true });
   const configText = fs.existsSync(configFile) ? fs.readFileSync(configFile, 'utf8') : '';
   if (!/^\[mcp_servers\.archify-live\]/m.test(configText)) {
-    const quote = value => JSON.stringify(value.replaceAll('\\', '/'));
-    const sourceRoot = resolveConfigured(setting('projectRoot', '.'));
-    const flowSetting = setting('flowFile', '');
-    const flowFile = flowSetting ? resolveConfigured(flowSetting) : path.join(installedBackend, 'flows', 'unconfigured.json');
-    const dataRoot = resolveConfigured(setting('dataRoot', '.archify-live'));
-    const nodePath = setting('nodePath', 'node');
-    const views = setting('enabledViews', ['dependency-3d', 'functional-architecture', 'file-tree']).join(',');
+    const quote = value => JSON.stringify(String(value).replaceAll('\\', '/'));
+    const envPairs = Object.entries(mcpEnv).map(([k, v]) => k + ' = ' + quote(v)).join(', ');
     const block = [
       '[mcp_servers.archify-live]',
       'command = ' + quote(nodePath),
-      'args = [' + quote(path.join(installedBackend, 'src', 'mcp-server.mjs')) + ']',
-      'env = { ARCHIFY_PROJECT_ROOT = ' + quote(sourceRoot) + ', ARCHIFY_FLOW = ' + quote(flowFile) + ', ARCHIFY_OUT = ' + quote(dataRoot) + ', ARCHIFY_PORT = ' + quote(String(setting('port', 4173))) + ', ARCHIFY_VIEWS = ' + quote(views) + ' }',
+      'args = [' + quote(mcpEntryScript) + ']',
+      'env = { ' + envPairs + ' }',
       '',
     ].join('\n');
     fs.writeFileSync(configFile, configText + (configText.endsWith('\n') || !configText ? '' : '\n\n') + block, 'utf8');
   }
+
+  const vscodeMcpFile = path.join(workspaceRoot, '.vscode', 'mcp.json');
+  fs.mkdirSync(path.dirname(vscodeMcpFile), { recursive: true });
+  let vscodeMcp = { servers: {} };
+  if (fs.existsSync(vscodeMcpFile)) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(vscodeMcpFile, 'utf8'));
+      if (parsed && typeof parsed === 'object') vscodeMcp = { ...parsed, servers: { ...(parsed.servers || {}) } };
+    } catch { /* Keep clean fallback if invalid */ }
+  }
+  if (!vscodeMcp.servers['archify-live']) {
+    vscodeMcp.servers['archify-live'] = {
+      type: 'stdio',
+      command: nodePath,
+      args: [mcpEntryScript],
+      env: mcpEnv,
+    };
+    fs.writeFileSync(vscodeMcpFile, JSON.stringify(vscodeMcp, null, 2) + '\n', 'utf8');
+  }
+
   vscode.window.showInformationMessage(installed.length
-    ? '已安装 Codex Skills 并配置本工作区 MCP：' + installed.join('、')
-    : 'Archify Skills 已存在，未覆盖现有文件；检查了本工作区 MCP 配置');
+    ? '已安装 Archify Skills，并同步配置 VS Code (.vscode/mcp.json) 与 Codex (.codex/config.toml) 工作区共享 MCP：' + installed.join('、')
+    : 'Archify Skills 已存在，已更新后端运行包并同步检查 .vscode/mcp.json 与 .codex/config.toml');
 }
 
 function activate(context) {

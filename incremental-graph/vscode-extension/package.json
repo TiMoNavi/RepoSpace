@@ -14,7 +14,7 @@
     "commands": [
       { "command": "archify.openLiveGraphs", "title": "Archify: Open Live Graphs" },
       { "command": "archify.stopSharedWatcher", "title": "Archify: Stop Shared Watcher" },
-      { "command": "archify.installCodexSkills", "title": "Archify: Install Codex Skills and MCP" }
+      { "command": "archify.installCodexSkills", "title": "Archify: Install Skills and Workspace MCP (VS Code & Codex)" }
     ],
     "viewsContainers": {
       "activitybar": [{ "id": "archify", "title": "Archify", "icon": "resources/archify.svg" }]
@@ -26,7 +26,10 @@
         "archify.projectRoot": { "type": "string", "default": ".", "description": "被监听的代码目录，相对于工作区或使用绝对路径。" },
         "archify.flowFile": { "type": "string", "default": "", "description": "可选的默认局部时序图配置路径。留空时显示待配置提示，局部追踪图由 Archify Skill 与 MCP 创建。" },
         "archify.dataRoot": { "type": "string", "default": ".archify-live", "description": "索引和生成图表的输出目录，相对于工作区。" },
-        "archify.port": { "type": "integer", "default": 4173, "minimum": 1024, "maximum": 65535, "description": "共享本地服务端口。同一代码目录和端口只运行一个服务。" },
+        "archify.host": { "type": "string", "default": "127.0.0.1", "description": "后端数据与 SSE 服务监听地址。设为 0.0.0.0 时允许局域网设备（如 PICO 头显）通过网络端口直连后端 API。" },
+        "archify.port": { "type": "integer", "default": 4173, "minimum": 1024, "maximum": 65535, "description": "后端 API / 数据 / SSE 服务端口。同一代码目录只运行一个共享后端。" },
+        "archify.uiPort": { "type": "integer", "default": 4174, "minimum": 0, "maximum": 65535, "description": "独立前端 UI 服务端口（与后端通过网络端口解耦通信；设为 0 时复用后端端口提供页面）。" },
+        "archify.syncMode": { "type": "string", "default": "hybrid", "enum": ["hybrid", "turn", "save"], "description": "同步触发策略：hybrid（AI 对话进行中按每轮对话原子同步，平时保存即同步）、turn（仅在 AI 对话轮次提交或手动刷新时同步）、save（每次文件保存防抖同步）。" },
         "archify.nodePath": { "type": "string", "default": "node", "description": "Node.js 可执行文件名或绝对路径。VS Code 扩展需要使用系统 Node.js。" },
         "archify.enabledViews": { "type": "array", "default": ["dependency-3d", "functional-architecture", "file-tree"], "items": { "type": "string", "enum": ["dependency-3d", "functional-architecture", "file-tree", "local-sequence"] }, "minItems": 1, "description": "首次创建索引时持续生成的内置视图。局部流程可以通过 Archify Skill 单独创建。" }
       }

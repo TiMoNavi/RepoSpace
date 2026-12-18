@@ -1,0 +1,535 @@
+{
+  "schema_version": 1,
+  "diagram_type": "celesketch-3d",
+  "meta": {
+    "title": "空间架构工作台 3D (Celesketch)",
+    "projectName": "archify",
+    "componentCount": 27,
+    "connectionCount": 12
+  },
+  "document": {
+    "formatVersion": 1,
+    "name": "archify",
+    "theme": "celesketch",
+    "components": [
+      {
+        "id": "feature-9005c8dcfe85",
+        "parent": null,
+        "type": "desktop-app",
+        "name": "命令入口",
+        "color": "theme-1",
+        "position": [
+          -2,
+          1,
+          -2
+        ]
+      },
+      {
+        "id": "feature-47301e8ef731",
+        "parent": null,
+        "type": "client",
+        "name": "图表渲染",
+        "color": "theme-1",
+        "position": [
+          0,
+          1,
+          -2
+        ]
+      },
+      {
+        "id": "feature-3110003a15f1",
+        "parent": null,
+        "type": "client",
+        "name": "解说与演示",
+        "color": "theme-1",
+        "position": [
+          2,
+          1,
+          -2
+        ]
+      },
+      {
+        "id": "feature-c29939d99d54",
+        "parent": null,
+        "type": "cluster",
+        "name": "代码分析",
+        "color": "theme-2",
+        "position": [
+          -1,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "feature-cc3d0e22cd41",
+        "parent": null,
+        "type": "server",
+        "name": "工具与迁移",
+        "color": "theme-2",
+        "position": [
+          1,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "mod_bin",
+        "parent": "feature-9005c8dcfe85",
+        "type": "desktop-app",
+        "name": "bin",
+        "color": "theme-1",
+        "position": [
+          -1,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "mod_bin_cli",
+        "parent": "feature-9005c8dcfe85",
+        "type": "desktop-app",
+        "name": "bin/cli",
+        "color": "theme-1",
+        "position": [
+          1,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "mod_modules_code-analysis",
+        "parent": "feature-c29939d99d54",
+        "type": "cluster",
+        "name": "modules/code-analysis",
+        "color": "theme-2",
+        "position": [
+          -1,
+          0,
+          -1
+        ]
+      },
+      {
+        "id": "mod_pr",
+        "parent": "feature-c29939d99d54",
+        "type": "git",
+        "name": "pr",
+        "color": "theme-4",
+        "position": [
+          1,
+          0,
+          -1
+        ]
+      },
+      {
+        "id": "mod_delta",
+        "parent": "feature-c29939d99d54",
+        "type": "git",
+        "name": "delta",
+        "color": "theme-4",
+        "position": [
+          -1,
+          0,
+          1
+        ]
+      },
+      {
+        "id": "mod_explainer",
+        "parent": "feature-3110003a15f1",
+        "type": "client",
+        "name": "explainer",
+        "color": "theme-1",
+        "position": [
+          -1,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "mod_story",
+        "parent": "feature-3110003a15f1",
+        "type": "client",
+        "name": "story",
+        "color": "theme-1",
+        "position": [
+          1,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "mod_scripts",
+        "parent": "feature-cc3d0e22cd41",
+        "type": "compute",
+        "name": "scripts",
+        "color": "theme-3",
+        "position": [
+          -1,
+          0,
+          -1
+        ]
+      },
+      {
+        "id": "mod_migrations",
+        "parent": "feature-cc3d0e22cd41",
+        "type": "sql-database",
+        "name": "migrations",
+        "color": "theme-3",
+        "position": [
+          1,
+          0,
+          -1
+        ]
+      },
+      {
+        "id": "mod_recipes",
+        "parent": "feature-cc3d0e22cd41",
+        "type": "compute",
+        "name": "recipes",
+        "color": "theme-3",
+        "position": [
+          -1,
+          0,
+          1
+        ]
+      },
+      {
+        "id": "mod_renderers_shared",
+        "parent": "feature-47301e8ef731",
+        "type": "client",
+        "name": "renderers/shared",
+        "color": "theme-1",
+        "position": [
+          -3,
+          0,
+          -2
+        ]
+      },
+      {
+        "id": "mod_renderers_architecture",
+        "parent": "feature-47301e8ef731",
+        "type": "client",
+        "name": "renderers/architecture",
+        "color": "theme-1",
+        "position": [
+          -1,
+          0,
+          -2
+        ]
+      },
+      {
+        "id": "mod_renderers_workflow",
+        "parent": "feature-47301e8ef731",
+        "type": "client",
+        "name": "renderers/workflow",
+        "color": "theme-1",
+        "position": [
+          1,
+          0,
+          -2
+        ]
+      },
+      {
+        "id": "mod_renderers_erd",
+        "parent": "feature-47301e8ef731",
+        "type": "client",
+        "name": "renderers/erd",
+        "color": "theme-1",
+        "position": [
+          3,
+          0,
+          -2
+        ]
+      },
+      {
+        "id": "mod_renderers_dataflow",
+        "parent": "feature-47301e8ef731",
+        "type": "client",
+        "name": "renderers/dataflow",
+        "color": "theme-1",
+        "position": [
+          -3,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "mod_renderers_class",
+        "parent": "feature-47301e8ef731",
+        "type": "client",
+        "name": "renderers/class",
+        "color": "theme-1",
+        "position": [
+          -1,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "mod_renderers_explainer",
+        "parent": "feature-47301e8ef731",
+        "type": "client",
+        "name": "renderers/explainer",
+        "color": "theme-1",
+        "position": [
+          1,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "mod_renderers_sequence",
+        "parent": "feature-47301e8ef731",
+        "type": "client",
+        "name": "renderers/sequence",
+        "color": "theme-1",
+        "position": [
+          3,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "mod_renderers_lifecycle",
+        "parent": "feature-47301e8ef731",
+        "type": "client",
+        "name": "renderers/lifecycle",
+        "color": "theme-1",
+        "position": [
+          -3,
+          0,
+          2
+        ]
+      },
+      {
+        "id": "mod_renderers_timeline",
+        "parent": "feature-47301e8ef731",
+        "type": "client",
+        "name": "renderers/timeline",
+        "color": "theme-1",
+        "position": [
+          -1,
+          0,
+          2
+        ]
+      },
+      {
+        "id": "mod_renderers_tree",
+        "parent": "feature-47301e8ef731",
+        "type": "client",
+        "name": "renderers/tree",
+        "color": "theme-1",
+        "position": [
+          1,
+          0,
+          2
+        ]
+      },
+      {
+        "id": "mod_renderers_waterfall",
+        "parent": "feature-47301e8ef731",
+        "type": "client",
+        "name": "renderers/waterfall",
+        "color": "theme-1",
+        "position": [
+          3,
+          0,
+          2
+        ]
+      }
+    ],
+    "connections": [
+      {
+        "id": "edge-7f868e1f124a",
+        "name": "20 次导入",
+        "direction": "forward",
+        "from": {
+          "componentId": "feature-c29939d99d54"
+        },
+        "to": {
+          "componentId": "feature-47301e8ef731"
+        },
+        "traffic": {
+          "thickness": "high",
+          "frequency": "high",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "edge-f9c6670598bd",
+        "name": "5 次导入",
+        "direction": "forward",
+        "from": {
+          "componentId": "feature-9005c8dcfe85"
+        },
+        "to": {
+          "componentId": "feature-c29939d99d54"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "medium",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "edge-d1840e2ef9a8",
+        "name": "46 次导入",
+        "direction": "forward",
+        "from": {
+          "componentId": "feature-9005c8dcfe85"
+        },
+        "to": {
+          "componentId": "feature-47301e8ef731"
+        },
+        "traffic": {
+          "thickness": "high",
+          "frequency": "high",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "edge-74147483985d",
+        "name": "3 次导入",
+        "direction": "forward",
+        "from": {
+          "componentId": "feature-9005c8dcfe85"
+        },
+        "to": {
+          "componentId": "feature-cc3d0e22cd41"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "edge-f400d5d0e767",
+        "name": "18 次导入",
+        "direction": "forward",
+        "from": {
+          "componentId": "feature-9005c8dcfe85"
+        },
+        "to": {
+          "componentId": "feature-3110003a15f1"
+        },
+        "traffic": {
+          "thickness": "medium",
+          "frequency": "high",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "edge-b12581f0ea20",
+        "name": "5 次导入",
+        "direction": "forward",
+        "from": {
+          "componentId": "feature-47301e8ef731"
+        },
+        "to": {
+          "componentId": "feature-cc3d0e22cd41"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "medium",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "edge-d030d985bfd0",
+        "name": "3 次导入",
+        "direction": "forward",
+        "from": {
+          "componentId": "feature-47301e8ef731"
+        },
+        "to": {
+          "componentId": "feature-3110003a15f1"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "edge-bcb5c6aeacf8",
+        "name": "13 次导入",
+        "direction": "forward",
+        "from": {
+          "componentId": "feature-cc3d0e22cd41"
+        },
+        "to": {
+          "componentId": "feature-47301e8ef731"
+        },
+        "traffic": {
+          "thickness": "medium",
+          "frequency": "medium",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "edge-ef3d590f5011",
+        "name": "1 次导入",
+        "direction": "forward",
+        "from": {
+          "componentId": "feature-cc3d0e22cd41"
+        },
+        "to": {
+          "componentId": "feature-3110003a15f1"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "edge-dbd5b1545d2b",
+        "name": "2 次导入",
+        "direction": "forward",
+        "from": {
+          "componentId": "feature-3110003a15f1"
+        },
+        "to": {
+          "componentId": "feature-9005c8dcfe85"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "edge-a75ca76632c8",
+        "name": "34 次导入",
+        "direction": "forward",
+        "from": {
+          "componentId": "feature-3110003a15f1"
+        },
+        "to": {
+          "componentId": "feature-47301e8ef731"
+        },
+        "traffic": {
+          "thickness": "high",
+          "frequency": "high",
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "edge-7ed378312ca2",
+        "name": "1 次导入",
+        "direction": "forward",
+        "from": {
+          "componentId": "feature-3110003a15f1"
+        },
+        "to": {
+          "componentId": "feature-cc3d0e22cd41"
+        },
+        "traffic": {
+          "thickness": "low",
+          "frequency": "low",
+          "speed": "medium"
+        }
+      }
+    ]
+  }
+}

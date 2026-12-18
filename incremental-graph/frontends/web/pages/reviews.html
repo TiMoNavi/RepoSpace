@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Archify 业务线复核与蓝图核对</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#09111f;--panel:#101c2e;--line:#25334a;--muted:#a8bad2;--blue:#69a8ff;--green:#55d6a1;--amber:#f5b963;--red:#f07878}
+body{margin:0;background:var(--bg);color:#e8effa;font:14px/1.6 system-ui,sans-serif}
+header{padding:18px 26px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.head-left,.head-links{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:20px;margin:0}
+a{color:#9cc5ff;text-decoration:none}
+a.btn,button.btn{background:#152239;color:#dbe8fa;border:1px solid #344763;border-radius:9px;padding:7px 12px;cursor:pointer;font-size:13px}
+a.btn:hover,button.btn:hover{background:#213a5e;border-color:#5b94e6}
+.api-badge{display:inline-flex;align-items:center;gap:6px;background:#13253e;color:#9cc5ff;border:1px solid #2e4b73;border-radius:999px;padding:3px 10px;font-size:12px}
+main{max-width:1180px;margin:22px auto;padding:0 20px 36px;display:grid;gap:20px}
+section.panel,article{background:var(--panel);border:1px solid #30415b;border-radius:12px;padding:18px 20px}
+h2{font-size:17px;margin:0 0 8px}
+h3{font-size:15px;margin:0 0 6px}
+.muted{color:var(--muted)}
+.files{padding-left:20px;margin:10px 0}
+.files li{margin:7px 0;overflow-wrap:anywhere}
+.confirm{background:#2459a8;color:#fff;border:1px solid #5591ef;border-radius:8px;padding:10px 14px;cursor:pointer;font-size:14px}
+.confirm:hover{background:#326dc4}
+.confirm:disabled{opacity:.55;cursor:default}
+.empty{padding:22px;background:#101c2e;border:1px solid #30415b;border-radius:12px;color:var(--muted)}
+.grid-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-top:12px}
+.bp-card{background:#0c1626;border:1px solid #2a3c57;border-radius:10px;padding:14px}
+.bp-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.bar-track{height:8px;background:#1a2940;border-radius:999px;overflow:hidden;margin:10px 0}
+.bar-fill{height:100%;background:linear-gradient(90deg,#3b82f6,#55d6a1);border-radius:999px}
+.pills{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;background:#172740;color:#bfd5f5;border:1px solid #2d4262}
+.pill.ok{color:#8be9c1;border-color:#265b49;background:#102a25}
+.pill.warn{color:#ffd28e;border-color:#664d25;background:#2a2113}
+.pill.miss{color:#ffb0b0;border-color:#632e35;background:#2b151a}
+.module-tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.module-tag{background:#16243b;border:1px solid #2c405e;border-radius:7px;padding:3px 9px;font-family:ui-monospace,Consolas,monospace;font-size:12px;color:#cfe0f7}
+</style>
+</head>
+<body>
+<header>
+  <div class="head-left">
+    <h1>业务线语义复核</h1>
+    <span id="api-badge" class="api-badge" hidden></span>
+  </div>
+  <div class="head-links">
+    <a id="nav-dashboard" class="btn" href="/">返回图表</a>
+    <a id="nav-history" class="btn" href="/history">历史变化</a>
+    <a id="nav-replay" class="btn" href="/replay">图表回放</a>
+    <button id="refresh-btn" class="btn" type="button">刷新数据</button>
+  </div>
+</header>
+<main>
+  <section class="panel" aria-label="待复核业务线">
+    <h2>待确认的追踪业务线</h2>
+    <p id="summary" class="muted">正在读取复核队列…</p>
+    <div id="reviews"></div>
+  </section>
+
+  <section class="panel" id="blueprint-panel" aria-label="理想蓝图对照摘要">
+    <h2>理想蓝图实现对照</h2>
+    <p id="blueprint-summary" class="muted">正在读取规划蓝图对照状态…</p>
+    <div id="blueprints" class="grid-cards"></div>
+  </section>
+
+  <section class="panel" id="coverage-panel" aria-label="未归类功能模块">
+    <h2>未归类源码模块</h2>
+    <p id="coverage-summary" class="muted">正在检查功能架构覆盖率…</p>
+    <div id="unclassified" class="module-tags"></div>
+  </section>
+</main>
+<script src="/connection/archify-client.js"></script>
+<script>
+const client = window.ArchifyClient;
+const { params, apiBase: API_BASE, apiUrl, withApi } = client;
+
+const summary = document.querySelector('#summary');
+const list = document.querySelector('#reviews');
+const blueprintSummary = document.querySelector('#blueprint-summary');
+const blueprintsBox = document.querySelector('#blueprints');
+const coverageSummary = document.querySelector('#coverage-summary');
+const unclassifiedBox = document.querySelector('#unclassified');
+const apiBadge = document.querySelector('#api-badge');
+
+document.querySelector('#nav-dashboard').href = withApi('/');
+document.querySelector('#nav-history').href = withApi('/history');
+document.querySelector('#nav-replay').href = withApi('/replay');
+if (API_BASE) {
+  apiBadge.hidden = false;
+  apiBadge.textContent = '后端端口 ' + API_BASE;
+}
+
+function make(tag, text, className = '') {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+function asList(val) {
+  return Array.isArray(val) ? val : [];
+}
+
+function countOf(val) {
+  if (typeof val === 'number') return val;
+  if (Array.isArray(val)) return val.length;
+  return 0;
+}
+
+function renderCoverage(featureCoverage, unplannedLiveModules = []) {
+  unclassifiedBox.replaceChildren();
+  const unclassified = asList(featureCoverage?.unclassifiedModules);
+  const totalModules = featureCoverage?.moduleCount ?? unclassified.length;
+  const unclassifiedCount = featureCoverage?.unclassifiedModuleCount ?? unclassified.length;
+  const merged = [...new Set([...unclassified, ...asList(unplannedLiveModules).map(m => typeof m === 'string' ? m : (m?.id || m?.module || m?.path || '')).filter(Boolean)])];
+  if (!unclassifiedCount && !merged.length) {
+    coverageSummary.textContent = '全部 ' + totalModules + ' 个源码模块均已匹配功能归类规则。';
+    return;
+  }
+  coverageSummary.textContent = '共有 ' + unclassifiedCount + ' / ' + totalModules + ' 个目录尚未匹配已配置的功能规则，可让 Archify Skill 按源码证据提出分类建议。';
+  for (const mod of merged) {
+    unclassifiedBox.append(make('span', mod, 'module-tag'));
+  }
+  if (featureCoverage?.truncatedModules) {
+    unclassifiedBox.append(make('span', '+' + featureCoverage.truncatedModules + ' 个未展开', 'module-tag'));
+  }
+}
+
+function renderBlueprints(alignment) {
+  blueprintsBox.replaceChildren();
+  if (!alignment) {
+    blueprintSummary.textContent = '当前后端未启用蓝图对照接口或尚无规划蓝图（mode: plan）。';
+    return;
+  }
+  const plans = asList(alignment.blueprints || alignment.plans || alignment.diagrams);
+  if (!plans.length) {
+    blueprintSummary.textContent = '当前还没有发布规划态蓝图（mode: plan）。可通过 MCP 发布理想架构蓝图以跟踪落地进度。';
+    return;
+  }
+  blueprintSummary.textContent = '共跟踪 ' + plans.length + ' 张规划蓝图，实时对比理想设计与已落地代码结构。';
+  for (const plan of plans) {
+    const card = make('div', undefined, 'bp-card');
+    const head = make('div', undefined, 'bp-head');
+    const rawId = String(plan.id || '').replace(/^custom:/, '');
+    const viewId = 'custom:' + rawId;
+    const ratioRaw = typeof plan.coverageRatio === 'number'
+      ? plan.coverageRatio
+      : (typeof plan.summary?.coverageRatio === 'number' ? plan.summary.coverageRatio : 0);
+    const pct = Math.max(0, Math.min(100, Math.round(ratioRaw <= 1 ? ratioRaw * 100 : ratioRaw)));
+    head.append(make('h3', (plan.title || rawId || '规划蓝图') + ' · ' + pct + '%'));
+    if (rawId) {
+      const jump = make('a', '查看蓝图', 'btn');
+      jump.href = withApi('/?view=' + encodeURIComponent(viewId));
+      head.append(jump);
+    }
+    card.append(head);
+
+    const track = make('div', undefined, 'bar-track');
+    const fill = make('div', undefined, 'bar-fill');
+    fill.style.width = pct + '%';
+    track.append(fill);
+    card.append(track);
+
+    const implCount = countOf(plan.implemented ?? plan.items?.implemented ?? plan.summary?.implementedCount);
+    const partialCount = countOf(plan.partial ?? plan.items?.partial ?? plan.summary?.partialCount);
+    const plannedCount = countOf(plan.planned ?? plan.missing ?? plan.items?.planned ?? plan.summary?.plannedCount);
+    const verifiedConn = countOf(plan.verifiedConnections ?? plan.connections?.verified ?? plan.summary?.verifiedConnections);
+    const missingConn = countOf(plan.missingConnections ?? plan.connections?.missing ?? plan.summary?.missingConnections);
+
+    const pills = make('div', undefined, 'pills');
+    pills.append(make('span', '已实现 ' + implCount, 'pill ok'));
+    pills.append(make('span', '部分实现 ' + partialCount, 'pill warn'));
+    pills.append(make('span', '待实现 ' + plannedCount, 'pill miss'));
+    if (verifiedConn || missingConn) {
+      pills.append(make('span', '已验证连接 ' + verifiedConn, 'pill ok'));
+      pills.append(make('span', '缺失连接 ' + missingConn, 'pill miss'));
+    }
+    card.append(pills);
+    blueprintsBox.append(card);
+  }
+}
+
+async function loadBlueprints() {
+  try {
+    const res = await fetch(apiUrl('/api/blueprints/alignment'), { cache: 'no-store' });
+    if (!res.ok) {
+      renderBlueprints(null);
+      return [];
+    }
+    const data = await res.json();
+    renderBlueprints(data);
+    return asList(data.unplannedLiveModules || data.unplannedModules);
+  } catch {
+    renderBlueprints(null);
+    return [];
+  }
+}
+
+async function refresh() {
+  const [reviewRes, unplannedLive] = await Promise.all([
+    fetch(apiUrl('/api/reviews'), { cache: 'no-store' }),
+    loadBlueprints(),
+  ]);
+  const payload = await reviewRes.json();
+  if (!reviewRes.ok) throw new Error(payload.error || '读取复核列表失败');
+
+  const reviews = asList(payload.reviews);
+  summary.textContent = payload.total
+    ? '有 ' + payload.total + ' 条已追踪业务线需要复核。代码事实由索引确定，业务含义仍需你核对。'
+    : '目前没有待复核的业务线。按钮仅在源码结构变动触发复核时用于确认：「我已检查并完成这条复核」。';
+
+  list.replaceChildren();
+  for (const item of reviews) {
+    const card = document.createElement('article');
+    const top = make('div', undefined, 'bp-head');
+    top.append(make('h2', item.title || item.id));
+    const openLink = make('a', '在主视图打开图表', 'btn');
+    openLink.href = withApi('/?view=' + encodeURIComponent('custom:' + item.id));
+    top.append(openLink);
+    card.append(top);
+
+    card.append(make('p', '图表 ID ' + item.id + ' · 变更 ' + item.review.changeId + ' · ' + item.review.detectedAt, 'muted'));
+    const files = document.createElement('ul');
+    files.className = 'files';
+    for (const file of asList(item.review?.files)) {
+      const added = (file.functionsAdded?.names || []).join(', ') || '无';
+      const removed = (file.functionsRemoved?.names || []).join(', ') || '无';
+      const modified = (file.functionsModified?.names || []).join(', ') || '无';
+      const imports = [...(file.importsAdded || []), ...(file.importsRemoved || [])].join(', ') || '无';
+      files.append(make('li', file.path + '（' + file.kind + '），新增函数 ' + added + '，删除函数 ' + removed + '，修改函数 ' + modified + '，导入变化 ' + imports + (file.parseIncomplete ? '，语法解析不完整' : '')));
+    }
+    card.append(files);
+    card.append(make('p', '请先查看相关源码，并检查 AI 提出的图表修改。按钮只记录你已完成复核，不会替你改写流程内容。', 'muted'));
+    const button = make('button', '我已检查并完成这条复核', 'confirm');
+    button.onclick = async () => {
+      if (!window.confirm('确认已检查源码证据和业务含义？如果流程图需要修改，请先完成修改后再确认。')) return;
+      button.disabled = true;
+      try {
+        const result = await fetch(apiUrl('/api/reviews/' + encodeURIComponent(item.id) + '/confirm'), {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ changeId: item.review.changeId, expectedDigest: item.digest }),
+        });
+        const value = await result.json();
+        if (!result.ok) throw new Error(value.error || '确认失败');
+        await refresh();
+      } catch (error) {
+        summary.textContent = error.message;
+        button.disabled = false;
+      }
+    };
+    card.append(button);
+    list.append(card);
+  }
+
+  if (!payload.total) {
+    list.append(make('div', '当前所有已追踪业务线均处于最新已复核状态。', 'empty'));
+  }
+
+  renderCoverage(payload.featureCoverage, unplannedLive);
+}
+
+document.querySelector('#refresh-btn').onclick = () => refresh().catch(error => { summary.textContent = error.message; });
+refresh().catch(error => { summary.textContent = error.message; });
+setInterval(() => refresh().catch(() => {}), 10000);
+</script>
+</body>
+</html>

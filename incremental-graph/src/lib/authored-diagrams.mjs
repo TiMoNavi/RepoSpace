@@ -5,6 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { createHash } from 'node:crypto';
 import { buildSequenceDiagram } from './source-index.mjs';
+import { compareBlueprintWithCode, extractAndStripBlueprintMetadata } from './blueprint-alignment.mjs';
 
 const APP_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const AUTHORED_TYPES = new Set([
@@ -122,16 +123,29 @@ export class AuthoredDiagrams {
 
   htmlPath(id) { return path.join(this.root, 'views', 'custom-' + id + '.html'); }
   jsonPath(id) { return path.join(this.root, 'authored', id + '.json'); }
+  blueprintPath(id) { return path.join(this.root, 'authored', id + '.blueprint.json'); }
 
-  publish(id, diagram, visible = true, mode = 'snapshot', expectedDigest = undefined) {
-    return this.enqueue(() => this.save(id, diagram, visible, mode, null, expectedDigest, { source: 'authored-diagram' }));
+  async readBlueprintBindings(id) {
+    try {
+      const raw = JSON.parse(await fs.promises.readFile(this.blueprintPath(id), 'utf8'));
+      return raw?.bindings && typeof raw.bindings === 'object' ? raw.bindings : null;
+    } catch (error) {
+      if (error.code === 'ENOENT' || error instanceof SyntaxError) return null;
+      throw error;
+    }
   }
 
-  publishTracked(id, flow, graph, visible = true, expectedDigest = undefined) {
+  publish(id, diagram, visible = true, mode = 'snapshot', expectedDigest = undefined, options = {}) {
+    const historyContext = { source: 'authored-diagram', ...(options?.historyContext || {}) };
+    return this.enqueue(() => this.save(id, diagram, visible, mode, null, expectedDigest, historyContext, options?.bindings ?? null));
+  }
+
+  publishTracked(id, flow, graph, visible = true, expectedDigest = undefined, options = {}) {
+    const historyContext = { source: 'tracked-flow', ...(options?.historyContext || {}) };
     return this.enqueue(async () => {
       if (!slugPattern.test(id)) throw new Error('Diagram id must be a lowercase slug with letters, numbers, and hyphens');
       const compiled = this.compileFlow(flow, graph);
-      return this.save(id, compiled.diagram, visible, 'tracked', { flow, scope: compiled.scope }, expectedDigest, { source: 'tracked-flow' });
+      return this.save(id, compiled.diagram, visible, 'tracked', { flow, scope: compiled.scope }, expectedDigest, historyContext);
     });
   }
 
@@ -147,22 +161,37 @@ export class AuthoredDiagrams {
     return { diagram, scope };
   }
 
-  async save(id, diagram, visible = true, mode = 'snapshot', tracking = null, expectedDigest = undefined, historyContext = {}) {
+  async save(id, diagram, visible = true, mode = 'snapshot', tracking = null, expectedDigest = undefined, historyContext = {}, explicitBindings = null) {
     if (!slugPattern.test(id)) throw new Error('Diagram id must be a lowercase slug with letters, numbers, and hyphens');
     if (!diagram || !AUTHORED_TYPES.has(diagram.diagram_type)) throw new Error('Unsupported Archify diagram type');
     if (!diagram.meta || typeof diagram.meta.title !== 'string' || !diagram.meta.title.trim()) throw new Error('Diagram meta.title is required');
     if (!['snapshot', 'plan', 'tracked'].includes(mode)) throw new Error('Diagram mode must be snapshot, plan, or tracked');
     if (!fs.existsSync(rendererPath(diagram.diagram_type))) throw new Error('Archify renderer is not available for this type');
+
+    const extracted = extractAndStripBlueprintMetadata(diagram, explicitBindings);
+    let cleanDiagram = extracted.cleanDiagram;
     if (mode === 'plan') {
-      const subtitle = diagram.meta.subtitle || '';
-      diagram = { ...diagram, meta: { ...diagram.meta, subtitle: ['规划图 · 尚未实现', subtitle].filter(Boolean).join(' · ') } };
+      const subtitle = cleanDiagram.meta.subtitle || '';
+      const nextSubtitle = subtitle.startsWith('规划图 · 尚未实现')
+        ? subtitle
+        : ['规划图 · 尚未实现', subtitle].filter(Boolean).join(' · ');
+      cleanDiagram = { ...cleanDiagram, meta: { ...cleanDiagram.meta, subtitle: nextSubtitle } };
     }
-    const finalDiagram = { ...diagram, meta: { ...diagram.meta, output: 'custom-' + id + '.html' } };
-    const contentDigest = digest(stable(finalDiagram));
+    const finalDiagram = { ...cleanDiagram, meta: { ...cleanDiagram.meta, output: 'custom-' + id + '.html' } };
     const registry = await this.registry();
     const old = registry.diagrams.find(item => item.id === id);
     if (old && expectedDigest === undefined) throw new Error('Diagram already exists. Read its current digest and pass expectedDigest to avoid overwriting another AI window\'s changes.');
     if (old && old.digest !== expectedDigest) throw new Error('Diagram changed since it was read. Current digest is ' + old.digest + '. Read the current diagram before updating it.');
+
+    let bindings = extracted.bindings;
+    if (mode === 'plan' && !bindings && explicitBindings === null && old?.mode === 'plan') {
+      bindings = old.bindings || await this.readBlueprintBindings(id);
+    }
+    if (mode !== 'plan') bindings = null;
+
+    const contentDigest = bindings
+      ? digest(stable({ diagram: finalDiagram, bindings }))
+      : digest(stable(finalDiagram));
     const flowDigest = tracking ? digest(stable(tracking.flow)) : null;
     if (old?.digest === contentDigest && old?.mode === mode
       && (!tracking || old.flowDigest === flowDigest && digest(stable(old.scope || [])) === digest(stable(tracking.scope)))) {
@@ -204,6 +233,7 @@ export class AuthoredDiagrams {
         digest: contentDigest,
         ...(tracking ? { scope: [...tracking.scope].sort(), flowDigest } : {}),
         ...(mode === 'tracked' && old?.review ? { review: old.review } : {}),
+        ...(bindings ? { blueprintFile: id + '.blueprint.json', bindings } : {}),
         updatedAt: new Date().toISOString(),
       };
       registry.diagrams = [...registry.diagrams.filter(item => item.id !== id), entry].sort((a, b) => a.id.localeCompare(b.id));
@@ -211,15 +241,22 @@ export class AuthoredDiagrams {
       atomicWrite(this.htmlPath(id), htmlText);
       if (tracking) atomicWrite(this.flowPath(id), stable(tracking.flow));
       else fs.rmSync(this.flowPath(id), { force: true });
+      if (bindings) atomicWrite(this.blueprintPath(id), stable({ id, updatedAt: entry.updatedAt, bindings }));
+      else fs.rmSync(this.blueprintPath(id), { force: true });
       atomicWrite(this.registryFile, stable(registry));
       if (this.history) {
         try {
+          const turn = historyContext.turn || null;
+          const shouldPin = Boolean(historyContext.pinned || (mode === 'plan' && !old));
           this.history.record({
             changeId: historyContext.changeId || null,
             sequence: historyContext.sequence ?? null,
             at: historyContext.at || new Date().toISOString(),
             source: historyContext.source || 'authored-diagram',
             files: historyContext.files || [],
+            pinned: shouldPin,
+            turn,
+            mergeByTurn: Boolean(turn?.turnId),
             diagrams: [{ id: 'custom-' + id, title: entry.title, type: entry.type, before: previousDiagram, after: finalDiagram }],
           });
         } catch (error) { console.error(`Diagram history write failed for ${id}: ${error.stack || error}`); }
@@ -233,11 +270,12 @@ export class AuthoredDiagrams {
 
   flowPath(id) { return path.join(this.root, 'authored', id + '.flow.json'); }
 
-  refreshTracked(graph, affected, changeSet = null) {
+  refreshTracked(graph, affected, changeSet = null, options = {}) {
     return this.enqueue(async () => {
       const registry = await this.registry();
       const changed = [];
       const failures = [];
+      const turn = options?.turn || changeSet?.turn || null;
       for (const entry of registry.diagrams.filter(item => item.mode === 'tracked')) {
         try {
           const flow = JSON.parse(await fs.promises.readFile(this.flowPath(entry.id), 'utf8'));
@@ -249,6 +287,7 @@ export class AuthoredDiagrams {
             changeId: changeSet?.id || null,
             sequence: changeSet?.sequence ?? null,
             at: changeSet?.at,
+            turn,
             files: (changeSet?.files || []).filter(item => scope.has(item.path)).map(item => item.path),
           });
           if (!result.unchanged) changed.push(result.diagram);
@@ -309,10 +348,55 @@ export class AuthoredDiagrams {
     });
   }
 
+  async listPlans() {
+    const items = await this.list();
+    const plans = [];
+    for (const item of items) {
+      if (item.mode !== 'plan') continue;
+      const bindings = item.bindings || await this.readBlueprintBindings(item.id);
+      plans.push(bindings ? { ...item, bindings } : item);
+    }
+    return plans;
+  }
+
+  comparePlan(id, graph, treeFiles = []) {
+    return this.enqueue(async () => {
+      if (!slugPattern.test(id)) throw new Error('Invalid diagram id');
+      const registry = await this.registry();
+      const entry = registry.diagrams.find(item => item.id === id);
+      if (!entry) throw new Error('Authored diagram not found');
+      if (entry.mode !== 'plan') throw new Error('Diagram is not a plan blueprint');
+      const diagram = JSON.parse(await fs.promises.readFile(this.jsonPath(id), 'utf8'));
+      const bindings = entry.bindings || await this.readBlueprintBindings(id);
+      return compareBlueprintWithCode(bindings ? { ...entry, bindings } : entry, diagram, graph, treeFiles);
+    });
+  }
+
+  compareAllPlans(graph, treeFiles = []) {
+    return this.enqueue(async () => {
+      const registry = await this.registry();
+      const plans = registry.diagrams.filter(item =>
+        slugPattern.test(item.id) && AUTHORED_TYPES.has(item.type)
+        && item.mode === 'plan' && fs.existsSync(this.htmlPath(item.id)));
+      const reports = [];
+      for (const entry of plans) {
+        const diagram = JSON.parse(await fs.promises.readFile(this.jsonPath(entry.id), 'utf8'));
+        const bindings = entry.bindings || await this.readBlueprintBindings(entry.id);
+        reports.push(compareBlueprintWithCode(bindings ? { ...entry, bindings } : entry, diagram, graph, treeFiles));
+      }
+      return reports;
+    });
+  }
+
   read(id) {
     return this.enqueue(async () => {
       if (!slugPattern.test(id)) throw new Error('Invalid diagram id');
-      return JSON.parse(await fs.promises.readFile(this.jsonPath(id), 'utf8'));
+      const diagram = JSON.parse(await fs.promises.readFile(this.jsonPath(id), 'utf8'));
+      const registry = await this.registry();
+      const entry = registry.diagrams.find(item => item.id === id);
+      const bindings = entry?.bindings || await this.readBlueprintBindings(id);
+      if (bindings) return { ...diagram, blueprintBindings: bindings, bindings };
+      return diagram;
     });
   }
 }

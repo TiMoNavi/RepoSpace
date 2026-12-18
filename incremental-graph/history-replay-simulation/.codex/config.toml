@@ -1,6 +1,0 @@
-[mcp_servers.archify-live]
-command = "node"
-args = ["D:/VR/PICO Space Pro/Repo/增量代码图/src/mcp-server.mjs"]
-startup_timeout_sec = 20
-tool_timeout_sec = 60
-env = { ARCHIFY_PROJECT_ROOT = "D:/VR/PICO Space Pro/Repo/增量代码图/vendor/archify", ARCHIFY_FLOW = "D:/VR/PICO Space Pro/Repo/增量代码图/flows/archify-render.json", ARCHIFY_OUT = "D:/VR/PICO Space Pro/Repo/增量代码图/data", ARCHIFY_PORT = "4173" }

@@ -1,0 +1,120 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "功能架构与依赖",
+    "output": "functional-architecture.html",
+    "locale": "zh-CN",
+    "animation": "trace",
+    "quality_profile": "standard"
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "feature-c29939d99d54",
+      "type": "backend",
+      "label": "代码分析",
+      "sublabel": "260 个文件 · 79011 行"
+    },
+    {
+      "id": "feature-9005c8dcfe85",
+      "type": "backend",
+      "label": "命令入口",
+      "sublabel": "33 个文件 · 14580 行"
+    },
+    {
+      "id": "feature-47301e8ef731",
+      "type": "backend",
+      "label": "图表渲染",
+      "sublabel": "100 个文件 · 51817 行"
+    },
+    {
+      "id": "feature-cc3d0e22cd41",
+      "type": "backend",
+      "label": "工具与迁移",
+      "sublabel": "9 个文件 · 5089 行"
+    },
+    {
+      "id": "feature-3110003a15f1",
+      "type": "backend",
+      "label": "解说与演示",
+      "sublabel": "36 个文件 · 14641 行"
+    }
+  ],
+  "connections": [
+    {
+      "id": "edge-7f868e1f124a",
+      "from": "feature-c29939d99d54",
+      "to": "feature-47301e8ef731",
+      "label": "20 次导入"
+    },
+    {
+      "id": "edge-f9c6670598bd",
+      "from": "feature-9005c8dcfe85",
+      "to": "feature-c29939d99d54",
+      "label": "5 次导入"
+    },
+    {
+      "id": "edge-d1840e2ef9a8",
+      "from": "feature-9005c8dcfe85",
+      "to": "feature-47301e8ef731",
+      "label": "46 次导入"
+    },
+    {
+      "id": "edge-74147483985d",
+      "from": "feature-9005c8dcfe85",
+      "to": "feature-cc3d0e22cd41",
+      "label": "3 次导入"
+    },
+    {
+      "id": "edge-f400d5d0e767",
+      "from": "feature-9005c8dcfe85",
+      "to": "feature-3110003a15f1",
+      "label": "18 次导入"
+    },
+    {
+      "id": "edge-b12581f0ea20",
+      "from": "feature-47301e8ef731",
+      "to": "feature-cc3d0e22cd41",
+      "label": "5 次导入"
+    },
+    {
+      "id": "edge-d030d985bfd0",
+      "from": "feature-47301e8ef731",
+      "to": "feature-3110003a15f1",
+      "label": "3 次导入"
+    },
+    {
+      "id": "edge-bcb5c6aeacf8",
+      "from": "feature-cc3d0e22cd41",
+      "to": "feature-47301e8ef731",
+      "label": "13 次导入"
+    },
+    {
+      "id": "edge-ef3d590f5011",
+      "from": "feature-cc3d0e22cd41",
+      "to": "feature-3110003a15f1",
+      "label": "1 次导入"
+    },
+    {
+      "id": "edge-dbd5b1545d2b",
+      "from": "feature-3110003a15f1",
+      "to": "feature-9005c8dcfe85",
+      "label": "2 次导入"
+    },
+    {
+      "id": "edge-a75ca76632c8",
+      "from": "feature-3110003a15f1",
+      "to": "feature-47301e8ef731",
+      "label": "34 次导入"
+    },
+    {
+      "id": "edge-7ed378312ca2",
+      "from": "feature-3110003a15f1",
+      "to": "feature-cc3d0e22cd41",
+      "label": "1 次导入"
+    }
+  ]
+}

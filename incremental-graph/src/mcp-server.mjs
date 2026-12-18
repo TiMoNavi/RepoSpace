@@ -6,12 +6,16 @@ import { readWatcherLockRecord } from './lib/watcher-lock.mjs';
 
 const APP_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const projectRoot = path.resolve(process.env.ARCHIFY_PROJECT_ROOT || path.join(APP_ROOT, 'vendor/archify'));
+const host = process.env.ARCHIFY_HOST || '127.0.0.1';
 const port = Number(process.env.ARCHIFY_PORT || 4173);
+const uiPort = process.env.ARCHIFY_UI_PORT !== undefined ? Number(process.env.ARCHIFY_UI_PORT) : 0;
+const syncMode = process.env.ARCHIFY_SYNC_MODE || 'hybrid';
 const flowFile = path.resolve(process.env.ARCHIFY_FLOW || path.join(APP_ROOT, 'flows/archify-render.json'));
 const dataRoot = path.resolve(process.env.ARCHIFY_OUT || path.join(APP_ROOT, 'data'));
-const enabledViews = (process.env.ARCHIFY_VIEWS || 'dependency-3d,functional-architecture,file-tree,local-sequence').split(',').map(name => name.trim()).filter(Boolean);
+const enabledViews = (process.env.ARCHIFY_VIEWS || 'dependency-3d,galaxy-3d,celesketch-3d,functional-architecture,file-tree,local-sequence').split(',').map(name => name.trim()).filter(Boolean);
 const baseUrl = process.env.ARCHIFY_URL || 'http://127.0.0.1:' + port;
 let watcherProcess;
+let latestHealth = null;
 
 const send = message => process.stdout.write(JSON.stringify(message) + '\n');
 const result = (id, value) => send({ jsonrpc: '2.0', id, result: value });
@@ -38,6 +42,15 @@ function summarizeDiagram(value) {
     modulePreview: value.graph.modules.slice(0, 20).map(item => ({ label: item.label, files: item.files, loc: item.loc })),
     hint: '传入 detail=true 读取完整数据，或调用 archify_open_dashboard 查看交互图。',
   };
+  if (value.diagram_type === 'galaxy-3d' && value.liveDataset) return {
+    diagram_type: 'galaxy-3d',
+    title: value.meta?.title || '星系知识图谱 3D',
+    galaxies: value.meta?.galaxyCount ?? value.liveDataset.clustersDef?.length ?? 0,
+    stars: value.meta?.starCount ?? 0,
+    cycles: value.meta?.cycleCount ?? 0,
+    galaxyPreview: (value.liveDataset.clustersDef || []).slice(0, 12).map(c => ({ id: c.id, name: c.name, clusters: (c.groups || []).length })),
+    hint: '传入 detail=true 读取完整星系数据，或调用 archify_open_dashboard 查看 3D 星系交互图。',
+  };
   const base = { diagram_type: value.diagram_type, title: value.meta?.title, subtitle: value.meta?.subtitle };
   if (Array.isArray(value.nodes)) return { ...base, nodes: value.nodes.length, preview: value.nodes.slice(0, 18), hint: '传入 detail=true 读取完整结构。' };
   if (Array.isArray(value.components)) return { ...base, components: value.components.length, connections: value.connections?.length || 0, preview: value.components.slice(0, 20).map(item => item.label), hint: '传入 detail=true 读取完整结构。' };
@@ -54,7 +67,7 @@ async function ensureWatcher() {
     if (!samePath(existing.projectRoot, projectRoot)) throw new Error('A different project is using ' + baseUrl + '. Set ARCHIFY_PORT and ARCHIFY_PROJECT_ROOT to the same values in every client.');
     if (existing.dataRoot && !samePath(existing.dataRoot, dataRoot)) throw new Error('The shared watcher uses a different output directory. Set ARCHIFY_OUT to ' + existing.dataRoot + ' in this MCP client.');
     if (existing.flowFile && !samePath(existing.flowFile, flowFile)) throw new Error('The shared watcher uses a different default flow file. Set ARCHIFY_FLOW to ' + existing.flowFile + ' in this MCP client.');
-    if (existing.ready) return;
+    if (existing.ready) { latestHealth = existing; return; }
   }
   const lock = readWatcherLockRecord(projectRoot);
   if (lock) {
@@ -70,14 +83,18 @@ async function ensureWatcher() {
     }
   }
   if (!watcherProcess) {
-    watcherProcess = spawn(process.execPath, [
+    const cliArgs = [
       path.join(APP_ROOT, 'src/cli.mjs'), 'watch',
       '--source', projectRoot,
       '--flow', flowFile,
       '--out', dataRoot,
       '--views', enabledViews.join(','),
+      '--host', host,
       '--port', String(port),
-    ], { cwd: APP_ROOT, detached: true, stdio: 'ignore', windowsHide: true });
+      '--ui-port', String(uiPort),
+      '--sync-mode', syncMode,
+    ];
+    watcherProcess = spawn(process.execPath, cliArgs, { cwd: APP_ROOT, detached: true, stdio: 'ignore', windowsHide: true });
     watcherProcess.unref();
   }
   for (let attempt = 0; attempt < 600; attempt++) {
@@ -86,7 +103,7 @@ async function ensureWatcher() {
       if (!samePath(health.projectRoot, projectRoot)) throw new Error('Port belongs to a different project at ' + health.projectRoot);
       if (health.dataRoot && !samePath(health.dataRoot, dataRoot)) throw new Error('Shared watcher uses a different output directory at ' + health.dataRoot);
       if (health.flowFile && !samePath(health.flowFile, flowFile)) throw new Error('Shared watcher uses a different default flow file at ' + health.flowFile);
-      if (health.ready) return;
+      if (health.ready) { latestHealth = health; return; }
     } catch (error) {
       if (/different project|different output directory|different default flow/.test(error.message)) throw error;
       await new Promise(resolve => setTimeout(resolve, 200));
@@ -115,7 +132,7 @@ async function callTool(name, args = {}) {
       const value = await getJson('/api/authored/' + id);
       return args.detail ? value : summarizeDiagram(value);
     }
-    if (!['dependency-3d', 'functional-architecture', 'file-tree', 'local-sequence'].includes(diagram)) {
+    if (!['dependency-3d', 'galaxy-3d', 'celesketch-3d', 'functional-architecture', 'file-tree', 'local-sequence'].includes(diagram)) {
       throw new Error('diagram must identify a listed Archify graph');
     }
     const value = await getJson('/api/diagrams/' + diagram + '.json');
@@ -150,7 +167,7 @@ async function callTool(name, args = {}) {
     const response = await fetch(baseUrl + '/api/authored', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ id: String(args.id || ''), diagram: args.diagram, visible: args.visible !== false, mode: args.mode || 'snapshot', expectedDigest: args.expectedDigest }),
+      body: JSON.stringify({ id: String(args.id || ''), diagram: args.diagram, visible: args.visible !== false, mode: args.mode || 'snapshot', expectedDigest: args.expectedDigest, bindings: args.bindings || null, pinned: Boolean(args.pinned) }),
       signal: AbortSignal.timeout(30_000),
     });
     const value = await response.json();
@@ -168,40 +185,135 @@ async function callTool(name, args = {}) {
     if (!response.ok) throw new Error(value.error || 'Archify could not compile the tracked user flow');
     return value;
   }
+  if (name === 'archify_begin_turn') {
+    const response = await fetch(baseUrl + '/api/turns/begin', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        turnId: args.turnId || null,
+        windowId: args.windowId || null,
+        sessionId: args.sessionId || null,
+        agent: args.agent || 'AI',
+        summary: args.summary || '',
+      }),
+      signal: AbortSignal.timeout(5000),
+    });
+    const value = await response.json();
+    if (!response.ok) throw new Error(value.error || 'Unable to begin AI turn');
+    return value;
+  }
+  if (name === 'archify_end_turn') {
+    const response = await fetch(baseUrl + '/api/turns/end', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        turnId: args.turnId,
+        windowId: args.windowId || null,
+        sessionId: args.sessionId || null,
+        agent: args.agent || null,
+        summary: args.summary ?? null,
+        files: Array.isArray(args.files) ? args.files : null,
+      }),
+      signal: AbortSignal.timeout(60_000),
+    });
+    const value = await response.json();
+    if (!response.ok) throw new Error(value.error || 'Unable to end AI turn');
+    return value;
+  }
+  if (name === 'archify_commit_turn') {
+    const response = await fetch(baseUrl + '/api/turns/commit', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        turnId: args.turnId || null,
+        windowId: args.windowId || null,
+        sessionId: args.sessionId || null,
+        agent: args.agent || 'AI',
+        summary: args.summary || '',
+        files: Array.isArray(args.files) ? args.files : null,
+        fullReconcile: Boolean(args.fullReconcile),
+      }),
+      signal: AbortSignal.timeout(60_000),
+    });
+    const value = await response.json();
+    if (!response.ok) throw new Error(value.error || 'Unable to commit AI turn');
+    return value;
+  }
+  if (name === 'archify_set_sync_mode') {
+    const response = await fetch(baseUrl + '/api/turns/mode', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ syncMode: args.syncMode }),
+      signal: AbortSignal.timeout(5000),
+    });
+    const value = await response.json();
+    if (!response.ok) throw new Error(value.error || 'Unable to update sync mode');
+    return value;
+  }
+  if (name === 'archify_compare_blueprint') {
+    const id = args.id ? String(args.id).trim() : '';
+    if (id && !/^[a-z0-9][a-z0-9-]{0,63}$/.test(id)) throw new Error('Invalid blueprint id');
+    const query = id ? '?id=' + encodeURIComponent(id) : '';
+    return getJson('/api/blueprints/alignment' + query);
+  }
+  if (name === 'archify_history') {
+    if (args.eventId) {
+      const eventId = String(args.eventId).trim();
+      if (eventId !== 'baseline' && !/^history-[a-z0-9-]{1,64}$/.test(eventId)) throw new Error('Invalid history eventId');
+      return getJson('/api/history/' + encodeURIComponent(eventId));
+    }
+    const limit = Math.min(500, Math.max(1, Number(args.limit || 50)));
+    const includeBaseline = args.includeBaseline !== false ? '&includeBaseline=1' : '';
+    return getJson('/api/history?limit=' + limit + includeBaseline);
+  }
   if (name === 'archify_search') {
     const query = encodeURIComponent(String(args.query || ''));
     return getJson('/api/search?q=' + query + '&limit=' + Math.min(100, Math.max(1, Number(args.limit || 30))));
   }
   if (name === 'archify_open_dashboard') {
     const view = String(args.view || 'dependency-3d');
-    if (!/^(?:history|reviews|dependency-3d|functional-architecture|file-tree|local-sequence|custom:[a-z0-9][a-z0-9-]{0,63})$/.test(view)) throw new Error('Unknown Archify view');
-    return { url: baseUrl + (view === 'reviews' ? '/reviews' : view === 'history' ? '/history' : '/?view=' + encodeURIComponent(view)), views: ['dependency-3d', 'functional-architecture', 'file-tree', 'local-sequence', 'custom:<diagram-id>', 'reviews', 'history'] };
+    if (!/^(?:history|reviews|dependency-3d|galaxy-3d|celesketch-3d|functional-architecture|file-tree|local-sequence|custom:[a-z0-9][a-z0-9-]{0,63})$/.test(view)) throw new Error('Unknown Archify view');
+    const activeUiPort = Number(latestHealth?.uiPort ?? uiPort ?? 0);
+    const uiOrigin = activeUiPort > 0 && activeUiPort !== port ? 'http://127.0.0.1:' + activeUiPort : baseUrl;
+    const apiParam = uiOrigin !== baseUrl ? 'api=' + encodeURIComponent(baseUrl) : '';
+    const suffix = view === 'reviews'
+      ? '/reviews' + (apiParam ? '?' + apiParam : '')
+      : view === 'history'
+        ? '/history' + (apiParam ? '?' + apiParam : '')
+        : '/?view=' + encodeURIComponent(view) + (apiParam ? '&' + apiParam : '');
+    return {
+      url: uiOrigin + suffix,
+      apiUrl: baseUrl,
+      uiUrl: uiOrigin,
+      views: ['dependency-3d', 'galaxy-3d', 'celesketch-3d', 'functional-architecture', 'file-tree', 'local-sequence', 'custom:<diagram-id>', 'reviews', 'history'],
+    };
   }
   throw new Error('Unknown tool ' + name);
 }
 
 const tools = [
-  { name: 'archify_status', description: '读取共享 Archify 索引状态、最近一次增量更新和 token 计数。', inputSchema: { type: 'object', properties: {} } },
+  { name: 'archify_status', description: '读取共享 Archify 索引状态、同步模式、活跃 AI 对话轮次、最近一次增量更新和 token 计数。', inputSchema: { type: 'object', properties: {} } },
   { name: 'archify_pending_reviews', description: '读取受代码结构变化影响的已追踪业务流程。返回确定性变更事实和源码摘要，语义含义仍需人工或 Archify Skill 复核。', inputSchema: { type: 'object', properties: {} } },
   { name: 'archify_recent_changes', description: '读取最近持久化的增量变更摘要，适合查看新建或大幅修改的模块。仅返回路径、函数名、导入差异和源码摘要，不返回源码全文。', inputSchema: { type: 'object', properties: { limit: { type: 'integer', minimum: 1, maximum: 50, default: 20 } } } },
   { name: 'archify_list_diagrams', description: '列出仪表盘正在显示的图和已保存的独立 Archify 图表。', inputSchema: { type: 'object', properties: {} } },
   { name: 'archify_diagram', description: '读取图表摘要，完整结构通过 detail=true 显式请求。创作新图前使用原版 Archify Skill。', inputSchema: { type: 'object', required: ['diagram'], properties: { diagram: { type: 'string', description: '内置图表 ID 或 custom:<id>。使用 archify_list_diagrams 获取。' }, detail: { type: 'boolean', description: '返回完整图表 JSON。' } } } },
-  { name: 'archify_set_views', description: '选择要持续增量生成的内置代码视图。至少保留一张。多个窗口共享更新队列。', inputSchema: { type: 'object', required: ['enabledViews'], properties: { enabledViews: { type: 'array', items: { type: 'string', enum: ['dependency-3d', 'functional-architecture', 'file-tree', 'local-sequence'] }, minItems: 1 } } } },
+  { name: 'archify_set_views', description: '选择要持续增量生成的内置代码视图。至少保留一张。多个窗口共享更新队列。', inputSchema: { type: 'object', required: ['enabledViews'], properties: { enabledViews: { type: 'array', items: { type: 'string', enum: ['dependency-3d', 'galaxy-3d', 'celesketch-3d', 'functional-architecture', 'file-tree', 'local-sequence'] }, minItems: 1 } } } },
   { name: 'archify_set_diagram_visibility', description: '显示或隐藏 Archify Skill 创作的独立图表，隐藏时保留文件。', inputSchema: { type: 'object', required: ['id', 'visible'], properties: { id: { type: 'string' }, visible: { type: 'boolean' } } } },
-  { name: 'archify_publish_diagram', description: '发布原版 Archify Skill 创作的 diagram JSON。未实现的想法使用 mode=plan 标记。更新已有 ID 时须先读取当前图表 digest 并传为 expectedDigest，避免覆盖其他窗口的修改。', inputSchema: { type: 'object', required: ['id', 'diagram'], properties: { id: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{0,63}$' }, diagram: { type: 'object' }, mode: { type: 'string', enum: ['snapshot', 'plan'], default: 'snapshot' }, visible: { type: 'boolean', default: true }, expectedDigest: { type: 'string', description: '更新已存在图表时必填。使用 archify_list_diagrams 返回的 digest。' } } } },
+  { name: 'archify_publish_diagram', description: '发布原版 Archify Skill 创作的 diagram JSON。未实现的理想蓝图使用 mode=plan 标记，并可通过 bindings 绑定预期源码路径与函数以便与真实代码对照。更新已有 ID 时须先读取当前图表 digest 并传为 expectedDigest，避免覆盖其他窗口的修改。', inputSchema: { type: 'object', required: ['id', 'diagram'], properties: { id: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{0,63}$' }, diagram: { type: 'object' }, mode: { type: 'string', enum: ['snapshot', 'plan'], default: 'snapshot' }, visible: { type: 'boolean', default: true }, expectedDigest: { type: 'string', description: '更新已存在图表时必填。使用 archify_list_diagrams 返回的 digest。' }, bindings: { type: 'object', description: '可选：理想蓝图节点/组件 ID 或标题到 { paths: string[], functions: string[] } 的映射，用于精确对比实现进度。' }, pinned: { type: 'boolean', description: '可选：在历史记录中置顶保护该里程碑快照。' } } } },
+  { name: 'archify_compare_blueprint', description: '将已挂载的理想蓝图（mode=plan）与当前实时代码图谱（CodeGraph）进行确定性对照，输出已落地、部分落地、未落地模块及未规划新增模块，方便用户与 AI 讨论架构进展与偏差。', inputSchema: { type: 'object', properties: { id: { type: 'string', description: '可选：指定某张 plan 蓝图 ID；不传则对比所有已保存的理想蓝图。' } } } },
+  { name: 'archify_begin_turn', description: '标记一轮 AI 对话修改开始。多文件修改期间暂存文件监听事件，等到 archify_end_turn 时一次性原子同步多张图并生成单条对话级历史记录。支持多 AI 窗口并发登记。', inputSchema: { type: 'object', properties: { turnId: { type: 'string' }, windowId: { type: 'string', description: '当前 AI 对话窗口标识。' }, sessionId: { type: 'string' }, agent: { type: 'string', description: 'AI 名称（如 Copilot、Codex、Claude）。' }, summary: { type: 'string', description: '本轮对话意图摘要。' } } } },
+  { name: 'archify_end_turn', description: '结束一轮 AI 对话修改，一次性增量同步所有受影响的 2D/3D/追踪图，并将本轮对话摘要写入回放时间轴。', inputSchema: { type: 'object', required: ['turnId'], properties: { turnId: { type: 'string' }, windowId: { type: 'string' }, sessionId: { type: 'string' }, agent: { type: 'string' }, summary: { type: 'string', description: '本轮已完成工作的摘要。' }, files: { type: 'array', items: { type: 'string' }, description: '可选：显式补充本轮触碰的相对文件路径。' } } } },
+  { name: 'archify_commit_turn', description: '单步提交一轮 AI 对话同步（适用于未提前调用 archify_begin_turn 或处于纯 turn 模式时），刷新暂存变更并记录本轮对话摘要。', inputSchema: { type: 'object', properties: { turnId: { type: 'string' }, windowId: { type: 'string' }, sessionId: { type: 'string' }, agent: { type: 'string' }, summary: { type: 'string' }, files: { type: 'array', items: { type: 'string' } }, fullReconcile: { type: 'boolean' } } } },
+  { name: 'archify_set_sync_mode', description: '切换同步触发策略：hybrid（AI 对话中按轮次同步，平时保存即同步）、turn（严格按 AI 对话轮次或手动刷新同步）、save（每次保存防抖同步）。', inputSchema: { type: 'object', required: ['syncMode'], properties: { syncMode: { type: 'string', enum: ['hybrid', 'turn', 'save'] } } } },
+  { name: 'archify_history', description: '读取从 #0 初始基线到当前的完整代码图演化历史或单条版本变更详情，供 AI 与用户回放复盘。', inputSchema: { type: 'object', properties: { limit: { type: 'integer', minimum: 1, maximum: 500, default: 50 }, includeBaseline: { type: 'boolean', default: true }, eventId: { type: 'string', description: '可选：传入 baseline 或 history-xxx 读取单次演化的详细结构差异。' } } } },
   { name: 'archify_search', description: '在已解析的函数和导入事实中按名称检索，返回有限结果。', inputSchema: { type: 'object', required: ['query'], properties: { query: { type: 'string' }, limit: { type: 'integer', minimum: 1, maximum: 100 } } } },
-  { name: 'archify_open_dashboard', description: '返回实时仪表盘地址，能以一个内置图表或 custom:<id> 为初始页签。', inputSchema: { type: 'object', properties: { view: { type: 'string' } } } },
+  { name: 'archify_open_dashboard', description: '返回实时前端仪表盘地址（当前端独立端口启用时自动指向前端端口并绑定后端 API 地址）。', inputSchema: { type: 'object', properties: { view: { type: 'string' } } } },
   {
     name: 'archify_track_user_flow',
     description: '登记由原版 Archify Skill 根据 repository-authoring 证据创作的用户操作流程。flow 提供 sourceFiles、participants、steps 和 trace 点。仅在作用范围或相关导入变化时更新，共享代码图谱且不调用模型。更新已有 ID 时须传 digest。未实现内容使用 archify_publish_diagram mode=plan。',
     inputSchema: { type: 'object', required: ['id', 'flow'], properties: { id: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{0,63}$' }, flow: { type: 'object' }, visible: { type: 'boolean', default: true }, expectedDigest: { type: 'string', description: '更新已存在追踪图时必填，取自 archify_list_diagrams。' } } },
   },
 ];
-tools.push({
-  name: 'archify_track_user_flow',
-  description: '登记由原版 Archify Skill 根据 repository-authoring 证据创作的用户操作流程配置。flow 应含 sourceFiles、participants、steps 和 trace 点。共享代码图索引只在作用范围或相关导入变化时重新追踪并更新，不调用模型。未实现内容请使用 archify_publish_diagram mode=plan。',
-  inputSchema: { type: 'object', required: ['id', 'flow'], properties: { id: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{0,63}$' }, flow: { type: 'object' }, visible: { type: 'boolean', default: true } } },
-});
 
 let line = '';
 process.stdin.setEncoding('utf8');

@@ -1,5 +1,0 @@
-﻿Archify source snapshot
-Source repository: https://github.com/tt-a1i/archify
-Source commit: 694919b8b402137380e97b4f65f0f9ae244cf622
-Copied package path: archify/
-Local modifications: none at copy time

@@ -15,7 +15,7 @@ const entryPath = path.join(sourceRoot, 'renderers/architecture/render-architect
 const probeRelative = 'renderers/architecture/incremental-probe.mjs';
 const probePath = path.join(sourceRoot, probeRelative);
 const port = 4175;
-const views = ['dependency-3d', 'functional-architecture', 'file-tree', 'local-sequence'];
+const views = ['dependency-3d', 'galaxy-3d', 'functional-architecture', 'file-tree', 'local-sequence'];
 const savedPaths = views.map(name => `views/${name}.html`);
 const saved = new Map();
 const sha = value => createHash('sha256').update(value).digest('hex');

@@ -10,10 +10,10 @@
 npm start
 ```
 
-等待终端输出 `Watch ready`，打开 [本地仪表盘](http://127.0.0.1:4173/)。在启动服务的终端按 Ctrl+C 可停止监听。单独打开生成的 HTML 只会看到快照。使用其他源码目录时要配套调整流程配置和输出目录，例如用内置的结账示例运行独立实例。
+等待终端输出 `Watch ready`，打开 [本地仪表盘](http://127.0.0.1:4173/)。在启动服务的终端按 Ctrl+C 可停止监听。单独打开生成的 HTML 只会看到快照。使用其他源码目录时要配套调整流程配置和输出目录，例如用内置的结账示例运行独立实例，并通过 `--ui-port` 将后端 API 与前端 UI 拆分为独立网络端口（通过 `--host 0.0.0.0` 可供局域网内的 PICO 头显或原生客户端直连后端数据与 SSE 端口）：
 
 ```powershell
-node src/cli.mjs watch --source ./fixtures/checkout-app --flow ./flows/checkout.json --out ./data-checkout --port 4174
+node src/cli.mjs watch --source ./fixtures/checkout-app --flow ./flows/checkout.json --out ./data-checkout --host 0.0.0.0 --port 4173 --ui-port 4174 --sync-mode hybrid
 ```
 
 ## 四个视图共用的索引
@@ -38,7 +38,20 @@ node src/cli.mjs watch --source ./fixtures/checkout-app --flow ./flows/checkout.
 
 `GET /api/history` 返回最近历史和当前游标，增加 `after=<游标>` 可只取后续记录。`/events` 通过 SSE 推送 `history` 事件，连接时按查询游标补发遗漏记录，断线重连时使用 `Last-Event-ID` 追赶。主仪表盘和回放页面都订阅这条服务事件流，只追加或替换发生变化的时间点，不轮询整份历史。每张图有独立时间轴，历史页可打开单次变化前后的交互图，并查看结构差异。回放是只读查看，不会回滚项目文件或覆盖当前图表。
 
-快照以内容哈希去重，最多保留 100 条事件或约 200 MB 压缩快照，达到上限时会清理较早记录。数据保存在 `data/history/`，只保存图表数据和变更摘要，不保存源代码全文或对话。`history-replay/` 保留早期独立样例，用于验证合成代码变更与图结构，不是实时监听服务的实现入口。产品运行和回放都从本目录的 `npm start` 启动。
+快照以内容哈希去重，默认在初始化时自动写入永不淘汰的 `#0 初始基线`（`baseline.json`），常规演化历史默认保留最多 10,000 条事件（上限约 2 GB 压缩快照），并支持 `pinned: true` 里程碑置顶保护（理想规划蓝图首次发布时默认自动置顶），确保从项目起点到当前的演化全过程可完整回放。数据保存在 `data/history/`，记录图表结构差异及可选的 AI 对话轮次（Turn）元数据（`turnId`、`windowId`、`agent`、`summary`），不保存源代码全文。`history-replay/` 保留早期独立样例，用于验证合成代码变更与图结构，不是实时监听服务的实现入口。产品运行和回放都从本目录的 `npm start` 启动。
+
+### 按 AI 对话轮次（Turn）同步与前后端网络端口拆分
+
+- **三种同步触发模式（`--sync-mode` / `archify_set_sync_mode`）**：
+  - `hybrid`（默认）：当某个或多个 AI 对话窗口调用 `archify_begin_turn` 开启对话修改事务时，自动暂存中途分批落盘的文件变更，等到 `archify_end_turn`（或单步 `archify_commit_turn`）时一次性原子重算所有 2D/3D/追踪图，并合并生成单条带对话意图摘要的历史记录；无活跃 AI 对话时保持手动保存防抖同步。
+  - `turn`：严格按 AI 对话轮次提交或仪表盘“立即同步缓冲”触发更新。
+  - `save`：传统文件落盘防抖（180ms / 1500ms）实时同步。
+- **前后端独立端口通信**：后端数据与 SSE 服务（`--port`，默认 `4173`，带 CORS 支持）与前端 Web UI 服务（`src/frontend-server.mjs` 托管 `frontends/web/` / `--ui-port`，VS Code 扩展默认 `4174`）完全通过网络 HTTP + SSE 通信，前端通过 `<meta name="archify-api-base">` 或 `?api=` 参数绑定后端地址，便于 Web、VS Code Webview、Android 平板与 PICO 头显等跨端共享同一后端端口。
+- **统一多前端目录（`frontends/`）**：Web 前端（`frontends/web/`）、Android 原生客户端（`frontends/android/`）、PICO Spatial 空间客户端（`frontends/pico/`）及两者共用的 Kotlin 后端连接与 SSE 模块（`frontends/shared-kotlin-client/`）均按连接层（`connection/`）与可视化层（`visualization/`）解耦组织，详见 [`frontends/README.md`](frontends/README.md)。
+
+### Listen-MCP 会话线索
+
+`Listen-MCP` VS Code 扩展可向本机 `/api/session-activity` 发送 Codex 会话摘要、状态、工作区路径、近期文件和工具名。图表历史使用工作区匹配、近期文件重合和 30 分钟时间范围显示可能相关的会话线索。此关联不能证明会话造成了代码变更，也不包含完整对话或逐轮记录。数据保存在 `data/session-activity.json`，只保留最近 200 个会话。扩展默认发送到 `http://127.0.0.1:4173`，可通过 `listenMcp.incrementalGraphUrl` 留空禁用。
 
 ## 合成回放验证
 
@@ -78,7 +91,9 @@ npm run vscode:package
 
 生成 `archify-live-graphs.vsix`，在 VS Code 中运行 `Extensions: Install from VSIX...` 安装。打开扩展视图或执行 `Archify: Open Live Graphs` 启动监听。扩展默认扫描当前工作区，仓库内的 `.vscode/settings.json` 保留了演示配置，将 `vendor/archify` 作为目标。
 
-运行 `Archify: Install Codex Skills and MCP` 会把两个 Skill 复制到项目 `.agents/skills/`，准备 `.archify-live/backend/` 中的本地 MCP 运行副本，并在 `.codex/config.toml` 缺少对应条目时追加配置。现有 Skill 或同名 MCP 配置不会被覆盖。安装后 Codex 需要重新加载项目 MCP 配置才能发现服务。
+运行 `Archify: Install Skills and Workspace MCP (VS Code & Codex)` 会把两个 Skill 复制到项目 `.agents/skills/`，准备 `.archify-live/backend/` 中的本地 MCP 运行副本，并同时在 `.vscode/mcp.json`（供 VS Code GitHub Copilot / Agent 模式直接调用）和 `.codex/config.toml`（供 Codex CLI/插件调用）缺少对应条目时自动写入共享 MCP 配置。现有 Skill 或同名 MCP 配置不会被覆盖。
+
+此外，系统已解耦早期目录树硬编码，对任意普通项目自适应生成多级目录与核心入口概览，并原生解析 `tsconfig.json` / `jsconfig.json` 中的 `baseUrl` 与 `paths`（如 `@/*`）路径别名；使用 `mode: "plan"` 发布的早期理想蓝图可通过 `targetPaths` / `targetFunctions` / `bindings` 与实时 `CodeGraph` 关联，随时通过 `archify_compare_blueprint` 或仪表盘“蓝图对照”抽屉自动核对模块落地覆盖率、连接验证状态与未规划新增模块。
 
 AI 请求新局部图时，原版 Archify Skill 根据源码证据创作。已实现用户操作使用 MCP `archify_track_user_flow` 登记，静态图只在追踪范围或相关导入变化时刷新。相关函数或导入发生结构变化后，图表会显示“待语义复核”，变更摘要可通过 `archify_pending_reviews` 读取。监听器不会唤起 Codex 或自动调用模型。宿主 AI 可以检查源码证据并把结论作为提案展示，不能通过 MCP 清除待复核状态。用户打开仪表盘的“业务线复核”页，检查证据后点击确认，才会清除对应状态；可通过 `archify_open_dashboard` 的 `view: "reviews"` 打开该页。未实现的想法通过 `archify_publish_diagram` 的 `mode: "plan"` 发布，仪表盘标为“规划 · 尚未实现”且不跟随源码改写。读取图默认返回摘要，只有明确要求完整结构时才返回完整 JSON。隐藏图表会从仪表盘移除，数据会保留。
 

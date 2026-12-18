@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Archify 增量代码图</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#09111f;--panel:#101c2e;--line:#25334a;--muted:#91a6c4;--blue:#69a8ff;--green:#55d6a1;--amber:#f5b963;--red:#f07878}
+body{margin:0;background:var(--bg);color:#e8effa;font:14px system-ui,sans-serif}
+header{padding:12px 20px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:auto 1fr;gap:10px 18px;align-items:center}
+.brand{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+h1{font-size:18px;margin:0}
+.toplinks,.tabs,.sync-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.toplinks{justify-content:flex-end}
+.status,.muted{color:var(--muted)}
+.toplinks a,.toplinks button,.tabs button,#live,#sync-flush{background:#152239;color:#dbe8fa;border:1px solid #344763;border-radius:9px;padding:7px 12px;text-decoration:none;cursor:pointer;font-size:13px}
+.toplinks a:hover,.toplinks button:hover,.tabs button:hover,#live:hover,#sync-flush:hover{background:#1e3354;border-color:#537bb8}
+.tabs{grid-column:1/-1}
+.tabs button.active,#live.active,.toplinks button.active{background:#2858a5;border-color:#69a8ff}
+.api-badge,.turn-pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 10px;font-size:12px;white-space:nowrap}
+.api-badge{background:#13253e;color:#9cc5ff;border:1px solid #2e4b73}
+.turn-pill{background:#2a200f;color:#ffd48a;border:1px solid #6b4e1e}
+.turn-pill.idle{background:#112622;color:#8be9c1;border-color:#245746}
+#sync-mode{background:#152239;color:#dbe8fa;border:1px solid #344763;border-radius:8px;padding:6px 9px;font-size:12px}
+#blueprint-drawer{margin:10px 18px 0;padding:14px 16px;background:#0d1828;border:1px solid #355078;border-radius:12px}
+.drawer-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.drawer-head h2{font-size:15px;margin:0}
+.bp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px}
+.bp-card{background:#101e33;border:1px solid #2b3f5c;border-radius:10px;padding:12px}
+.bp-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.bp-card-head strong{font-size:13px}
+.bp-bar{height:7px;background:#1a2b44;border-radius:999px;overflow:hidden;margin:8px 0}
+.bp-fill{height:100%;background:linear-gradient(90deg,#3b82f6,#55d6a1);border-radius:999px}
+.bp-pills{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.bp-pill{font-size:11px;padding:2px 8px;border-radius:999px;background:#172740;color:#c2d7f5;border:1px solid #2d4262}
+.bp-pill.ok{color:#8be9c1;border-color:#265b49;background:#102a25}
+.bp-pill.warn{color:#ffd28e;border-color:#664d25;background:#2a2113}
+.bp-pill.miss{color:#ffb0b0;border-color:#632e35;background:#2b151a}
+.bp-detail{font-size:12px;color:var(--muted);margin-top:7px;overflow-wrap:anywhere}
+#timeline-panel{margin:10px 18px 0;padding:10px 14px;background:var(--panel);border:1px solid #30415b;border-radius:12px}
+.track-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.track-head h2{font-size:13px;margin:0}.axis-wrap{overflow-x:auto;padding:8px 2px 0}.axis{display:block;height:46px;min-width:100%;overflow:visible}.tick{cursor:pointer}.tick line{stroke:#475a75;stroke-width:1}.tick circle{fill:#172b45;stroke:#79aef7;stroke-width:2}.tick.baseline circle{stroke:#55d6a1}.tick:hover circle,.tick.selected circle{fill:#69a8ff;stroke:#d9e9ff}.tick.baseline.selected circle{fill:#55d6a1;stroke:#e3fff3}.tick text{fill:#9db2cd;font:10px system-ui}.tick.selected text{fill:#eff6ff}.empty-track{padding:6px 0 1px;color:var(--muted);font-size:12px}
+main{padding:12px 14px;height:calc(100vh - 232px);min-height:270px}iframe{width:100%;height:100%;border:1px solid var(--line);border-radius:12px;background:#fff}
+@media(max-width:780px){header{grid-template-columns:1fr}.toplinks{justify-content:flex-start}.tabs{grid-column:auto}main{height:calc(100vh - 300px)}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>Archify 增量代码图</h1>
+    <span id="api-badge" class="api-badge" hidden></span>
+    <span id="turn-pill" class="turn-pill" hidden></span>
+  </div>
+  <div class="toplinks">
+    <span class="status" id="status">索引已启动</span>
+    <span id="sync-box" class="sync-controls" hidden>
+      <select id="sync-mode" aria-label="同步模式" title="切换代码变化同步模式">
+        <option value="turn">按 AI 对话轮次同步</option>
+        <option value="hybrid">混合同步</option>
+        <option value="save">即时保存同步</option>
+      </select>
+      <button id="sync-flush" type="button">立即同步缓冲</button>
+    </span>
+    <button id="blueprint-btn" type="button">蓝图对照</button>
+    <a id="link-reviews" href="/reviews">业务线复核</a>
+    <a id="link-history" href="/history">历史变化</a>
+    <a id="link-replay" href="/replay">图表回放</a>
+  </div>
+  <nav class="tabs" aria-label="选择图表"></nav>
+</header>
+<section id="blueprint-drawer" aria-label="理想蓝图对照面板" hidden>
+  <div class="drawer-head">
+    <h2>理想蓝图对照（规划图 vs 当前代码结构）</h2>
+    <div class="sync-controls">
+      <button id="blueprint-refresh" type="button" class="toplinks" style="background:#152239;color:#dbe8fa;border:1px solid #344763;border-radius:8px;padding:5px 10px;cursor:pointer">刷新对照</button>
+      <button id="blueprint-close" type="button" style="background:#152239;color:#dbe8fa;border:1px solid #344763;border-radius:8px;padding:5px 10px;cursor:pointer">收起</button>
+    </div>
+  </div>
+  <div id="blueprint-status" class="muted" style="margin-bottom:8px;font-size:13px">正在读取蓝图对照结果…</div>
+  <div id="blueprint-content" class="bp-grid"></div>
+  <div id="blueprint-unplanned" class="bp-detail"></div>
+</section>
+<section id="timeline-panel" aria-label="当前图表时间轴">
+  <div class="track-head"><h2 id="timeline-title">当前图表的变化时间轴</h2><button id="live">回到当前图表</button></div>
+  <div class="axis-wrap"><svg id="timeline" class="axis" role="img" aria-label="当前图表历史版本"></svg></div>
+  <div id="timeline-empty" class="empty-track">这张图还没有历史版本。之后每次变化会单独记录在这条时间轴上。</div>
+</section>
+<main><iframe id="view" title="交互式架构图" src="about:blank"></iframe></main>
+<script src="/connection/archify-client.js"></script>
+<script>
+const client = window.ArchifyClient;
+const { params, apiBase: API_BASE, apiUrl, withApi } = client;
+
+const frame = document.querySelector('#view');
+const status = document.querySelector('#status');
+const nav = document.querySelector('.tabs');
+const axis = document.querySelector('#timeline');
+const emptyTrack = document.querySelector('#timeline-empty');
+const live = document.querySelector('#live');
+const timelineTitle = document.querySelector('#timeline-title');
+const apiBadge = document.querySelector('#api-badge');
+const turnPill = document.querySelector('#turn-pill');
+const syncBox = document.querySelector('#sync-box');
+const syncModeSelect = document.querySelector('#sync-mode');
+const syncFlushBtn = document.querySelector('#sync-flush');
+const blueprintBtn = document.querySelector('#blueprint-btn');
+const blueprintDrawer = document.querySelector('#blueprint-drawer');
+const blueprintStatus = document.querySelector('#blueprint-status');
+const blueprintContent = document.querySelector('#blueprint-content');
+const blueprintUnplanned = document.querySelector('#blueprint-unplanned');
+
+document.querySelector('#link-reviews').href = withApi('/reviews');
+document.querySelector('#link-history').href = withApi('/history');
+document.querySelector('#link-replay').href = withApi('/replay');
+if (API_BASE) {
+  apiBadge.hidden = false;
+  apiBadge.textContent = 'API ' + API_BASE;
+}
+
+const NS = 'http://www.w3.org/2000/svg';
+let diagrams = [];
+let events = [];
+let baselineEvent = null;
+let active = '';
+let selectedEvent = '';
+let historyCursor = 0;
+let turnsSupported = false;
+
+const titles = {
+  'dependency-3d': '整体代码 3D 依赖图',
+  'galaxy-3d': '星系知识图谱 3D',
+  'celesketch-3d': '空间架构工作台 3D',
+  'functional-architecture': '功能架构图',
+  'file-tree': '文件递归树',
+  'local-sequence': '局部时序图',
+};
+const syncLabels = {
+  turn: '按 AI 对话轮次同步',
+  hybrid: '混合同步',
+  save: '即时保存同步',
+};
+
+function make(tag, text, className = '') {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+function chartId(value) {
+  return value.startsWith('custom:') ? 'custom-' + value.slice(7) : value;
+}
+
+function shortTime(value) {
+  const date = new Date(value);
+  return Number.isNaN(+date) ? '' : date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}
+
+function eventLabel(event) {
+  if (event.isBaseline || event.id === 'baseline') return '#0 初始基线';
+  if (event.turn?.agent && event.sequence != null) return '#' + event.sequence + ' ' + event.turn.agent;
+  return event.sequence != null ? '#' + event.sequence : shortTime(event.at);
+}
+
+function updateQueryState(viewId, eventId = '') {
+  const nextParams = new URLSearchParams(location.search);
+  if (viewId) nextParams.set('view', viewId);
+  if (eventId) nextParams.set('event', eventId);
+  else nextParams.delete('event');
+  if (API_BASE && params.has('api')) nextParams.set('api', API_BASE);
+  history.replaceState(null, '', '?' + nextParams.toString());
+}
+
+function upsertHistoryEvent(event) {
+  if (event.isBaseline || event.id === 'baseline') {
+    baselineEvent = event;
+    drawTimeline();
+    return;
+  }
+  const old = events.findIndex(item => item.id === event.id);
+  if (old >= 0) events.splice(old, 1);
+  events.push(event);
+  events.sort((a, b) => a.at.localeCompare(b.at));
+  events = events.slice(-500);
+  historyCursor = Math.max(historyCursor, Number(event.cursor) || 0);
+  drawTimeline();
+  if (selectedEvent === event.id) openEvent(event);
+}
+
+function select(id) {
+  const item = diagrams.find(x => x.id === id) || diagrams[0];
+  if (!item) return;
+  active = item.id;
+  selectedEvent = '';
+  updateQueryState(active, '');
+  nav.querySelector('.active')?.classList.remove('active');
+  nav.querySelector('[data-view="' + CSS.escape(active) + '"]')?.classList.add('active');
+  const url = item.id.startsWith('custom:')
+    ? apiUrl('/view/custom/' + item.id.slice(7) + '.html')
+    : apiUrl('/view/' + item.id + '.html');
+  frame.src = url;
+  live.classList.add('active');
+  drawTimeline();
+}
+
+function timelineItemsFor(id) {
+  const orderedChanges = events
+    .filter(event => event.charts?.some(chart => chart.id === id))
+    .slice()
+    .sort((a, b) => a.at.localeCompare(b.at));
+  const hasBaselineChart = baselineEvent && (
+    baselineEvent.charts?.some(chart => chart.id === id) ||
+    baselineEvent.diagrams?.some(chart => chart.id === id)
+  );
+  return hasBaselineChart ? [{ ...baselineEvent, id: 'baseline', isBaseline: true }, ...orderedChanges] : orderedChanges;
+}
+
+function drawTimeline() {
+  const id = chartId(active);
+  const relevant = timelineItemsFor(id);
+  const width = Math.max(560, relevant.length * 98);
+  const height = 46;
+  axis.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
+  axis.setAttribute('width', width);
+  axis.replaceChildren();
+  emptyTrack.hidden = Boolean(relevant.length);
+  timelineTitle.textContent = (diagrams.find(item => item.id === active)?.title || titles[active] || '当前图表') + ' · 独立时间轴';
+  if (!relevant.length) return;
+  const rail = document.createElementNS(NS, 'line');
+  rail.setAttribute('x1', '24');
+  rail.setAttribute('x2', String(width - 24));
+  rail.setAttribute('y1', '14');
+  rail.setAttribute('y2', '14');
+  rail.setAttribute('stroke', '#30415b');
+  axis.append(rail);
+  for (let i = 0; i < relevant.length; i++) {
+    const event = relevant[i];
+    const x = relevant.length === 1 ? width / 2 : 28 + i * (width - 56) / (relevant.length - 1);
+    const g = document.createElementNS(NS, 'g');
+    const dot = document.createElementNS(NS, 'circle');
+    const label = document.createElementNS(NS, 'text');
+    const isSelected = selectedEvent === event.id;
+    const isBase = Boolean(event.isBaseline || event.id === 'baseline');
+    g.setAttribute('class', 'tick' + (isBase ? ' baseline' : '') + (isSelected ? ' selected active' : ''));
+    g.setAttribute('data-event', event.id);
+    g.setAttribute('role', 'button');
+    g.setAttribute('tabindex', '0');
+    const tip = eventLabel(event) + (event.at ? ' · ' + shortTime(event.at) : '') + (event.turn?.summary ? ' · ' + event.turn.summary : '');
+    g.setAttribute('aria-label', tip);
+    const titleEl = document.createElementNS(NS, 'title');
+    titleEl.textContent = tip;
+    dot.setAttribute('cx', x);
+    dot.setAttribute('cy', '14');
+    dot.setAttribute('r', isSelected ? '6' : '4.5');
+    label.setAttribute('x', x);
+    label.setAttribute('y', '38');
+    label.setAttribute('text-anchor', 'middle');
+    label.textContent = eventLabel(event).slice(0, 12);
+    g.append(titleEl, dot, label);
+    g.onclick = () => openEvent(event);
+    g.onkeydown = e => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openEvent(event);
+      }
+    };
+    axis.append(g);
+  }
+}
+
+async function openEvent(event) {
+  selectedEvent = event.id;
+  updateQueryState(active, event.id);
+  live.classList.remove('active');
+  drawTimeline();
+  const targetChartId = chartId(active);
+  if ((event.isBaseline || event.id === 'baseline') && baselineEvent?.diagrams) {
+    const baseChart = baselineEvent.diagrams.find(item => item.id === targetChartId);
+    if (baseChart?.afterUrl) {
+      frame.src = apiUrl(baseChart.afterUrl);
+      return;
+    }
+  }
+  const response = await fetch(apiUrl('/api/history/' + encodeURIComponent(event.id)), { cache: 'no-store' });
+  const full = await response.json();
+  const chart = full.diagrams?.find(item => item.id === targetChartId);
+  if (selectedEvent === event.id && chart?.afterUrl) {
+    frame.src = apiUrl(chart.afterUrl);
+  }
+}
+
+function applyTurnStatus(turnState) {
+  if (!turnState || typeof turnState !== 'object') return;
+  turnsSupported = true;
+  syncBox.hidden = false;
+  if (turnState.syncMode && syncLabels[turnState.syncMode]) {
+    syncModeSelect.value = turnState.syncMode;
+  }
+  const activeCount = Number(turnState.activeTurnCount ?? turnState.activeTurns?.length ?? 0);
+  const bufferedCount = Number(turnState.bufferedFileCount ?? turnState.bufferedFiles?.length ?? 0);
+  if (activeCount > 0 || bufferedCount > 0) {
+    turnPill.hidden = false;
+    turnPill.classList.remove('idle');
+    const leadTurn = Array.isArray(turnState.activeTurns) && turnState.activeTurns[0];
+    const agentLabel = leadTurn?.agent ? leadTurn.agent + ' 对话进行中' : 'AI 对话进行中';
+    if (activeCount > 0) {
+      turnPill.textContent = agentLabel + (activeCount > 1 ? ' (' + activeCount + ')' : '') + ' · 已暂存 ' + bufferedCount + ' 个文件';
+    } else {
+      turnPill.textContent = (syncLabels[turnState.syncMode] || '缓冲等待中') + ' · 已暂存 ' + bufferedCount + ' 个文件';
+    }
+  } else {
+    turnPill.hidden = false;
+    turnPill.classList.add('idle');
+    turnPill.textContent = syncLabels[turnState.syncMode] || '混合同步';
+  }
+}
+
+async function loadTurnStatus() {
+  try {
+    const res = await fetch(apiUrl('/api/turns'), { cache: 'no-store' });
+    if (res.status === 404) {
+      const stRes = await fetch(apiUrl('/api/status'), { cache: 'no-store' });
+      if (stRes.ok) {
+        const st = await stRes.json();
+        if (st.turnStatus || st.turns || st.syncMode) {
+          applyTurnStatus(st.turnStatus || st.turns || { syncMode: st.syncMode });
+        }
+      }
+      return;
+    }
+    if (!res.ok) return;
+    const data = await res.json();
+    applyTurnStatus(data.status || data);
+  } catch {
+    // Optional turn endpoint; keep dashboard functional if unavailable
+  }
+}
+
+syncModeSelect.onchange = async () => {
+  const mode = syncModeSelect.value;
+  for (const endpoint of ['/api/turns/mode', '/api/turns', '/api/sync-mode']) {
+    try {
+      const res = await fetch(apiUrl(endpoint), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ syncMode: mode, mode }),
+      });
+      if (res.status === 404) continue;
+      if (res.ok) {
+        const payload = await res.json();
+        applyTurnStatus(payload.status || payload);
+        status.textContent = '已切换为：' + (syncLabels[mode] || mode);
+      }
+      return;
+    } catch {
+      return;
+    }
+  }
+};
+
+syncFlushBtn.onclick = async () => {
+  syncFlushBtn.disabled = true;
+  try {
+    const res = await fetch(apiUrl('/api/turns/flush'), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ summary: '手动立即同步缓冲' }),
+    });
+    if (res.status === 404) {
+      syncFlushBtn.hidden = true;
+      return;
+    }
+    if (res.ok) {
+      const payload = await res.json();
+      if (payload.status) applyTurnStatus(payload.status);
+      status.textContent = '已立即同步暂存变更';
+    }
+  } catch {
+    // Ignore transient network errors
+  } finally {
+    syncFlushBtn.disabled = false;
+  }
+};
+
+function countItems(val) {
+  if (typeof val === 'number') return val;
+  if (Array.isArray(val)) return val.length;
+  return 0;
+}
+
+function formatItemsList(val) {
+  if (!Array.isArray(val) || !val.length) return '';
+  return val.slice(0, 6).map(item => typeof item === 'string' ? item : (item?.label || item?.title || item?.id || item?.module || '')).filter(Boolean).join('、');
+}
+
+let blueprintRequestSerial = 0;
+async function loadBlueprintAlignment() {
+  const reqId = ++blueprintRequestSerial;
+  blueprintStatus.textContent = '正在对比规划蓝图与实时代码图…';
+  blueprintContent.replaceChildren();
+  blueprintUnplanned.textContent = '';
+  try {
+    const res = await fetch(apiUrl('/api/blueprints/alignment'), { cache: 'no-store' });
+    if (reqId !== blueprintRequestSerial) return;
+    if (res.status === 404) {
+      blueprintStatus.textContent = '当前后端尚未暴露 /api/blueprints/alignment 或暂无规划态蓝图。';
+      return;
+    }
+    const data = await res.json();
+    if (reqId !== blueprintRequestSerial) return;
+    if (!res.ok) throw new Error(data.error || '读取蓝图对照失败');
+    blueprintContent.replaceChildren();
+    blueprintUnplanned.textContent = '';
+    const plans = Array.isArray(data.blueprints) ? data.blueprints : (Array.isArray(data.plans) ? data.plans : (Array.isArray(data.diagrams) ? data.diagrams : []));
+    if (!plans.length) {
+      blueprintStatus.textContent = '当前没有已发布的规划蓝图（mode: plan）。通过 MCP 发布规划蓝图后可在此实时核对落地进度。';
+    } else {
+      blueprintStatus.textContent = '共对比 ' + plans.length + ' 张理想规划蓝图：';
+      for (const plan of plans) {
+        const rawId = String(plan.id || '').replace(/^custom:/, '');
+        const tabId = 'custom:' + rawId;
+        const ratioRaw = typeof plan.coverageRatio === 'number'
+          ? plan.coverageRatio
+          : (typeof plan.summary?.coverageRatio === 'number' ? plan.summary.coverageRatio : 0);
+        const pct = Math.max(0, Math.min(100, Math.round(ratioRaw <= 1 ? ratioRaw * 100 : ratioRaw)));
+        const card = make('div', undefined, 'bp-card');
+        const head = make('div', undefined, 'bp-card-head');
+        head.append(make('strong', (plan.title || rawId || '规划蓝图') + ' · 覆盖率 ' + pct + '%'));
+        if (rawId) {
+          const jumpBtn = make('button', '切换到此蓝图');
+          jumpBtn.type = 'button';
+          jumpBtn.style.cssText = 'background:#1e3a63;color:#e8effa;border:1px solid #4c7ec4;border-radius:7px;padding:4px 9px;cursor:pointer;font-size:12px';
+          jumpBtn.onclick = () => {
+            if (diagrams.some(d => d.id === tabId)) select(tabId);
+            else refreshCatalog(tabId);
+          };
+          head.append(jumpBtn);
+        }
+        card.append(head);
+
+        const bar = make('div', undefined, 'bp-bar');
+        const fill = make('div', undefined, 'bp-fill');
+        fill.style.width = pct + '%';
+        bar.append(fill);
+        card.append(bar);
+
+        const impl = plan.implemented ?? plan.items?.implemented ?? plan.summary?.implementedCount ?? 0;
+        const part = plan.partial ?? plan.items?.partial ?? plan.summary?.partialCount ?? 0;
+        const planned = plan.planned ?? plan.missing ?? plan.items?.planned ?? plan.summary?.plannedCount ?? 0;
+        const vConn = plan.verifiedConnections ?? plan.connections?.verified ?? plan.summary?.verifiedConnections ?? 0;
+        const mConn = plan.missingConnections ?? plan.connections?.missing ?? plan.summary?.missingConnections ?? 0;
+
+        const pills = make('div', undefined, 'bp-pills');
+        pills.append(make('span', '已落地 ' + countItems(impl), 'bp-pill ok'));
+        pills.append(make('span', '部分实现 ' + countItems(part), 'bp-pill warn'));
+        pills.append(make('span', '待实现 ' + countItems(planned), 'bp-pill miss'));
+        pills.append(make('span', '已验证连接 ' + countItems(vConn), 'bp-pill ok'));
+        pills.append(make('span', '缺失连接 ' + countItems(mConn), 'bp-pill miss'));
+        card.append(pills);
+
+        const missingNames = formatItemsList(Array.isArray(planned) ? planned : plan.missingItems);
+        if (missingNames) {
+          card.append(make('div', '待落地项：' + missingNames, 'bp-detail'));
+        }
+        const planUnplanned = formatItemsList(plan.unplannedLiveModules || plan.unplannedModules);
+        if (planUnplanned) {
+          card.append(make('div', '蓝图外实时模块：' + planUnplanned, 'bp-detail'));
+        }
+        blueprintContent.append(card);
+      }
+    }
+    const globalUnplanned = formatItemsList(data.unplannedLiveModules || data.unplannedModules);
+    if (globalUnplanned) {
+      blueprintUnplanned.textContent = '未纳入规划蓝图的实时代码模块：' + globalUnplanned;
+    }
+  } catch (error) {
+    blueprintStatus.textContent = '蓝图对照加载失败：' + error.message;
+  }
+}
+
+blueprintBtn.onclick = () => {
+  const nextHidden = !blueprintDrawer.hidden;
+  blueprintDrawer.hidden = nextHidden;
+  blueprintBtn.classList.toggle('active', !nextHidden);
+  if (!nextHidden) loadBlueprintAlignment();
+};
+document.querySelector('#blueprint-close').onclick = () => {
+  blueprintDrawer.hidden = true;
+  blueprintBtn.classList.remove('active');
+};
+document.querySelector('#blueprint-refresh').onclick = () => loadBlueprintAlignment();
+
+async function refreshCatalog(preferredView = active) {
+  const response = await fetch(apiUrl('/api/catalog'), { cache: 'no-store' });
+  const catalog = await response.json();
+  diagrams = catalog.diagrams || [];
+  nav.replaceChildren();
+  for (const item of diagrams) {
+    const button = document.createElement('button');
+    button.dataset.view = item.id;
+    button.textContent = item.title;
+    button.onclick = () => select(item.id);
+    nav.append(button);
+  }
+  const urlView = new URLSearchParams(location.search).get('view');
+  const next = diagrams.some(item => item.id === preferredView)
+    ? preferredView
+    : (diagrams.some(item => item.id === urlView) ? urlView : 'dependency-3d');
+  select(next);
+}
+
+async function load() {
+  const [catalogResponse, historyResponse] = await Promise.all([
+    fetch(apiUrl('/api/catalog'), { cache: 'no-store' }),
+    fetch(apiUrl('/api/history?limit=100&includeBaseline=1'), { cache: 'no-store' }),
+  ]);
+  const catalog = await catalogResponse.json();
+  const historyValue = await historyResponse.json();
+  diagrams = catalog.diagrams || [];
+  events = (historyValue.events || []).filter(item => !item.isBaseline && item.id !== 'baseline');
+  baselineEvent = historyValue.baseline || (historyValue.events || []).find(item => item.isBaseline || item.id === 'baseline') || null;
+  historyCursor = Number(historyValue.cursor) || 0;
+  if (historyValue.turnStatus || historyValue.turns) applyTurnStatus(historyValue.turnStatus || historyValue.turns);
+  loadTurnStatus();
+
+  nav.replaceChildren();
+  for (const item of diagrams) {
+    const button = document.createElement('button');
+    button.dataset.view = item.id;
+    button.textContent = item.title;
+    button.onclick = () => select(item.id);
+    nav.append(button);
+  }
+  const currentParams = new URLSearchParams(location.search);
+  const view = diagrams.some(item => item.id === currentParams.get('view')) ? currentParams.get('view') : 'dependency-3d';
+  select(view);
+  const wanted = currentParams.get('event');
+  if (wanted === 'baseline' && baselineEvent) {
+    openEvent(baselineEvent);
+  } else {
+    const event = events.find(item => item.id === wanted && item.charts?.some(chart => chart.id === chartId(active)));
+    if (event) openEvent(event);
+  }
+
+  client.connectEvents({
+    since: historyCursor,
+    handlers: {
+      history(item) {
+        upsertHistoryEvent(item);
+        if (!blueprintDrawer.hidden) loadBlueprintAlignment();
+      },
+      turn(payload) {
+        if (payload && typeof payload === 'object') applyTurnStatus(payload.status || payload);
+      },
+      update(x) {
+        const turnTag = x.turn?.agent ? ' [' + x.turn.agent + (x.turn.summary ? ': ' + x.turn.summary.slice(0, 28) : '') + ']' : '';
+        status.textContent = x.noop
+          ? '无变化'
+          : '已更新 ' + x.changed.length + ' 个文件，重绘 ' + (x.rendered.join('、') || '无视图') + '，模型调用 ' + x.counters.tokenCalls + ' 次' + turnTag;
+        if (x.turnStatus) applyTurnStatus(x.turnStatus);
+        else if (turnsSupported) loadTurnStatus();
+        if (x.settingsChanged) refreshCatalog().catch(error => { status.textContent = error.message; });
+        if (!selectedEvent && x.rendered.includes(active)) frame.src = frame.src.split('?')[0] + '?v=' + Date.now();
+        if (!blueprintDrawer.hidden) loadBlueprintAlignment();
+      },
+      authored() {
+        refreshCatalog().catch(error => { status.textContent = error.message; });
+        if (active.startsWith('custom:') && !selectedEvent) frame.src = frame.src.split('?')[0] + '?v=' + Date.now();
+        if (!blueprintDrawer.hidden) loadBlueprintAlignment();
+      },
+    },
+    onError() {
+      status.textContent = '正在重连监听服务';
+    },
+  });
+}
+
+live.onclick = () => select(active);
+load().catch(error => { status.textContent = error.message; });
+</script>
+</body>
+</html>

@@ -40,11 +40,20 @@ The watcher cannot start or call a Codex conversation. It records pending review
 
 `archify_status` includes `featureCoverage.unclassifiedModules`. These are deterministic directory groups that do not match the explicit feature path rules, and the architecture view labels them `待归类`. `archify_recent_changes` returns a compact persistent history of changed paths, functions, imports, and source digests. Do not silently assign business meaning. When the user asks to classify modules, inspect only the candidate modules and their relevant imports, propose a label with file and function evidence, then get user approval before editing the configured flow file's `features` paths. The status response includes `flowFile`; saving a confirmed rule causes the existing watcher to refresh the architecture view without a model request.
 
-## Publish an idea that is not implemented
+## Publish an ideal blueprint (`mode: "plan"`) and compare with live code
 
-1. Use the original Archify skill to author the appropriate native diagram from the user's idea. Do not present planned steps or components as facts found in source code.
-2. Run the original skill's `finalize` command and publish the accepted diagram with `archify_publish_diagram`, setting `mode: "plan"`. If updating an existing diagram, list diagrams and pass the current digest as `expectedDigest`.
+1. Use the original Archify skill to author the appropriate native diagram from the user's ideal blueprint or unimplemented idea. Do not present planned steps or components as facts found in source code.
+2. Optionally attach implementation target hints via `bindings` (mapping component/node/participant IDs or labels to `{ paths: ["src/..."], functions: ["..."] }`) when calling `archify_publish_diagram` with `mode: "plan"`. If updating an existing diagram, list diagrams and pass the current digest as `expectedDigest`.
 3. Keep it separate from source-tracked views. The dashboard marks it `规划 · 尚未实现`, and source updates do not rewrite the plan.
+4. When discussing architecture progress or drift against the user's ideal blueprint, call `archify_compare_blueprint` (with optional `id`). It deterministically compares the pinned blueprint against the live `CodeGraph` to report `implemented`, `partial`, and `planned` components, `verified` vs `missing-link` connections, and `unplannedModules`.
+
+## Synchronize per AI conversation turn
+
+To align multi-diagram updates and replay history with each AI conversation turn instead of fragmented file saves:
+- Before editing multiple files in a coding turn, call `archify_begin_turn` with `windowId`, `agent`, and a brief `summary` of what this turn is doing. The backend buffers file-watcher notifications while the turn is active.
+- After finishing code edits in the turn, call `archify_end_turn` with the returned `turnId` (and updated `summary`). All affected built-in views (3D dependency graph, functional architecture, file tree, local sequence) and impacted tracked flows will update together in one atomic pass and record a single turn-annotated history milestone.
+- If a turn already finished editing files without `archify_begin_turn` (or when `syncMode` is `'turn'`), call `archify_commit_turn` to flush buffered edits with turn metadata in one step.
+- Use `archify_history` to inspect full project evolution from `#0 初始基线` through every recorded turn.
 
 ## Change the dashboard
 

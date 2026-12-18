@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Archify 图表历史与全生命周期回放</title>
+<style>
+*{box-sizing:border-box}:root{color-scheme:dark;--bg:#09111f;--panel:#101c2e;--line:#25334a;--muted:#9cafc9;--blue:#70aaff;--green:#55d6a1;--amber:#f5b963}
+body{margin:0;background:var(--bg);color:#e8effa;font:13px/1.5 system-ui,sans-serif}
+header{padding:14px 20px;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:center;flex-wrap:wrap}h1{font-size:18px;margin:0}a{color:#9cc5ff;text-decoration:none}a.nav-btn{background:#152239;color:#dbe8fa;border:1px solid #344763;border-radius:8px;padding:6px 11px}.muted{color:var(--muted)}
+.api-badge{display:inline-flex;align-items:center;gap:6px;background:#13253e;color:#9cc5ff;border:1px solid #2e4b73;border-radius:999px;padding:3px 10px;font-size:12px}
+main{max-width:1500px;margin:14px auto;padding:0 16px}.toolbar,.panel{background:var(--panel);border:1px solid #30415b;border-radius:12px;padding:12px}.toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.toolbar button,.chart-pick{background:#152239;color:#dbe8fa;border:1px solid #344763;border-radius:8px;padding:7px 10px;cursor:pointer}.toolbar button:disabled{opacity:.4;cursor:default}.toolbar .primary,.chart-pick.active{background:#2858a5;border-color:#70aaff}
+.layout{display:grid;grid-template-columns:minmax(300px,390px) minmax(0,1fr);gap:12px;margin-top:12px;align-items:start}.panel h2{font-size:14px;margin:0 0 10px}.tracks{overflow:auto;margin-top:12px}.track{display:grid;grid-template-columns:minmax(120px,155px) minmax(400px,1fr);align-items:center;border-top:1px solid #25334a;padding:7px 0}.track-title{color:#c9d7e9;font-size:12px}.track-svg{height:42px;min-width:100%;display:block}.rail{stroke:#334660;stroke-width:2}.event-dot{cursor:pointer;fill:#172b45;stroke:#7696bd;stroke-width:2}.event-dot.baseline{stroke:#55d6a1}.event-dot:hover,.event-dot.selected{fill:#70aaff;stroke:#e6f1ff}.event-dot.baseline.selected{fill:#55d6a1;stroke:#e6fff6}.event-label{fill:#9cafc9;font:10px system-ui}
+.stage-list{max-height:calc(100vh - 250px);overflow:auto}.stage{display:block;width:100%;text-align:left;background:#121f33;color:#e8effa;border:1px solid #30415b;border-radius:9px;padding:10px;margin:7px 0;cursor:pointer}.stage.baseline{border-color:#265b49;background:#0e2124}.stage:hover,.stage.active{background:#1d3c68;border-color:#70aaff}.stage.baseline.active{background:#153d38;border-color:#55d6a1}.stage strong{display:block;font-size:12px}.stage small{display:block;color:#a8bad2;margin-top:3px}.stage .counts{color:#7dd8b1;font-variant-numeric:tabular-nums}
+.turn-badge{display:inline-flex;align-items:center;gap:5px;background:#2a200f;color:#ffd48a;border:1px solid #6b4e1e;border-radius:999px;padding:2px 8px;font-size:11px;margin-top:4px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.turn-card{margin:10px 0;padding:10px 12px;background:#1a1b28;border:1px solid #594422;border-radius:10px}
+.turn-card-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px}
+.turn-chip{background:#2d2210;color:#ffd48a;border:1px solid #755622;border-radius:999px;padding:2px 9px;font-size:11px;font-weight:600}
+.turn-window{color:#b4c6e0;font-size:11px;font-family:ui-monospace,Consolas,monospace}
+.turn-summary{color:#f2e7d3;margin:4px 0 0;font-size:13px;overflow-wrap:anywhere}
+.event-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap}.event-head h2{margin:0;font-size:16px}.event-copy{color:#c5d3e6;margin:7px 0}.tags{display:flex;gap:5px;flex-wrap:wrap}.tag{color:#a9c8f2;background:#1b2b44;border-radius:20px;padding:3px 8px;font-size:11px}.tag.baseline{color:#8be9c1;background:#102d27;border:1px solid #265b49}
+.charts{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.views{display:grid;grid-template-columns:1fr 1fr;gap:10px}.version{min-width:0;background:#0b1524;border:1px solid #2a3b54;border-radius:10px;overflow:hidden}.version h3{margin:0;padding:7px 10px;border-bottom:1px solid #2a3b54;font-size:12px;color:#b8cbe4}.version iframe{display:block;width:100%;height:min(50vh,480px);border:0;background:#fff}.diff{margin-top:11px;display:grid;gap:7px}.diff-row{border-top:1px solid #30415b;padding-top:7px}.diff-row strong{color:#d6e4f8}.diff-items{color:#bac9dd;font-size:11px;overflow-wrap:anywhere;margin:3px 0}
+.empty{padding:16px;color:var(--muted);background:#121f33;border-radius:9px}.playing{color:#7dd8b1}#speed{background:#152239;color:#e8effa;border:1px solid #344763;border-radius:7px;padding:6px}
+@media(max-width:900px){.layout{grid-template-columns:1fr}.stage-list{max-height:260px}.track{grid-template-columns:1fr}.views iframe{height:44vh}}
+@media(max-width:580px){.views{grid-template-columns:1fr}.track-svg{height:38px}.version iframe{height:40vh}}
+</style>
+</head>
+<body>
+<header>
+  <h1>图表变化回放</h1>
+  <span id="api-badge" class="api-badge" hidden></span>
+  <a id="link-dashboard" class="nav-btn" href="/">返回实时图表</a>
+  <a id="link-reviews" class="nav-btn" href="/reviews">业务线复核</a>
+  <span id="summary" class="muted">读取历史中…</span>
+</header>
+<main>
+<section class="toolbar" aria-label="历史播放控制">
+  <button id="restart" type="button">从 #0 开始</button>
+  <button id="previous" type="button">上一步</button>
+  <button id="play" class="primary" type="button">播放</button>
+  <button id="next" type="button">下一步</button>
+  <label class="muted">播放间隔 <select id="speed"><option value="2000">2 秒</option><option value="1000">1 秒</option><option value="4000">4 秒</option></select></label>
+  <span id="play-state" class="muted">按时间查看从初始基线到最新版本的全生命周期变化。</span>
+</section>
+<section class="panel tracks" id="tracks" aria-label="每张图的变化时间轴"></section>
+<div class="layout">
+  <aside class="panel"><h2>全生命周期阶段</h2><div id="stages" class="stage-list"></div></aside>
+  <section class="panel" id="detail"><div class="empty">选择时间轴上的基线或变化点，查看图表前后对照与 AI 对话轮次线索。</div></section>
+</div>
+</main>
+<script src="/connection/archify-client.js"></script>
+<script>
+const client = window.ArchifyClient;
+const { params, apiBase: API_BASE, apiUrl, withApi, resolveBackendUrl } = client;
+
+document.querySelector('#link-dashboard').href = withApi('/');
+document.querySelector('#link-reviews').href = withApi('/reviews');
+const apiBadge = document.querySelector('#api-badge');
+if (API_BASE) {
+  apiBadge.hidden = false;
+  apiBadge.textContent = 'API ' + API_BASE;
+}
+
+const NS = 'http://www.w3.org/2000/svg';
+const summary = document.querySelector('#summary');
+const tracks = document.querySelector('#tracks');
+const stages = document.querySelector('#stages');
+const detail = document.querySelector('#detail');
+const play = document.querySelector('#play');
+const playState = document.querySelector('#play-state');
+const restartBtn = document.querySelector('#restart');
+
+let events = [];
+let baselineEvent = null;
+let selectedEvent = '';
+let selectedChart = '';
+let timer = null;
+let historyCursor = 0;
+
+function make(tag, text, cls) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (cls) node.className = cls;
+  return node;
+}
+
+function isBaselineItem(event) {
+  return Boolean(event && (event.isBaseline || event.id === 'baseline'));
+}
+
+function chartTitle(chart) {
+  return chart.title || chart.id;
+}
+
+function shortTime(value) {
+  const date = new Date(value);
+  return Number.isNaN(+date) ? '' : date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+}
+
+function eventSources(event) {
+  return Array.isArray(event.source) ? event.source : [event.source].filter(Boolean);
+}
+
+function eventTickLabel(event) {
+  if (isBaselineItem(event)) return '#0 初始基线';
+  if (event.sequence != null) return '#' + event.sequence;
+  return shortTime(event.at);
+}
+
+function eventTitle(event) {
+  if (isBaselineItem(event)) return event.label || '#0 初始基线';
+  if (event.sequence != null) {
+    return '第 ' + event.sequence + ' 次代码变化' + (event.turn?.agent ? ' · ' + event.turn.agent : '');
+  }
+  const sources = eventSources(event);
+  return sources.includes('code-index')
+    ? '代码更新'
+    : sources.includes('tracked-flow')
+      ? '追踪流程更新'
+      : sources.includes('authored-diagram')
+        ? '图表发布或修改'
+        : shortTime(event.at);
+}
+
+function eventDescription(event) {
+  if (isBaselineItem(event)) {
+    return '项目初始基线快照 · ' + (event.files?.length || 0) + ' 个源码文件 · ' + (event.diagramCount || event.charts?.length || 0) + ' 张初始图表';
+  }
+  const sources = eventSources(event).map(value => ({
+    'code-index': '代码索引',
+    'tracked-flow': '代码追踪流程',
+    'authored-diagram': '用户图表',
+    'baseline': '初始基线',
+  }[value] || value));
+  const activity = event.sessionActivities?.length ? ' · ' + event.sessionActivities.length + ' 个 Codex 会话线索' : '';
+  return (event.files?.length || 0) + ' 个受影响文件 · ' + (event.diagramCount || 0) + ' 张图 · ' + (sources.join('、') || '图表变化') + activity;
+}
+
+function turnBadgeText(turn) {
+  if (!turn || typeof turn !== 'object') return '';
+  const parts = [];
+  parts.push('AI 轮次' + (turn.agent ? ' · ' + turn.agent : ''));
+  if (turn.windowId) parts.push('窗口 ' + turn.windowId);
+  if (turn.summary) parts.push(turn.summary);
+  return parts.join(' · ');
+}
+
+function chronologicalEvents() {
+  const orderedChanges = events
+    .filter(item => !isBaselineItem(item))
+    .slice()
+    .sort((a, b) => (a.at || '').localeCompare(b.at || ''));
+  return baselineEvent ? [{ ...baselineEvent, id: 'baseline', isBaseline: true }, ...orderedChanges] : orderedChanges;
+}
+
+function eventHasChart(event, id) {
+  return Boolean(
+    event?.charts?.some(chart => chart.id === id) ||
+    event?.diagrams?.some(chart => chart.id === id)
+  );
+}
+
+function chartsInOrder() {
+  const ids = new Map();
+  for (const event of chronologicalEvents()) {
+    for (const chart of event.charts || event.diagrams || []) {
+      if (!ids.has(chart.id)) ids.set(chart.id, chart.title || chart.id);
+    }
+  }
+  return [...ids];
+}
+
+function updateSummaryText() {
+  const all = chronologicalEvents();
+  if (!all.length) {
+    summary.textContent = '还没有图表变化';
+    restartBtn.hidden = true;
+    return;
+  }
+  restartBtn.hidden = !baselineEvent;
+  const baseHint = baselineEvent ? '含 #0 初始基线 + ' + events.length + ' 次演进' : '保留 ' + events.length + ' 个时间点';
+  summary.textContent = baseHint + ' · 每张图独立显示 · 支持从头到尾全生命周期回放';
+}
+
+function renderTracks() {
+  tracks.replaceChildren(make('h2', '每张图一条时间轴'));
+  const allEvents = chronologicalEvents();
+  if (!allEvents.length) {
+    tracks.append(make('div', '目前还没有图表变化。完成代码修改后，事件会按图表分轨记录。', 'empty'));
+    return;
+  }
+  const width = Math.max(480, allEvents.length * 88);
+  for (const [id, title] of chartsInOrder()) {
+    const row = make('div', undefined, 'track');
+    const label = make('div', title, 'track-title');
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'track-svg');
+    svg.setAttribute('viewBox', '0 0 ' + width + ' 42');
+    svg.setAttribute('width', width);
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', title + ' 的独立时间轴');
+    const rail = document.createElementNS(NS, 'line');
+    rail.setAttribute('class', 'rail');
+    rail.setAttribute('x1', '26');
+    rail.setAttribute('x2', String(width - 26));
+    rail.setAttribute('y1', '15');
+    rail.setAttribute('y2', '15');
+    svg.append(rail);
+    for (let i = 0; i < allEvents.length; i++) {
+      const event = allEvents[i];
+      if (!eventHasChart(event, id)) continue;
+      const x = allEvents.length === 1 ? width / 2 : 30 + i * (width - 60) / (allEvents.length - 1);
+      const g = document.createElementNS(NS, 'g');
+      const dot = document.createElementNS(NS, 'circle');
+      const text = document.createElementNS(NS, 'text');
+      const active = event.id === selectedEvent && id === selectedChart;
+      const isBase = isBaselineItem(event);
+      g.setAttribute('class', active ? 'active' : '');
+      g.setAttribute('data-event', event.id);
+      g.setAttribute('data-chart', id);
+      g.setAttribute('role', 'button');
+      g.setAttribute('tabindex', '0');
+      dot.setAttribute('class', 'event-dot' + (isBase ? ' baseline' : '') + (active ? ' selected' : ''));
+      dot.setAttribute('cx', x);
+      dot.setAttribute('cy', '15');
+      dot.setAttribute('r', active ? '6' : '5');
+      text.setAttribute('class', 'event-label');
+      text.setAttribute('x', x);
+      text.setAttribute('y', '37');
+      text.setAttribute('text-anchor', 'middle');
+      text.textContent = eventTickLabel(event);
+      const tip = title + ' · ' + eventTitle(event) + (event.turn?.summary ? ' · ' + event.turn.summary : '');
+      const titleNode = document.createElementNS(NS, 'title');
+      titleNode.textContent = tip;
+      g.append(titleNode, dot, text);
+      g.setAttribute('aria-label', tip);
+      g.onclick = () => show(event, id);
+      g.onkeydown = e => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          show(event, id);
+        }
+      };
+      svg.append(g);
+    }
+    row.append(label, svg);
+    tracks.append(row);
+  }
+}
+
+function totals(chart) {
+  return (chart.changes || []).reduce((sum, item) => sum + item.addedCount + item.removedCount + item.modifiedCount, 0);
+}
+
+function diffTotal(chart, kind) {
+  return (chart.diff || []).reduce((sum, item) => sum + (item[kind + 'Count'] || 0), 0);
+}
+
+async function fetchFullEvent(event) {
+  if (isBaselineItem(event)) {
+    if (Array.isArray(baselineEvent?.diagrams) && baselineEvent.diagrams.some(d => d.afterUrl)) {
+      return baselineEvent;
+    }
+    const baseRes = await fetch(apiUrl('/api/history/baseline'), { cache: 'no-store' });
+    if (baseRes.ok) {
+      const fullBase = await baseRes.json();
+      baselineEvent = { ...baselineEvent, ...fullBase, id: 'baseline', isBaseline: true };
+      return baselineEvent;
+    }
+  }
+  const response = await fetch(apiUrl('/api/history/' + encodeURIComponent(event.id)), { cache: 'no-store' });
+  const full = await response.json();
+  if (!response.ok) throw new Error(full.error || '无法读取图表版本');
+  return full;
+}
+
+function renderTurnCard(turn) {
+  const box = make('section', undefined, 'turn-card');
+  const head = make('div', undefined, 'turn-card-head');
+  head.append(make('span', 'AI 对话轮次' + (turn.agent ? ' · ' + turn.agent : ''), 'turn-chip'));
+  if (turn.windowId) head.append(make('span', '窗口: ' + turn.windowId, 'turn-window'));
+  if (turn.sessionId) head.append(make('span', '会话: ' + turn.sessionId, 'turn-window'));
+  if (turn.turnId) head.append(make('span', 'Turn: ' + turn.turnId, 'turn-window'));
+  if (turn.autoClosed) head.append(make('span', '空闲自动收口', 'turn-window'));
+  box.append(head);
+  if (turn.summary) {
+    box.append(make('p', '提示词 / 任务摘要：' + turn.summary, 'turn-summary'));
+  }
+  return box;
+}
+
+async function show(event, chartId) {
+  selectedEvent = event.id;
+  selectedChart = chartId;
+  renderTracks();
+  stages.querySelector('.active')?.classList.remove('active');
+  stages.querySelector('[data-stage="' + CSS.escape(event.id) + '"]')?.classList.add('active');
+  detail.replaceChildren(make('div', '正在加载这张图的前后版本…', 'empty'));
+  try {
+    const full = await fetchFullEvent(event);
+    if (selectedEvent !== event.id || selectedChart !== chartId) return;
+    const chartList = full.diagrams || [];
+    const chart = chartList.find(item => item.id === chartId) || chartList[0];
+    if (!chart) throw new Error('这条记录不包含所选图表');
+    selectedChart = chart.id;
+    detail.replaceChildren();
+
+    const top = make('div', undefined, 'event-head');
+    const heading = make('div');
+    heading.append(make('h2', eventTitle(full)));
+    if (full.at) heading.append(make('p', new Date(full.at).toLocaleString('zh-CN'), 'muted'));
+    const tags = make('div', undefined, 'tags');
+    if (isBaselineItem(full)) tags.append(make('span', '#0 初始基线', 'tag baseline'));
+    for (const label of [chartTitle(chart), chart.id === 'dependency-3d' ? '整体依赖' : '', chart.id === 'galaxy-3d' ? '星系图谱' : '', chart.id === 'local-sequence' ? '局部流程' : '']) {
+      if (label) tags.append(make('span', label, 'tag'));
+    }
+    top.append(heading, tags);
+    detail.append(top);
+
+    if (chartList.length > 1) {
+      const picker = make('div', undefined, 'charts');
+      for (const candidate of chartList) {
+        const btn = make('button', chartTitle(candidate), 'chart-pick' + (candidate.id === chart.id ? ' active' : ''));
+        btn.type = 'button';
+        btn.onclick = () => show(event, candidate.id);
+        picker.append(btn);
+      }
+      detail.append(picker);
+    }
+
+    const activeTurn = full.turn || event.turn;
+    if (activeTurn) {
+      detail.append(renderTurnCard(activeTurn));
+    }
+
+    detail.append(make('p', eventDescription(full), 'event-copy'));
+    if (full.files?.length) detail.append(make('p', '关联源码 ' + full.files.slice(0, 30).join(' · ') + (full.files.length > 30 ? ' 等 ' + full.files.length + ' 个文件' : ''), 'muted'));
+
+    if (full.sessionActivities?.length) {
+      const activity = make('section', undefined, 'diff');
+      activity.append(make('h3', '附近的 Codex 会话线索'));
+      activity.append(make('p', '依据工作区路径、近期文件重合和 30 分钟时间窗关联。它表示可能相关，不能证明该会话造成了代码修改。', 'muted'));
+      for (const session of full.sessionActivities) {
+        activity.append(make('p', session.provider + ' · ' + session.status + ' · ' + session.updatedAt, 'event-copy'));
+        if (session.summary) activity.append(make('p', session.summary, 'muted'));
+        if (session.files?.length) activity.append(make('p', '会话提及文件 ' + session.files.join(' · '), 'muted'));
+        if (session.tools?.length) activity.append(make('p', '工具 ' + session.tools.join(' · '), 'muted'));
+      }
+      detail.append(activity);
+    }
+
+    const figures = make('div', undefined, 'views');
+    for (const [side, title, url] of [['before', '变化前', chart.beforeUrl], ['after', isBaselineItem(full) ? '初始基线快照' : '变化后', chart.afterUrl]]) {
+      const box = make('section', undefined, 'version');
+      box.dataset.version = side;
+      box.append(make('h3', side === 'before' ? '打开变化前的交互图 · ' + title : title + (side === 'before' && !url ? ' · 初始版本' : '')));
+      if (url) {
+        const frame = document.createElement('iframe');
+        frame.id = side;
+        frame.title = chartTitle(chart) + ' · ' + title;
+        const targetUrl = resolveBackendUrl(url);
+        frame.src = targetUrl + (targetUrl.includes('?') ? '&' : '?') + 'highlight=1';
+        box.append(frame);
+      } else {
+        box.append(make('div', isBaselineItem(full) ? '此处为 #0 初始基线起点，无更早版本。' : '在这条历史范围内还没有更早版本。', 'empty'));
+      }
+      figures.append(box);
+    }
+    detail.append(figures);
+
+    const changes = make('section', undefined, 'diff');
+    changes.append(make('h3', '结构变化 · 新增 ' + diffTotal(chart, 'added') + ' · 删除 ' + diffTotal(chart, 'removed') + ' · 修改 ' + diffTotal(chart, 'modified')));
+    for (const change of chart.diff || []) {
+      const row = make('div', undefined, 'diff-row');
+      row.append(make('strong', change.collection + ' · +' + change.addedCount + '  −' + change.removedCount + '  ~' + change.modifiedCount));
+      const lines = [];
+      for (const item of (change.added || []).slice(0, 5)) lines.push('新增 ' + describe(item));
+      for (const item of (change.removed || []).slice(0, 5)) lines.push('删除 ' + describe(item));
+      for (const item of (change.modified || []).slice(0, 5)) lines.push('修改 ' + describe(item.after));
+      if (lines.length) row.append(make('p', lines.join('　 · 　'), 'diff-items'));
+      changes.append(row);
+    }
+    if (!chart.diff?.length) {
+      changes.append(make('p', isBaselineItem(full) ? '这是项目 #0 初始基线快照，后续所有演化步骤均以此为起点对比。' : '有新图表加入时间轴，这是该图的第一个版本。', 'muted'));
+    }
+    detail.append(changes);
+  } catch (error) {
+    if (selectedEvent === event.id) detail.replaceChildren(make('div', error.message, 'empty'));
+  }
+}
+
+function describe(item) {
+  return item?.after?.label || item?.after?.name || item?.after?.path || item?.label || item?.name || item?.path || item?.key || '已记录的结构变化';
+}
+
+function renderStages() {
+  stages.replaceChildren();
+  for (const event of chronologicalEvents()) {
+    const isBase = isBaselineItem(event);
+    const button = make('button', undefined, 'stage' + (isBase ? ' baseline' : '') + (event.id === selectedEvent ? ' active' : ''));
+    button.type = 'button';
+    button.dataset.stage = event.id;
+    const title = make('strong', eventTitle(event));
+    button.append(title);
+    if (event.turn) {
+      button.append(make('span', turnBadgeText(event.turn), 'turn-badge'));
+    }
+    const copy = make('small', eventDescription(event));
+    const chartSummaries = (event.charts || event.diagrams || []).map(chart => (chart.title || chart.id) + (isBase ? '' : ' · ' + totals(chart) + ' 项')).join('　');
+    const count = make('small', chartSummaries, 'counts');
+    button.append(copy, count);
+    button.onclick = () => {
+      const list = event.charts || event.diagrams || [];
+      const preferred = list.find(c => c.id === selectedChart) || list[0];
+      if (preferred) show(event, preferred.id);
+    };
+    stages.append(button);
+  }
+}
+
+function applyHistoryEvent(event) {
+  if (isBaselineItem(event)) {
+    baselineEvent = { ...event, id: 'baseline', isBaseline: true };
+  } else {
+    const previous = events.find(item => item.id === event.id);
+    events = events.filter(item => item.id !== event.id);
+    events.push(event);
+    events.sort((a, b) => (a.at || '').localeCompare(b.at || ''));
+    events = events.slice(-500);
+    historyCursor = Math.max(historyCursor, Number(event.cursor) || 0);
+    if (previous && selectedEvent === event.id && selectedChart && eventHasChart(event, selectedChart)) {
+      show(event, selectedChart);
+    }
+  }
+  updateSummaryText();
+  renderTracks();
+  renderStages();
+}
+
+async function refreshSessionLinks() {
+  const response = await fetch(apiUrl('/api/history?limit=500&includeBaseline=1'), { cache: 'no-store' });
+  const payload = await response.json();
+  if (payload.baseline) baselineEvent = { ...payload.baseline, id: 'baseline', isBaseline: true };
+  const fresh = new Map((payload.events || []).filter(item => !isBaselineItem(item)).map(event => [event.id, event]));
+  events = events.map(event => ({
+    ...event,
+    turn: fresh.get(event.id)?.turn || event.turn,
+    sessionActivities: fresh.get(event.id)?.sessionActivities || [],
+  }));
+  updateSummaryText();
+  renderTracks();
+  renderStages();
+  const current = chronologicalEvents().find(event => event.id === selectedEvent);
+  if (current && selectedChart) show(current, selectedChart);
+}
+
+function orderedForActiveChart() {
+  const all = chronologicalEvents();
+  const fallbackChart = selectedChart || all[0]?.charts?.[0]?.id || all[0]?.diagrams?.[0]?.id;
+  if (!fallbackChart) return { chartId: '', ordered: [] };
+  const ordered = all.filter(event => eventHasChart(event, fallbackChart));
+  return { chartId: fallbackChart, ordered };
+}
+
+function step(delta) {
+  const { chartId, ordered } = orderedForActiveChart();
+  if (!ordered.length) return;
+  const i = ordered.findIndex(event => event.id === selectedEvent);
+  const nextIndex = Math.max(0, Math.min(ordered.length - 1, i < 0 ? (delta > 0 ? 0 : ordered.length - 1) : i + delta));
+  const event = ordered[nextIndex];
+  if (event) show(event, chartId);
+}
+
+document.querySelector('#previous').onclick = () => step(-1);
+document.querySelector('#next').onclick = () => step(1);
+restartBtn.onclick = () => {
+  const { chartId, ordered } = orderedForActiveChart();
+  if (ordered.length) show(ordered[0], chartId);
+};
+
+play.onclick = () => {
+  if (timer) {
+    clearInterval(timer);
+    timer = null;
+    play.textContent = '播放';
+    playState.textContent = '回放已暂停';
+    return;
+  }
+  const { chartId, ordered } = orderedForActiveChart();
+  if (!ordered.length) return;
+  const currentIdx = ordered.findIndex(event => event.id === selectedEvent);
+  const startFromBeginning = currentIdx < 0 || currentIdx >= ordered.length - 1;
+  let nextIdx = startFromBeginning ? 0 : currentIdx + 1;
+  play.textContent = '暂停';
+  playState.textContent = '正在按全生命周期顺序回放（' + (isBaselineItem(ordered[0]) ? '从 #0 初始基线开始' : '按时间推进') + '）';
+  const advance = () => {
+    const next = ordered[nextIdx];
+    if (next) show(next, chartId);
+    if (nextIdx >= ordered.length - 1) {
+      clearInterval(timer);
+      timer = null;
+      play.textContent = '播放';
+      playState.textContent = '全生命周期回放已到达最新版本';
+      return;
+    }
+    nextIdx += 1;
+  };
+  advance();
+  if (timer || ordered.length > 1) {
+    if (nextIdx <= ordered.length - 1 && play.textContent === '暂停') {
+      timer = setInterval(advance, Number(document.querySelector('#speed').value));
+    }
+  }
+};
+
+async function load() {
+  const response = await fetch(apiUrl('/api/history?limit=500&includeBaseline=1'), { cache: 'no-store' });
+  const payload = await response.json();
+  const rawEvents = payload.events || [];
+  baselineEvent = payload.baseline || rawEvents.find(item => isBaselineItem(item)) || null;
+  if (baselineEvent) baselineEvent = { ...baselineEvent, id: 'baseline', isBaseline: true };
+  events = rawEvents.filter(item => !isBaselineItem(item)).sort((a, b) => (a.at || '').localeCompare(b.at || ''));
+  historyCursor = Number(payload.cursor) || 0;
+
+  updateSummaryText();
+  renderTracks();
+  renderStages();
+
+  const all = chronologicalEvents();
+  if (all.length) {
+    const preferred = new URLSearchParams(location.search).get('id');
+    const initial = all.find(item => item.id === preferred) || all[0];
+    const chart = (initial?.charts || initial?.diagrams || [])[0];
+    if (chart) show(initial, chart.id);
+  } else {
+    detail.replaceChildren(make('div', '代码变化使图表发生更新后，可以在这里逐帧查看从 #0 初始基线到最新状态的图表增删和结构变化。', 'empty'));
+  }
+
+  client.connectEvents({
+    since: historyCursor,
+    handlers: {
+      history(item) {
+        applyHistoryEvent(item);
+      },
+      'session-activity'() {
+        refreshSessionLinks().catch(() => {});
+      },
+    },
+    onError() {
+      playState.textContent = '历史更新连接中断，正在自动重连';
+    },
+  });
+}
+
+load().catch(error => { summary.textContent = error.message; });
+</script>
+</body>
+</html>

@@ -135,6 +135,18 @@ test('MCP keeps Archify authoring, publishes plans, tracks local flows, and shar
   const history = await fetch(dashboardUrl + '/api/history?limit=20').then(response => response.json());
   const trackedHistory = history.events.find(item => item.changeId === pendingReview.review.changeId);
   assert.ok(trackedHistory?.charts.some(chart => chart.id === 'custom-checkout-flow'), 'tracked flow versions share the source-change history event');
+  const sessionResponse = await fetch(dashboardUrl + '/api/session-activity', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ sessions: [{
+      id: 'codex-test-session', provider: 'Codex · VS Code', model: 'test-model', status: 'completed',
+      summary: 'Updated checkout logic', cwd: projectRoot, updatedAt: trackedHistory.at,
+      recentFiles: trackedHistory.files, tools: ['exec_command'],
+    }] }),
+  });
+  assert.equal(sessionResponse.status, 200);
+  const linkedHistory = await fetch(dashboardUrl + '/api/history/' + trackedHistory.id).then(response => response.json());
+  assert.equal(linkedHistory.sessionActivities[0]?.id, 'codex-test-session');
+  assert.match(linkedHistory.sessionActivities[0]?.correlation || '', /file-overlap/);
   const trackedHistoryDetail = await fetch(dashboardUrl + '/api/history/' + trackedHistory.id).then(response => response.json());
   const trackedHistoryChart = trackedHistoryDetail.diagrams.find(item => item.id === 'custom-checkout-flow');
   assert.ok(trackedHistoryChart.beforeUrl && trackedHistoryChart.afterUrl);

@@ -3,24 +3,35 @@ import path from 'node:path';
 import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { IncrementalIndex, VIEW_NAMES, build3dHtml } from './lib/incremental-index.mjs';
+import { IncrementalIndex, VIEW_NAMES, build3dHtml, buildGalaxy3dHtml, buildCelesketch3dHtml } from './lib/incremental-index.mjs';
 import { DiagramHistory } from './lib/diagram-history.mjs';
 import { emptyView } from './lib/empty-view.mjs';
 import { acquireWatcherLock, projectLockDirectory, releaseWatcherLock } from './lib/watcher-lock.mjs';
 import { AuthoredDiagrams } from './lib/authored-diagrams.mjs';
+import { SessionActivityStore } from './lib/session-activity.mjs';
+import { TurnCoordinator, SYNC_MODES } from './lib/turn-coordinator.mjs';
+import { startFrontendServer } from './frontend-server.mjs';
 
 const APP_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 const command = args[0] || 'build';
 function option(name, fallback) {
+  const eqPrefix = `${name}=`;
+  const inline = args.find(arg => arg.startsWith(eqPrefix));
+  if (inline) return inline.slice(eqPrefix.length);
   const index = args.indexOf(name);
-  return index >= 0 && args[index + 1] ? args[index + 1] : fallback;
+  return index >= 0 && args[index + 1] !== undefined ? args[index + 1] : fallback;
 }
 const sourceRoot = path.resolve(option('--source', './fixtures/checkout-app'));
 const dataRoot = path.resolve(option('--out', './data'));
 const flowFile = path.resolve(option('--flow', path.join(APP_ROOT, 'flows/checkout.json')));
-const port = Number(option('--port', '4173'));
+const host = String(option('--host', process.env.ARCHIFY_HOST || '127.0.0.1')).trim() || '127.0.0.1';
+const port = Number(option('--port', process.env.ARCHIFY_PORT || '4173'));
+const requestedUiPort = Number(option('--ui-port', process.env.ARCHIFY_UI_PORT || '0'));
+const rawSyncMode = String(option('--sync-mode', process.env.ARCHIFY_SYNC_MODE || 'hybrid')).trim();
+const initialSyncMode = SYNC_MODES.has(rawSyncMode) ? rawSyncMode : 'hybrid';
 const enabledViews = option('--views', VIEW_NAMES.join(',')).split(',').map(name => name.trim()).filter(Boolean);
+let activeUiPort = requestedUiPort > 0 && requestedUiPort !== port ? requestedUiPort : 0;
 const clients = new Set();
 const publishEvent = (event, payload) => {
   const message = 'event: ' + event + '\ndata: ' + JSON.stringify(payload) + '\n\n';
@@ -32,6 +43,7 @@ const publishHistory = summary => {
 };
 const diagramHistory = new DiagramHistory({ dataRoot, onRecord: publishHistory });
 const authored = new AuthoredDiagrams({ dataRoot, history: diagramHistory, onChange: change => publishEvent('authored', change) });
+const sessionActivity = new SessionActivityStore({ dataRoot, projectRoot: sourceRoot });
 const readRequestBody = req => new Promise((resolve, reject) => {
   let body = '';
   req.setEncoding('utf8');
@@ -39,12 +51,64 @@ const readRequestBody = req => new Promise((resolve, reject) => {
   req.on('end', () => resolve(body));
   req.on('error', reject);
 });
-function localRequestAllowed(req) {
-  const allowedHosts = new Set(['127.0.0.1:' + port, 'localhost:' + port]);
-  if (!allowedHosts.has(req.headers.host)) return false;
-  const origin = req.headers.origin;
-  return !origin || origin === 'http://127.0.0.1:' + port || origin === 'http://localhost:' + port;
+
+function isLocalOriginOrAllowed(origin) {
+  if (!origin) return true;
+  const allowed = new Set([
+    'http://127.0.0.1:' + port,
+    'http://localhost:' + port,
+    ...(host !== '127.0.0.1' && host !== 'localhost' && host !== '0.0.0.0' ? ['http://' + host + ':' + port] : []),
+  ]);
+  if (activeUiPort > 0) {
+    allowed.add('http://127.0.0.1:' + activeUiPort);
+    allowed.add('http://localhost:' + activeUiPort);
+    if (host !== '127.0.0.1' && host !== 'localhost' && host !== '0.0.0.0') {
+      allowed.add('http://' + host + ':' + activeUiPort);
+    }
+  }
+  if (allowed.has(origin)) return true;
+  if (host === '0.0.0.0') {
+    try {
+      const parsed = new URL(origin);
+      const originPort = Number(parsed.port || (parsed.protocol === 'https:' ? 443 : 80));
+      return originPort === port || (activeUiPort > 0 && originPort === activeUiPort);
+    } catch { return false; }
+  }
+  return false;
 }
+
+function localRequestAllowed(req) {
+  const reqHost = String(req.headers.host || '');
+  if (host === '0.0.0.0') {
+    if (!reqHost.endsWith(':' + port) && reqHost !== '127.0.0.1' && reqHost !== 'localhost') return false;
+  } else {
+    const allowedHosts = new Set([
+      '127.0.0.1:' + port,
+      'localhost:' + port,
+      ...(host !== '127.0.0.1' && host !== 'localhost' ? [host + ':' + port] : []),
+    ]);
+    if (!allowedHosts.has(reqHost)) return false;
+  }
+  return isLocalOriginOrAllowed(req.headers.origin);
+}
+
+function resolveCurrentTurnContext() {
+  if (!turnCoordinator) return null;
+  const active = [...turnCoordinator.activeTurns.values()];
+  if (active.length === 1) {
+    const item = active[0];
+    return {
+      turnId: item.turnId,
+      windowId: item.windowId,
+      ...(item.sessionId ? { sessionId: item.sessionId } : {}),
+      ...(item.agent ? { agent: item.agent } : {}),
+      ...(item.summary ? { summary: item.summary } : {}),
+      ...(item.startedAt ? { startedAt: item.startedAt } : {}),
+    };
+  }
+  return null;
+}
+
 const index = new IncrementalIndex({
   projectRoot: sourceRoot,
   dataRoot,
@@ -53,27 +117,37 @@ const index = new IncrementalIndex({
   history: diagramHistory,
   async onUpdate(result) {
     for (const client of clients) client.write(`event: update\ndata: ${JSON.stringify(result)}\n\n`);
-    console.log(JSON.stringify({ event: 'update', changedCount: result.changed.length, treeAddedCount: result.treeAdded?.length || 0, treeDeletedCount: result.treeDeleted?.length || 0, rendered: result.rendered, changeSet: result.changeSet, counters: result.counters, files: result.files, projectFiles: result.projectFiles, indexMode: result.indexMode, sourceCandidates: result.sourceCandidates, pathCandidates: result.pathCandidates, settingsChanged: result.settingsChanged, noop: result.noop }));
-    try { await authored.refreshTracked(index.graph, new Set([...result.changed, ...result.relinked]), result.changeSet); }
-    catch (error) { console.error(`Tracked diagram refresh failed: ${error.stack || error}`); }
+    console.log(JSON.stringify({ event: 'update', changedCount: result.changed.length, treeAddedCount: result.treeAdded?.length || 0, treeDeletedCount: result.treeDeleted?.length || 0, rendered: result.rendered, changeSet: result.changeSet, turn: result.turn || null, counters: result.counters, files: result.files, projectFiles: result.projectFiles, indexMode: result.indexMode, sourceCandidates: result.sourceCandidates, pathCandidates: result.pathCandidates, settingsChanged: result.settingsChanged, noop: result.noop }));
+    try { await authored.refreshTracked(index.graph, new Set([...result.changed, ...result.relinked]), result.changeSet, { turn: result.turn || null }); }
+    catch (error) {
+      const details = Array.isArray(error?.errors) ? ' [' + error.errors.map(e => e.message).join('; ') + ']' : '';
+      console.error(`Tracked diagram refresh failed: ${error.stack || error}${details}`);
+    }
   },
 });
 
+let turnCoordinator = new TurnCoordinator({
+  dataRoot,
+  projectRoot: sourceRoot,
+  syncMode: args.includes('--sync-mode') || args.some(a => a.startsWith('--sync-mode=')) || process.env.ARCHIFY_SYNC_MODE ? initialSyncMode : undefined,
+  async onFlush({ paths, fullReconcile, flowChanged, turn }) {
+    return index.update(paths, { reconcile: fullReconcile, flowChanged, force: true, turn });
+  },
+  onStateChange(state) {
+    publishEvent('turn', state);
+  },
+});
+
+function webClientScriptJs() {
+  return fs.readFileSync(path.join(APP_ROOT, 'frontends/web/connection/archify-client.js'), 'utf8');
+}
+
 function dashboardHtml() {
-  return fs.readFileSync(path.join(APP_ROOT, 'src/dashboard.html'), 'utf8');
-  return '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Archify 增量代码图</title>'
-    + '<style>*{box-sizing:border-box}body{margin:0;background:#09111f;color:#e8effa;font:14px system-ui,sans-serif}header{padding:20px 26px;border-bottom:1px solid #25334a;display:flex;gap:20px;align-items:center;flex-wrap:wrap}h1{font-size:18px;margin:0}.status{color:#91a6c4}.tabs{display:flex;gap:8px;flex-wrap:wrap}.action{background:#152239;color:#dbe8fa;border:1px solid #344763;border-radius:9px;padding:9px 13px;text-decoration:none}.action:hover{background:#2858a5}button{background:#152239;color:#dbe8fa;border:1px solid #344763;border-radius:9px;padding:9px 13px;cursor:pointer}button.active{background:#2858a5;border-color:#5591ef}main{padding:14px;height:calc(100vh - 82px)}iframe{width:100%;height:100%;border:1px solid #25334a;border-radius:12px;background:#fff}</style>'
-    + '<header><h1>Archify 增量代码图</h1><span class="status" id="status">索引已启动</span><a class="action" href="/reviews">业务线复核</a><a class="action" href="/history">图表历史</a><nav class="tabs"></nav></header>'
-    + '<main><iframe id="view" src="/view/dependency-3d.html"></iframe></main>'
-    + '<script>const frame=document.querySelector("#view"),status=document.querySelector("#status"),nav=document.querySelector(".tabs");let diagrams=[],active="";function select(id){const item=diagrams.find(x=>x.id===id)||diagrams[0];if(!item)return;active=item.id;history.replaceState(null,"","?view="+encodeURIComponent(active));nav.querySelector(".active")?.classList.remove("active");nav.querySelector("[data-view=\\\""+CSS.escape(active)+"\\\"]")?.classList.add("active");const url=item.id.startsWith("custom:")?"/view/custom/"+item.id.slice(7)+".html":"/view/"+item.id+".html";if(!frame.src.endsWith(url))frame.src=url}async function refresh(){const response=await fetch("/api/catalog",{cache:"no-store"});const value=await response.json();diagrams=value.diagrams;nav.replaceChildren();for(const item of diagrams){const button=document.createElement("button");button.dataset.view=item.id;button.textContent=item.title;button.onclick=()=>select(item.id);nav.append(button)}select(new URLSearchParams(location.search).get("view")||active||"dependency-3d")}refresh().catch(()=>{});const es=new EventSource("/events");es.addEventListener("update",e=>{const x=JSON.parse(e.data);status.textContent=x.noop?"无变化":"已更新 "+x.changed.length+" 个文件，重绘 "+(x.rendered.join("、")||"无视图")+"，模型调用 "+x.counters.tokenCalls+" 次";if(x.settingsChanged)refresh();if(x.rendered.includes(active))frame.src=frame.src.split("?")[0]+"?v="+Date.now()});es.addEventListener("authored",e=>{const x=JSON.parse(e.data);refresh();if(active==="custom:"+x.diagram?.id)frame.src=frame.src.split("?")[0]+"?v="+Date.now()});es.onerror=()=>status.textContent="正在重连监听服务";</script></html>';
+  return fs.readFileSync(path.join(APP_ROOT, 'frontends/web/pages/dashboard.html'), 'utf8');
 }
 
 function historyPageHtml() {
-  return fs.readFileSync(path.join(APP_ROOT, 'src/history.html'), 'utf8');
-  return '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Archify 图表历史</title>'
-    + '<style>*{box-sizing:border-box}body{margin:0;background:#09111f;color:#e8effa;font:14px/1.6 system-ui,sans-serif}header{padding:20px 28px;border-bottom:1px solid #25334a;display:flex;align-items:center;gap:18px}h1{font-size:20px;margin:0}a{color:#9cc5ff}main{max-width:1180px;margin:24px auto;padding:0 20px}.muted{color:#a8bad2}.layout{display:grid;grid-template-columns:minmax(260px,360px) 1fr;gap:18px;align-items:start}.panel,article{background:#101c2e;border:1px solid #30415b;border-radius:12px;padding:16px;margin:12px 0}.event{display:block;width:100%;text-align:left;background:#142139;color:#e8effa;border:1px solid #344763;border-radius:9px;padding:12px;margin:9px 0;cursor:pointer}.event:hover,.event.active{background:#1d3c68;border-color:#5591ef}.chart{border-top:1px solid #30415b;padding:14px 0}.chart h3{margin:0 0 6px}.badge{display:inline-block;background:#1b2b44;color:#b9d4fb;padding:3px 8px;border-radius:999px;margin:2px}.items{margin:6px 0 12px;padding-left:20px;color:#c6d3e5;overflow-wrap:anywhere}.actions{display:flex;gap:12px;flex-wrap:wrap}.empty{padding:26px;background:#101c2e;border:1px solid #30415b;border-radius:12px}@media(max-width:760px){.layout{grid-template-columns:1fr}}</style>'
-    + '<header><h1>图表历史</h1><a href="/">返回图表</a></header><main><p class="muted">这里记录图表实际发生变化的版本。可查看变更摘要，也可分别打开变化前后的交互图。历史只读，不会恢复或覆盖当前图表。</p><div class="layout"><section class="panel"><div id="summary" class="muted">正在读取历史记录</div><div id="events"></div></section><section id="detail" class="panel"><p class="muted">选择一条记录查看图表变化。</p></section></div></main>'
-    + '<script>const summary=document.querySelector("#summary"),list=document.querySelector("#events"),detail=document.querySelector("#detail");function make(tag,text,className=""){const node=document.createElement(tag);node.textContent=text;if(className)node.className=className;return node}function itemText(item){return item.after?.label||item.after?.name||item.after?.path||item.before?.label||item.before?.name||item.before?.path||item.label||item.name||item.path||item.key||JSON.stringify(item)}async function show(id,button){list.querySelector(".active")?.classList.remove("active");button?.classList.add("active");detail.replaceChildren(make("p","正在读取这次图表变化…","muted"));const response=await fetch("/api/history/"+encodeURIComponent(id),{cache:"no-store"});const event=await response.json();if(!response.ok)throw new Error(event.error||"历史记录读取失败");detail.replaceChildren(make("h2",new Date(event.at).toLocaleString()+" · "+event.diagramCount+" 张图发生变化"));if(event.files?.length)detail.append(make("p","关联文件："+event.files.join("、"),"muted"));for(const chart of event.diagrams){const card=document.createElement("article");card.className="chart";card.append(make("h3",chart.title));for(const diff of chart.diff){card.append(make("span",diff.collection+" · 新增 "+diff.addedCount+" · 删除 "+diff.removedCount+" · 修改 "+diff.modifiedCount,"badge"));for(const [label,values] of [["新增",diff.added],["删除",diff.removed],["修改",diff.modified]])if(values.length){card.append(make("p",label+"（显示 "+values.length+" 项）","muted"));const ul=document.createElement("ul");ul.className="items";for(const value of values.slice(0,12)){const line=label==="修改"?itemText(value.before)+" → "+itemText(value.after):itemText(value);ul.append(make("li",line))}card.append(ul)}if(diff.truncated)card.append(make("p","另有 "+diff.truncated+" 项未展开","muted"))}const actions=document.createElement("div");actions.className="actions";if(chart.beforeUrl){const a=make("a","打开变化前的交互图");a.href=chart.beforeUrl;a.target="_blank";actions.append(a)}const after=make("a","打开变化后的交互图");after.href=chart.afterUrl;after.target="_blank";actions.append(after);card.append(actions);detail.append(card)}}async function load(){const response=await fetch("/api/history?limit=100",{cache:"no-store"});const payload=await response.json();summary.textContent=payload.total?"保留 "+payload.total+" 条图表变化记录":"目前还没有图表变化记录";list.replaceChildren();if(!payload.total){list.append(make("p","代码变化使图表发生更新后，记录会显示在这里。","empty"));return}for(const item of payload.events){const button=make("button",new Date(item.at).toLocaleString()+"\\n"+item.diagramCount+" 张图 · "+(item.files?.length||0)+" 个文件","event");button.onclick=()=>show(item.id,button).catch(error=>detail.replaceChildren(make("p",error.message,"muted")));list.append(button)}const wanted=new URLSearchParams(location.search).get("id");const initial=payload.events.find(item=>item.id===wanted)||payload.events[0];if(initial){const button=[...list.children].find(node=>node.textContent.startsWith(new Date(initial.at).toLocaleString()));show(initial.id,button).catch(error=>detail.replaceChildren(make("p",error.message,"muted")))}}load().catch(error=>summary.textContent=error.message);</script></html>';
+  return fs.readFileSync(path.join(APP_ROOT, 'frontends/web/pages/history.html'), 'utf8');
 }
 
 async function renderHistorySnapshot(eventId, diagramId, side, search = '') {
@@ -112,6 +186,8 @@ async function renderHistorySnapshot(eventId, diagramId, side, search = '') {
   let html;
   if (empty) html = empty;
   else if (chart.type === 'custom-3d') html = await build3dHtml(diagram);
+  else if (chart.type === 'galaxy-3d' || chart.id === 'galaxy-3d') html = await buildGalaxy3dHtml(diagram);
+  else if (chart.type === 'celesketch-3d' || chart.id === 'celesketch-3d') html = await buildCelesketch3dHtml(diagram);
   else {
   if (!/^(?:architecture|workflow|sequence|dataflow|lifecycle|erd|class|tree|timeline|waterfall)$/.test(chart.type)) return null;
   const renderer = path.join(APP_ROOT, 'vendor/archify/renderers', chart.type, 'render-' + chart.type + '.mjs');
@@ -141,19 +217,50 @@ async function renderHistorySnapshot(eventId, diagramId, side, search = '') {
 }
 
 function reviewPageHtml() {
-  return '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Archify 业务线复核</title>'
-    + '<style>*{box-sizing:border-box}body{margin:0;background:#09111f;color:#e8effa;font:14px/1.6 system-ui,sans-serif}header{padding:20px 28px;border-bottom:1px solid #25334a;display:flex;align-items:center;gap:18px}h1{font-size:20px;margin:0}a{color:#9cc5ff}main{max-width:1100px;margin:24px auto;padding:0 20px}article{background:#101c2e;border:1px solid #30415b;border-radius:12px;padding:18px 20px;margin:16px 0}h2{font-size:17px;margin:0 0 6px}.muted{color:#a8bad2}.files{padding-left:20px}.files li{margin:8px 0;overflow-wrap:anywhere}.confirm{background:#2459a8;color:white;border:1px solid #5591ef;border-radius:8px;padding:10px 14px;cursor:pointer}.confirm:hover{background:#326dc4}.empty{padding:26px;background:#101c2e;border:1px solid #30415b;border-radius:12px}</style>'
-    + '<header><h1>业务线语义复核</h1><a href="/">返回图表</a></header><main><p id="summary" class="muted">正在读取复核队列</p><div id="reviews"></div></main>'
-    + '<script>const summary=document.querySelector("#summary"),list=document.querySelector("#reviews");function make(tag,text,className=""){const node=document.createElement(tag);node.textContent=text;if(className)node.className=className;return node}async function refresh(){const response=await fetch("/api/reviews",{cache:"no-store"});const payload=await response.json();summary.textContent=payload.total?"有 "+payload.total+" 条已追踪业务线需要复核。代码事实由索引确定，业务含义仍需你核对。":"目前没有待复核的业务线。";list.replaceChildren();for(const item of payload.reviews){const card=document.createElement("article");card.append(make("h2",item.title));card.append(make("p","图表 ID "+item.id+" · 变更 "+item.review.changeId+" · "+item.review.detectedAt,"muted"));const files=document.createElement("ul");files.className="files";for(const file of item.review.files){const added=file.functionsAdded.names.join(", ")||"无",removed=file.functionsRemoved.names.join(", ")||"无",modified=file.functionsModified.names.join(", ")||"无",imports=[...file.importsAdded,...file.importsRemoved].join(", ")||"无";files.append(make("li",file.path+"（"+file.kind+"），新增函数 "+added+"，删除函数 "+removed+"，修改函数 "+modified+"，导入变化 "+imports+(file.parseIncomplete?"，语法解析不完整":"")))}card.append(files);card.append(make("p","请先查看相关源码，并检查 AI 提出的图表修改。按钮只记录你已完成复核，不会替你改写流程内容。","muted"));const button=make("button","我已检查并完成这条复核","confirm");button.onclick=async()=>{if(!window.confirm("确认已检查源码证据和业务含义？如果流程图需要修改，请先完成修改后再确认。"))return;button.disabled=true;try{const result=await fetch("/api/reviews/"+encodeURIComponent(item.id)+"/confirm",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({changeId:item.review.changeId,expectedDigest:item.digest})});const value=await result.json();if(!result.ok)throw new Error(value.error||"确认失败");await refresh()}catch(error){summary.textContent=error.message;button.disabled=false}};card.append(button);list.append(card)}if(!payload.total&&payload.featureCoverage.unclassifiedModuleCount){list.append(make("p","另有 "+payload.featureCoverage.unclassifiedModuleCount+" 个目录尚未匹配已配置的功能规则，可让 Archify Skill 按源码证据提出分类建议。","empty"))}}refresh().catch(error=>summary.textContent=error.message);setInterval(()=>refresh().catch(()=>{}),10000);</script></html>';
+  return fs.readFileSync(path.join(APP_ROOT, 'frontends/web/pages/reviews.html'), 'utf8');
 }
+
+function decorateBlueprintReport(report) {
+  const missingConnections = (report.connections || []).filter(conn => conn.status === 'missing-link').length;
+  const missingItems = (report.items || []).filter(item => item.status === 'planned');
+  return {
+    ...report,
+    id: report.blueprintId,
+    coverageRatio: report.summary?.coverageRatio ?? 0,
+    implemented: report.summary?.implementedCount ?? 0,
+    partial: report.summary?.partialCount ?? 0,
+    planned: report.summary?.plannedCount ?? 0,
+    verifiedConnections: report.summary?.verifiedConnections ?? 0,
+    missingConnections,
+    missingItems,
+    summary: {
+      ...report.summary,
+      missingConnections,
+    },
+  };
+}
+
 function startServer(onShutdown = () => {}) {
   const server = http.createServer(async (req, res) => {
-    if (req.method !== 'GET' && !localRequestAllowed(req)) {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Last-Event-Id');
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204);
+      res.end();
+      return;
+    }
+    if (req.method !== 'GET' && req.method !== 'HEAD' && !localRequestAllowed(req)) {
       res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify({ error: 'Request must come from the local Archify dashboard or MCP client' }));
       return;
     }
     const url = new URL(req.url, 'http://localhost');
+    if (url.pathname === '/connection/archify-client.js') {
+      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(webClientScriptJs());
+      return;
+    }
     if (url.pathname === '/reviews') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end(reviewPageHtml());
@@ -166,17 +273,34 @@ function startServer(onShutdown = () => {}) {
     }
     if (url.pathname === '/health') {
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-      res.end(JSON.stringify({ projectRoot: index.root, dataRoot, flowFile, port, ready: Boolean(index.state?.initialized), pid: process.pid }));
+      res.end(JSON.stringify({
+        role: 'backend',
+        projectRoot: index.root,
+        dataRoot,
+        flowFile,
+        host,
+        port,
+        uiPort: activeUiPort,
+        syncMode: turnCoordinator.syncMode,
+        ready: Boolean(index.state?.initialized),
+        pid: process.pid,
+      }));
       return;
     }
     if (url.pathname === '/api/status') {
       const state = index.state;
       const pendingSemanticReviews = await authored.pendingReviewCount();
       const lastUpdate = state?.lastUpdate;
+      const turnStatus = turnCoordinator.status();
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify({
         projectRoot: index.root,
         flowFile,
+        host,
+        port,
+        uiPort: activeUiPort,
+        syncMode: turnStatus.syncMode,
+        turnStatus,
         ready: Boolean(state?.initialized),
         files: index.graph?.files.size || 0,
         projectFiles: state?.treeFiles.length || 0,
@@ -193,6 +317,7 @@ function startServer(onShutdown = () => {}) {
           sourceCandidates: lastUpdate.sourceCandidates || 0,
           rendered: lastUpdate.rendered || [],
           changeSetId: lastUpdate.changeSet?.id || null,
+          turn: lastUpdate.turn || null,
         } : null,
         pendingSemanticReviews,
         featureCoverage: index.featureCoverage(),
@@ -204,7 +329,7 @@ function startServer(onShutdown = () => {}) {
     if (url.pathname === '/api/catalog') {
       const userDiagrams = await authored.list();
       const enabledViews = index.state?.enabledViews || VIEW_NAMES;
-      const titles = { 'dependency-3d': '整体代码 3D 依赖图', 'functional-architecture': '功能架构图', 'file-tree': '源码目录概览', 'local-sequence': '局部时序图' };
+      const titles = { 'dependency-3d': '整体代码 3D 依赖图', 'galaxy-3d': '星系知识图谱 3D', 'celesketch-3d': '空间架构工作台 3D', 'functional-architecture': '功能架构图', 'file-tree': '源码目录概览', 'local-sequence': '局部时序图' };
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify({
         diagrams: [
@@ -224,11 +349,155 @@ function startServer(onShutdown = () => {}) {
       if (req.method !== 'POST') { res.writeHead(405, { Allow: 'GET, POST' }); res.end(); return; }
       try {
         const payload = JSON.parse(await readRequestBody(req) || '{}');
-        const result = await authored.publish(String(payload.id || ''), payload.diagram, payload.visible !== false, payload.mode || 'snapshot', payload.expectedDigest);
+        const activeTurn = payload.turn || resolveCurrentTurnContext();
+        const result = await authored.publish(
+          String(payload.id || ''),
+          payload.diagram,
+          payload.visible !== false,
+          payload.mode || 'snapshot',
+          payload.expectedDigest,
+          {
+            bindings: payload.bindings ?? null,
+            historyContext: {
+              ...(payload.pinned ? { pinned: true } : {}),
+              ...(activeTurn ? { turn: activeTurn } : {}),
+            },
+          },
+        );
         res.writeHead(201, { 'Content-Type': 'application/json; charset=utf-8' });
         res.end(JSON.stringify(result));
       } catch (error) {
         res.writeHead(error.message.startsWith('Diagram already exists') || error.message.startsWith('Diagram changed') ? 409 : 400, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: error.message }));
+      }
+      return;
+    }
+    if (url.pathname === '/api/blueprints/alignment') {
+      if (req.method !== 'GET') { res.writeHead(405, { Allow: 'GET' }); res.end(); return; }
+      try {
+        const requestedId = (url.searchParams.get('id') || '').trim();
+        const treeFiles = index.state?.treeFiles || [];
+        if (requestedId) {
+          const report = decorateBlueprintReport(await authored.comparePlan(requestedId, index.graph, treeFiles));
+          res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+          res.end(JSON.stringify({
+            blueprint: report,
+            blueprints: [report],
+            unplannedLiveModules: report.unplannedModules,
+          }));
+          return;
+        }
+        const rawReports = await authored.compareAllPlans(index.graph, treeFiles);
+        const blueprints = rawReports.map(decorateBlueprintReport);
+        const coveredAcrossAll = new Set();
+        for (const bp of blueprints) {
+          for (const item of bp.items || []) {
+            for (const mod of item.matchedModules || []) coveredAcrossAll.add(mod);
+          }
+        }
+        const unplannedLiveModules = blueprints.length && index.graph?.modules instanceof Map
+          ? [...index.graph.modules.values()]
+            .filter(mod => !coveredAcrossAll.has(mod.id))
+            .sort((a, b) => a.id.localeCompare(b.id))
+          : [];
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({
+          total: blueprints.length,
+          blueprints,
+          unplannedLiveModules,
+        }));
+      } catch (error) {
+        const status = /not found/i.test(error.message) ? 404 : 400;
+        res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: error.message }));
+      }
+      return;
+    }
+    if (url.pathname === '/api/turns') {
+      if (req.method === 'GET') {
+        const limit = Math.min(200, Math.max(1, Number(url.searchParams.get('limit') || 50)));
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ status: turnCoordinator.status(), recentTurns: turnCoordinator.recentTurns(limit) }));
+        return;
+      }
+      if (req.method === 'POST') {
+        try {
+          const payload = JSON.parse(await readRequestBody(req) || '{}');
+          const nextMode = payload.syncMode || payload.mode;
+          const status = turnCoordinator.setSyncMode(String(nextMode || ''));
+          res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify({ status }));
+        } catch (error) {
+          res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify({ error: error.message }));
+        }
+        return;
+      }
+      res.writeHead(405, { Allow: 'GET, POST' });
+      res.end();
+      return;
+    }
+    if (url.pathname === '/api/turns/mode' || url.pathname === '/api/sync-mode') {
+      if (req.method !== 'POST') { res.writeHead(405, { Allow: 'POST' }); res.end(); return; }
+      try {
+        const payload = JSON.parse(await readRequestBody(req) || '{}');
+        const status = turnCoordinator.setSyncMode(String(payload.syncMode || payload.mode || ''));
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ status }));
+      } catch (error) {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: error.message }));
+      }
+      return;
+    }
+    if (url.pathname === '/api/turns/begin') {
+      if (req.method !== 'POST') { res.writeHead(405, { Allow: 'POST' }); res.end(); return; }
+      try {
+        const payload = JSON.parse(await readRequestBody(req) || '{}');
+        const turn = turnCoordinator.startTurn(payload);
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ turn, status: turnCoordinator.status() }));
+      } catch (error) {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: error.message }));
+      }
+      return;
+    }
+    if (url.pathname === '/api/turns/end') {
+      if (req.method !== 'POST') { res.writeHead(405, { Allow: 'POST' }); res.end(); return; }
+      try {
+        const payload = JSON.parse(await readRequestBody(req) || '{}');
+        const outcome = await turnCoordinator.endTurn(payload);
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ...outcome, status: turnCoordinator.status() }));
+      } catch (error) {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: error.message }));
+      }
+      return;
+    }
+    if (url.pathname === '/api/turns/commit') {
+      if (req.method !== 'POST') { res.writeHead(405, { Allow: 'POST' }); res.end(); return; }
+      try {
+        const payload = JSON.parse(await readRequestBody(req) || '{}');
+        const outcome = await turnCoordinator.commitTurn(payload);
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ...outcome, status: turnCoordinator.status() }));
+      } catch (error) {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: error.message }));
+      }
+      return;
+    }
+    if (url.pathname === '/api/turns/flush') {
+      if (req.method !== 'POST') { res.writeHead(405, { Allow: 'POST' }); res.end(); return; }
+      try {
+        const payload = JSON.parse(await readRequestBody(req) || '{}');
+        const outcome = await turnCoordinator.flushManual(payload);
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify(outcome));
+      } catch (error) {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
         res.end(JSON.stringify({ error: error.message }));
       }
       return;
@@ -245,23 +514,47 @@ function startServer(onShutdown = () => {}) {
     }
     if (url.pathname === '/api/history') {
       if (req.method !== 'GET') { res.writeHead(405, { Allow: 'GET' }); res.end(); return; }
-      const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit') || 50)));
+      const limit = Math.min(500, Math.max(1, Number(url.searchParams.get('limit') || 50)));
       const after = url.searchParams.has('after') ? Number(url.searchParams.get('after')) : null;
-      const events = after === null ? diagramHistory.list(limit) : diagramHistory.since(after, limit);
+      const includeBaseline = url.searchParams.get('includeBaseline') === '1' || url.searchParams.get('includeBaseline') === 'true';
+      const events = (after === null ? diagramHistory.list(limit) : diagramHistory.since(after, limit))
+        .map(event => ({ ...event, sessionActivities: sessionActivity.forHistoryEvent(event) }));
+      const baseline = includeBaseline ? diagramHistory.readBaseline() : undefined;
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
       const historyIndex = diagramHistory.index();
-      res.end(JSON.stringify({ events, total: events.length, retained: historyIndex.events.length, cursor: historyIndex.cursor }));
+      res.end(JSON.stringify({
+        events,
+        ...(includeBaseline ? { baseline } : {}),
+        total: events.length,
+        retained: historyIndex.events.length,
+        cursor: historyIndex.cursor,
+      }));
       return;
     }
-    const historyEventRoute = /^\/api\/history\/(history-[a-z0-9-]{1,64})$/.exec(url.pathname);
+    if (url.pathname === '/api/session-activity') {
+      if (req.method !== 'POST') { res.writeHead(405, { Allow: 'POST' }); res.end(); return; }
+      try {
+        const payload = JSON.parse(await readRequestBody(req) || '{}');
+        const stored = sessionActivity.upsert(payload.sessions);
+        publishEvent('session-activity', { stored });
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ stored, accepted: true }));
+      } catch (error) {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: error.message }));
+      }
+      return;
+    }
+    const historyEventRoute = /^\/api\/history\/(baseline|history-[a-z0-9-]{1,64})$/.exec(url.pathname);
     if (historyEventRoute) {
       if (req.method !== 'GET') { res.writeHead(405, { Allow: 'GET' }); res.end(); return; }
       const event = diagramHistory.read(historyEventRoute[1]);
+      if (event && event.id !== 'baseline') event.sessionActivities = sessionActivity.forHistoryEvent(event);
       res.writeHead(event ? 200 : 404, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify(event || { error: 'History entry not found' }));
       return;
     }
-    const historicalViewRoute = /^\/history\/view\/(history-[a-z0-9-]{1,64})\/([a-z0-9-]{1,80})\/(before|after)$/.exec(url.pathname);
+    const historicalViewRoute = /^\/history\/view\/(baseline|history-[a-z0-9-]{1,64})\/([a-z0-9-]{1,80})\/(before|after)$/.exec(url.pathname);
     if (historicalViewRoute) {
       try {
         const html = await renderHistorySnapshot(historicalViewRoute[1], historicalViewRoute[2], historicalViewRoute[3], url.search);
@@ -284,7 +577,7 @@ function startServer(onShutdown = () => {}) {
     const reviewRoute = /^\/api\/reviews\/([a-z0-9][a-z0-9-]{0,63})\/confirm$/.exec(url.pathname);
     if (reviewRoute) {
       if (req.method !== 'POST') { res.writeHead(405, { Allow: 'POST' }); res.end(); return; }
-      if (!['http://127.0.0.1:' + port, 'http://localhost:' + port].includes(req.headers.origin)) {
+      if (!req.headers.origin || !isLocalOriginOrAllowed(req.headers.origin)) {
         res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8' });
         res.end(JSON.stringify({ error: 'Semantic review must be confirmed from the local Archify dashboard' }));
         return;
@@ -304,10 +597,18 @@ function startServer(onShutdown = () => {}) {
       if (req.method !== 'POST') { res.writeHead(405, { Allow: 'POST' }); res.end(); return; }
       try {
         const payload = JSON.parse(await readRequestBody(req) || '{}');
+        const activeTurn = payload.turn || resolveCurrentTurnContext();
         const indexedAtStart = index.revision;
-        const result = await authored.publishTracked(String(payload.id || ''), payload.flow, index.graph, payload.visible !== false, payload.expectedDigest);
+        const result = await authored.publishTracked(
+          String(payload.id || ''),
+          payload.flow,
+          index.graph,
+          payload.visible !== false,
+          payload.expectedDigest,
+          { historyContext: activeTurn ? { turn: activeTurn } : {} },
+        );
         if (index.revision !== indexedAtStart) {
-          await authored.refreshTracked(index.graph, new Set([...(payload.flow?.sourceFiles || []), ...(result.diagram.scope || [])]));
+          await authored.refreshTracked(index.graph, new Set([...(payload.flow?.sourceFiles || []), ...(result.diagram.scope || [])]), null, { turn: activeTurn });
         }
         res.writeHead(201, { 'Content-Type': 'application/json; charset=utf-8' });
         res.end(JSON.stringify(result));
@@ -376,7 +677,7 @@ function startServer(onShutdown = () => {}) {
       res.end(JSON.stringify({ query, matches: matches.slice(0, limit) }));
       return;
     }
-    const diagramMatch = /^\/api\/diagrams\/(dependency-3d|functional-architecture|file-tree|local-sequence)\.json$/.exec(url.pathname);
+    const diagramMatch = /^\/api\/diagrams\/(dependency-3d|galaxy-3d|celesketch-3d|functional-architecture|file-tree|local-sequence)\.json$/.exec(url.pathname);
     if (diagramMatch) {
       try {
         const body = await fs.promises.readFile(path.join(dataRoot, 'diagrams', diagramMatch[1] + '.json'));
@@ -412,7 +713,7 @@ function startServer(onShutdown = () => {}) {
     if (url.pathname === '/' || url.pathname === '/index.html') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(dashboardHtml()); return;
     }
-    const match = /^\/view\/(dependency-3d|functional-architecture|file-tree|local-sequence)\.html$/.exec(url.pathname);
+    const match = /^\/view\/(dependency-3d|galaxy-3d|celesketch-3d|functional-architecture|file-tree|local-sequence)\.html$/.exec(url.pathname);
     if (match) {
       const file = path.join(dataRoot, 'views', `${match[1]}.html`);
       try { const body = await fs.promises.readFile(file); res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(body); }
@@ -430,7 +731,7 @@ function startServer(onShutdown = () => {}) {
     }
     res.writeHead(404); res.end('Not found');
   });
-  server.listen(port, '127.0.0.1', () => console.log(`Dashboard: http://127.0.0.1:${port}`));
+  server.listen(port, host, () => console.log(`Backend API: http://${host === '0.0.0.0' ? '127.0.0.1' : host}:${port}`));
   return server;
 }
 
@@ -442,41 +743,26 @@ async function watchSource() {
   }
   let stopWatcher = () => {};
   const server = startServer(() => stopWatcher());
-  let timer;
-  let maxTimer;
-  let updating = false;
-  const pending = new Set();
-  let needsFullReconcile = false;
-  let pendingFlowRead = false;
-  const directoryWatchers = new Map();
-  const flush = async () => {
-    clearTimeout(timer); timer = null;
-    clearTimeout(maxTimer); maxTimer = null;
-    if (updating) return;
-    const fullScan = needsFullReconcile;
-    const flowChanged = pendingFlowRead;
-    needsFullReconcile = false;
-    pendingFlowRead = false;
-    const changed = new Set(pending);
-    pending.clear();
-    if (!fullScan && !flowChanged && !changed.size) return;
-    updating = true;
-    try { await index.update(fullScan ? null : [...changed], { reconcile: fullScan, flowChanged, force: true }); }
-    catch (error) { console.error(`Update failed: ${error.stack || error}`); }
-    finally {
-      updating = false;
-      if (pending.size || pendingFlowRead || needsFullReconcile) {
-        timer = setTimeout(flush, 0);
-      }
+  let frontendHandle = null;
+  if (activeUiPort > 0) {
+    const apiHost = host === '0.0.0.0' ? '127.0.0.1' : host;
+    try {
+      frontendHandle = await startFrontendServer({
+        host,
+        port: activeUiPort,
+        apiBase: `http://${apiHost}:${port}`,
+        onShutdown: () => stopWatcher(),
+      });
+      activeUiPort = frontendHandle.port;
+      console.log(`Frontend UI: ${frontendHandle.url} -> API ${frontendHandle.apiBase}`);
+    } catch (error) {
+      console.error(`Frontend UI server failed on port ${activeUiPort} (falling back to backend port ${port}): ${error.message}`);
+      activeUiPort = 0;
     }
-  };
+  }
+  const directoryWatchers = new Map();
   const reconcile = (rel, full = false, flowChanged = false) => {
-    if (rel) pending.add(rel);
-    needsFullReconcile ||= full;
-    pendingFlowRead ||= flowChanged;
-    clearTimeout(timer);
-    timer = setTimeout(flush, 180);
-    if (!maxTimer) maxTimer = setTimeout(flush, 1500);
+    turnCoordinator.notifyFileChange(rel, { full, flowChanged });
   };
   const ignored = new Set(['.git', '.archify-incremental', '.archify-live', 'node_modules', 'Library', 'Temp', 'Obj', 'Logs', 'Build', 'Builds', 'dist', 'coverage', 'vendor']);
   const dataRelative = path.relative(sourceRoot, dataRoot).split(path.sep).join('/');
@@ -516,7 +802,7 @@ async function watchSource() {
         if (error.code === 'ENOENT') unwatchTree(changedPath);
         else console.error(`Watcher path check failed: ${error.message}`);
       });
-      // Watch reports can arrive before writes finish, so debounce and then hash.
+      // Watch reports can arrive before writes finish, so coordinate via TurnCoordinator.
       reconcile(rel);
     });
     watcher.on('error', error => console.error(`Watcher error (${absolute}): ${error.message}`));
@@ -532,12 +818,13 @@ async function watchSource() {
     reconcile(null, false, true);
   });
   flowWatcher.on('error', error => console.error(`Flow watcher error: ${error.message}`));
-  console.log(`Watching ${sourceRoot} in ${directoryWatchers.size} directories`);
+  console.log(`Watching ${sourceRoot} in ${directoryWatchers.size} directories (syncMode=${turnCoordinator.syncMode})`);
   const close = () => {
+    turnCoordinator.close();
     for (const watcher of directoryWatchers.values()) watcher.close();
     flowWatcher.close();
+    if (frontendHandle) frontendHandle.close().catch(() => {});
     server.close();
-    clearTimeout(timer); clearTimeout(maxTimer);
     releaseWatcherLock(lock);
     process.exit(0);
   };
@@ -548,12 +835,14 @@ async function watchSource() {
 }
 
 if (command === 'build') {
+  turnCoordinator.close();
   const result = await index.initialize();
   console.log(JSON.stringify({ changedCount: result.changed.length, treeAddedCount: result.treeAdded?.length || 0, treeDeletedCount: result.treeDeleted?.length || 0, rendered: result.rendered, counters: result.counters, files: result.files, projectFiles: result.projectFiles, indexMode: result.indexMode, sourceCandidates: result.sourceCandidates, pathCandidates: result.pathCandidates, noop: result.noop }, null, 2));
   console.log(`Generated views in ${path.join(dataRoot, 'views')}`);
 } else if (command === 'watch') {
   await watchSource();
 } else {
-  console.error('Usage: node src/cli.mjs <build|watch> [--source <directory>] [--flow <json>] [--out <directory>] [--port <number>]');
+  turnCoordinator.close();
+  console.error('Usage: node src/cli.mjs <build|watch> [--source <directory>] [--flow <json>] [--out <directory>] [--host <ip>] [--port <number>] [--ui-port <number>] [--sync-mode <hybrid|turn|save>]');
   process.exitCode = 2;
 }

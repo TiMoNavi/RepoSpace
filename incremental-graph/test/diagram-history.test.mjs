@@ -79,3 +79,50 @@ test('matches sequence calls across insertions without treating later calls as m
   assert.equal(messageDiff.removedCount, 0);
   assert.equal(messageDiff.modifiedCount, 0);
 });
+
+test('persists #0 baseline, protects pinned milestones from eviction, and merges turn-scoped updates', async t => {
+  const workspace = await fs.mkdtemp(path.join(appRoot, 'test', '.case-history-turn-'));
+  t.after(() => fs.rm(workspace, { recursive: true, force: true }));
+  const history = new DiagramHistory({ dataRoot: workspace, maxEntries: 2 });
+
+  const baseline = history.recordBaseline({
+    at: '2026-01-01T00:00:00.000Z',
+    files: ['src/index.ts'],
+    diagrams: [{ id: 'file-tree', title: '源码目录概览', type: 'tree', after: { diagram_type: 'tree', nodes: [{ id: 'root', label: '项目源码' }] } }],
+  });
+  assert.equal(baseline.id, 'baseline');
+  assert.equal(baseline.isBaseline, true);
+  assert.equal(baseline.pinned, true);
+  assert.equal(history.snapshot('baseline', 'file-tree', 'after').nodes[0].label, '项目源码');
+
+  const milestone = history.record({
+    at: '2026-01-01T01:00:00.000Z',
+    pinned: true,
+    turn: { turnId: 'turn-plan-1', windowId: 'win-a', agent: 'Copilot', summary: '确立早期理想架构蓝图' },
+    mergeByTurn: true,
+    diagrams: [{ id: 'custom-plan', title: '理想蓝图', type: 'architecture', before: null, after: { diagram_type: 'architecture', components: [{ id: 'api', label: 'API' }], connections: [] } }],
+  });
+  const mergedSameTurn = history.record({
+    at: '2026-01-01T01:00:05.000Z',
+    turn: { turnId: 'turn-plan-1', windowId: 'win-a', agent: 'Copilot', summary: '确立早期理想架构蓝图' },
+    mergeByTurn: true,
+    diagrams: [{ id: 'file-tree', title: '源码目录概览', type: 'tree', before: { nodes: [{ id: 'root', label: '项目源码' }] }, after: { nodes: [{ id: 'root', label: '项目源码' }, { id: 'dir-1', label: 'src/' }] } }],
+  });
+  assert.equal(mergedSameTurn.id, milestone.id, 'updates within the same AI turnId merge into one replay step');
+  assert.equal(history.read(milestone.id).diagramCount, 2);
+
+  const step2 = history.record({
+    at: '2026-01-01T02:00:00.000Z',
+    diagrams: [{ id: 'file-tree', title: '源码目录概览', type: 'tree', before: null, after: { nodes: [{ id: 'root', label: 'v2' }] } }],
+  });
+  const step3 = history.record({
+    at: '2026-01-01T03:00:00.000Z',
+    diagrams: [{ id: 'file-tree', title: '源码目录概览', type: 'tree', before: null, after: { nodes: [{ id: 'root', label: 'v3' }] } }],
+  });
+
+  const retainedIds = history.list(10).map(e => e.id);
+  assert.ok(retainedIds.includes(milestone.id), 'pinned milestone survives eviction');
+  assert.ok(retainedIds.includes(step3.id));
+  assert.ok(!retainedIds.includes(step2.id), 'oldest unpinned event is evicted first');
+  assert.ok(history.readBaseline(), '#0 baseline remains intact across pruning');
+});

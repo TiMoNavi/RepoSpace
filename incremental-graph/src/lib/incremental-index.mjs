@@ -4,16 +4,19 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import { createTranslator, messagesFor } from '../../vendor/archify/modules/code-analysis/overlay/i18n.mjs';
-import { parseSourceFile, SOURCE, IGNORED, listProjectFiles, CodeGraph, buildTreeDiagram, buildArchitectureDiagram, buildSequenceDiagram } from './source-index.mjs';
+import { parseSourceFile, SOURCE, IGNORED, listProjectFiles, loadPathAliases, CodeGraph, buildTreeDiagram, buildArchitectureDiagram, buildSequenceDiagram } from './source-index.mjs';
 import { DiagramHistory } from './diagram-history.mjs';
 import { emptyView } from './empty-view.mjs';
+import { buildGalaxyDiagram, buildGalaxy3dHtml } from './galaxy-3d.mjs';
+import { buildCelesketchDiagram, buildCelesketch3dHtml } from './celesketch-3d.mjs';
+export { buildGalaxyDiagram, buildGalaxy3dHtml, buildCelesketchDiagram, buildCelesketch3dHtml };
 
 const hash = value => createHash('sha256').update(typeof value === 'string' ? value : JSON.stringify(value)).digest('hex');
 const stable = value => JSON.stringify(value, null, 2) + '\n';
 const APP_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const VERSION = 4;
 const TREE_FORMAT_VERSION = 7;
-export const VIEW_NAMES = ['dependency-3d', 'functional-architecture', 'file-tree', 'local-sequence'];
+export const VIEW_NAMES = ['dependency-3d', 'galaxy-3d', 'celesketch-3d', 'functional-architecture', 'file-tree', 'local-sequence'];
 
 function atomicWrite(file, content) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -26,7 +29,9 @@ function safeJson(value) {
   return JSON.stringify(value).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
 }
 
-async function readJson(file) { return JSON.parse(await fs.promises.readFile(file, 'utf8')); }
+async function readJson(file) {
+  return JSON.parse((await fs.promises.readFile(file, 'utf8')).replace(/^\uFEFF/, ''));
+}
 
 export async function build3dHtml(model) {
   const empty = emptyView('custom-3d', model);
@@ -177,13 +182,43 @@ export class IncrementalIndex {
         }
       }
     }
-    this.graph = new CodeGraph(this.facts);
+    const aliases = loadPathAliases(this.root);
+    this.aliasSignature = JSON.stringify(aliases);
+    this.graph = new CodeGraph(this.facts, { aliases, projectRoot: this.root });
     this.state = state || {
       version: VERSION, render: this.render, projectRoot: this.root, initialized: false,
-      files: {}, treeFiles: [], treeFormatVersion: null, scope: [], flowDigest: null, featureDigest: null,
+      files: {}, treeFiles: [], treeFormatVersion: null, scope: [], flowDigest: null, featureDigest: null, aliasSignature: this.aliasSignature,
       views: {}, enabledViews: [...this.initialViews], counters: counters(),
     };
     if (!Array.isArray(this.state.enabledViews)) this.state.enabledViews = [...VIEW_NAMES];
+    else {
+      if (
+        state &&
+        this.initialViews.includes('galaxy-3d') &&
+        !this.state.enabledViews.includes('galaxy-3d') &&
+        !this.state.views?.['galaxy-3d'] &&
+        this.state.enabledViews.includes('dependency-3d')
+      ) {
+        const depIdx = this.state.enabledViews.indexOf('dependency-3d');
+        this.state.enabledViews.splice(depIdx + 1, 0, 'galaxy-3d');
+        this.forcedViews.add('galaxy-3d');
+        this.settingsDirty = true;
+      }
+      if (
+        state &&
+        this.initialViews.includes('celesketch-3d') &&
+        !this.state.enabledViews.includes('celesketch-3d') &&
+        !this.state.views?.['celesketch-3d'] &&
+        this.state.enabledViews.includes('dependency-3d')
+      ) {
+        const afterIdx = this.state.enabledViews.includes('galaxy-3d')
+          ? this.state.enabledViews.indexOf('galaxy-3d')
+          : this.state.enabledViews.indexOf('dependency-3d');
+        this.state.enabledViews.splice(afterIdx + 1, 0, 'celesketch-3d');
+        this.forcedViews.add('celesketch-3d');
+        this.settingsDirty = true;
+      }
+    }
     return this.state;
   }
 
@@ -214,6 +249,7 @@ export class IncrementalIndex {
       return entries.slice(-safeLimit).reverse().map(change => ({
         id: change.id, sequence: change.sequence, at: change.at,
         semanticImpact: change.semanticImpact,
+        ...(change.turn ? { turn: change.turn } : {}),
         files: (change.files || []).slice(0, 30).map(file => ({
           path: file.path, kind: file.kind, afterDigest: file.afterDigest,
           functionsAdded: compactNames(file.functionsAdded || []),
@@ -275,7 +311,7 @@ export class IncrementalIndex {
           this.forcedViews = new Set(enabledViews.filter(name => !previous.has(name)));
           this.settingsDirty = true;
         }
-        const result = await this.#update(requested);
+        const result = await this.#update(requested, { turn: options.turn || null });
         this.retryPaths.clear();
         this.retryFull = false;
         return result;
@@ -294,7 +330,8 @@ export class IncrementalIndex {
     return task;
   }
 
-  async #update(paths) {
+  async #update(paths, updateOptions = {}) {
+    const turn = updateOptions.turn || null;
     const started = performance.now();
     const previous = await this.loadState();
     const initial = !previous.initialized;
@@ -410,6 +447,16 @@ export class IncrementalIndex {
       else changes.added.push(file);
     }
 
+    const nextAliases = loadPathAliases(this.root);
+    const nextAliasSignature = JSON.stringify(nextAliases);
+    const aliasesDirty = !initial && (previous.aliasSignature ?? null) !== nextAliasSignature;
+    state.aliasSignature = nextAliasSignature;
+    this.aliasSignature = nextAliasSignature;
+    if (aliasesDirty) {
+      this.graph = new CodeGraph(this.facts, { aliases: nextAliases, projectRoot: this.root });
+      atlasDirty = true;
+    }
+
     const treeAdded = [...liveTree].filter(file => !oldTree.has(file)).sort();
     const treeDeleted = [...oldTree].filter(file => !liveTree.has(file)).sort();
     const treeFormatDirty = previous.treeFormatVersion !== TREE_FORMAT_VERSION;
@@ -429,6 +476,7 @@ export class IncrementalIndex {
         files: semanticChanges,
         semanticImpact: true,
         sourceDigests: Object.fromEntries(semanticChanges.map(item => [item.path, item.afterDigest])),
+        ...(turn ? { turn } : {}),
       };
     } else state.changeSequence = previous.changeSequence || 0;
     const flow = this.flow && !full && paths.length ? this.flow : await readJson(this.flowFile);
@@ -440,26 +488,54 @@ export class IncrementalIndex {
     state.flowDigest = flowDigest;
     state.featureDigest = featureDigest;
 
-    const affected = this.graph.apply(this.facts, changed);
-    const flowDirty = flowConfigDirty || (previous.scope || []).some(file => affected.has(file));
-    const noop = !changed.length && !treeDirty && !flowConfigDirty && !featuresDirty && !settingsDirty && !forcedViews.size;
+    const affected = aliasesDirty
+      ? new Set([...Object.keys(this.facts), ...changed])
+      : this.graph.apply(this.facts, changed);
+    const flowDirty = flowConfigDirty || aliasesDirty || (previous.scope || []).some(file => affected.has(file));
+    const noop = !changed.length && !aliasesDirty && !treeDirty && !flowConfigDirty && !featuresDirty && !settingsDirty && !forcedViews.size;
     state.counters.parsedFiles += parsed.length;
 
     const entries = [];
+    const isInlineHtmlType = type => type === 'custom-3d' || type === 'galaxy-3d' || type === 'celesketch-3d';
     const project = (name, type, diagram, html = null) => {
       if (!state.enabledViews.includes(name) && !forcedViews.has(name)) return;
       const content = html ?? stable(diagram);
       const digest = hash(content);
       if (previous.views[name]?.digest === digest) return;
-      entries.push({ name, type, content, diagramContent: type === 'custom-3d' ? stable(diagram) : null });
+      entries.push({ name, type, content, diagramContent: isInlineHtmlType(type) ? stable(diagram) : null });
       state.views[name] = { type, digest, updatedAt: new Date().toISOString() };
     };
+    let sharedAtlasModel = null;
+    const getAtlasModel = () => (sharedAtlasModel || (sharedAtlasModel = this.graph.atlasInput()));
     if ((atlasDirty || forcedViews.has('dependency-3d')) && state.enabledViews.includes('dependency-3d')) {
-      const model = this.graph.atlasInput();
+      const model = getAtlasModel();
       project('dependency-3d', 'custom-3d', model, await build3dHtml(model));
     }
-    if ((atlasDirty || featuresDirty || forcedViews.has('functional-architecture')) && state.enabledViews.includes('functional-architecture')) project('functional-architecture', 'architecture', buildArchitectureDiagram(this.graph, features || []));
-    if ((treeDirty || forcedViews.has('file-tree')) && state.enabledViews.includes('file-tree')) project('file-tree', 'tree', buildTreeDiagram(state.treeFiles));
+    if ((atlasDirty || featuresDirty || forcedViews.has('galaxy-3d')) && state.enabledViews.includes('galaxy-3d')) {
+      const galaxyDiagram = buildGalaxyDiagram(getAtlasModel(), {
+        features: features || [],
+        flow: flowConfig,
+        projectName: path.basename(this.root),
+        turn,
+      });
+      project('galaxy-3d', 'galaxy-3d', galaxyDiagram, await buildGalaxy3dHtml(galaxyDiagram));
+    }
+    const archDiagram = ((atlasDirty || featuresDirty || forcedViews.has('functional-architecture') || forcedViews.has('celesketch-3d'))
+      && (state.enabledViews.includes('functional-architecture') || state.enabledViews.includes('celesketch-3d')))
+      ? buildArchitectureDiagram(this.graph, features || [])
+      : null;
+    if ((atlasDirty || featuresDirty || forcedViews.has('celesketch-3d')) && state.enabledViews.includes('celesketch-3d')) {
+      const celesketchDiagram = buildCelesketchDiagram(getAtlasModel(), {
+        features: features || [],
+        architecture: archDiagram,
+        projectName: path.basename(this.root),
+      });
+      project('celesketch-3d', 'celesketch-3d', celesketchDiagram, await buildCelesketch3dHtml(celesketchDiagram));
+    }
+    if ((atlasDirty || featuresDirty || forcedViews.has('functional-architecture')) && state.enabledViews.includes('functional-architecture')) project('functional-architecture', 'architecture', archDiagram);
+    if ((treeDirty || forcedViews.has('file-tree')) && state.enabledViews.includes('file-tree')) {
+      project('file-tree', 'tree', buildTreeDiagram(state.treeFiles, { projectName: path.basename(this.root) }));
+    }
     if ((flowDirty || forcedViews.has('local-sequence')) && state.enabledViews.includes('local-sequence')) {
       const trace = buildSequenceDiagram(flowConfig, this.graph);
       state.scope = trace.scope;
@@ -469,6 +545,8 @@ export class IncrementalIndex {
     const rendered = entries.map(entry => entry.name);
     const diagramTitles = {
       'dependency-3d': '整体代码 3D 依赖图',
+      'galaxy-3d': '星系知识图谱 3D',
+      'celesketch-3d': '空间架构工作台 3D',
       'functional-architecture': '功能架构图',
       'file-tree': '源码目录概览',
       'local-sequence': '局部时序图',
@@ -486,14 +564,48 @@ export class IncrementalIndex {
     }) : [];
     if (entries.length) await this.#publish(entries);
 
+    if (initial || !this.history.baseline()) {
+      try {
+        const baselineDiagrams = [];
+        for (const name of state.enabledViews) {
+          const fresh = entries.find(entry => entry.name === name);
+          let parsedDiagram = null;
+          if (fresh) {
+            parsedDiagram = JSON.parse(fresh.diagramContent ?? fresh.content);
+          } else {
+            const existingDiagramPath = path.join(this.dataRoot, 'diagrams', name + '.json');
+            try { parsedDiagram = JSON.parse(fs.readFileSync(existingDiagramPath, 'utf8')); } catch {}
+          }
+          if (parsedDiagram) {
+            baselineDiagrams.push({
+              id: name,
+              title: diagramTitles[name] || name,
+              type: name === 'dependency-3d' ? 'custom-3d' : name === 'galaxy-3d' ? 'galaxy-3d' : name === 'celesketch-3d' ? 'celesketch-3d' : (parsedDiagram.diagram_type || state.views[name]?.type || name),
+              after: parsedDiagram,
+            });
+          }
+        }
+        if (baselineDiagrams.length) {
+          this.history.recordBaseline({
+            at: new Date().toISOString(),
+            source: 'baseline',
+            files: [...this.graph.files.keys()].sort(),
+            diagrams: baselineDiagrams,
+          });
+        }
+      } catch (error) { console.error(`Diagram baseline write failed: ${error.stack || error}`); }
+    }
+
     if (historyCharts.length) {
       try {
         this.history.record({
           changeId: changeSet?.id || null,
           sequence: changeSet?.sequence ?? null,
           at: new Date().toISOString(),
-          source: changed.length ? 'code-index' : 'diagram-settings',
+          source: changed.length || aliasesDirty ? 'code-index' : 'diagram-settings',
           files: changed,
+          turn,
+          mergeByTurn: Boolean(turn?.turnId),
           diagrams: historyCharts,
         });
       } catch (error) { console.error(`Diagram history write failed: ${error.stack || error}`); }
@@ -509,10 +621,12 @@ export class IncrementalIndex {
       sourceReads: reads.length,
       parsed,
       relinked: [...affected].sort(),
+      aliasesChanged: aliasesDirty,
       flowChecked: flowDirty,
       changed, changes, treeAdded, treeDeleted,
       settingsChanged: settingsDirty,
       changeSet,
+      ...(turn ? { turn } : {}),
       files: this.graph.files.size,
       projectFiles: state.treeFiles.length,
       rendered,
@@ -550,7 +664,7 @@ export class IncrementalIndex {
     try {
       const jobs = entries.map(async entry => {
         const html = path.join(stage, entry.name + '.html');
-        if (entry.type === 'custom-3d') {
+        if (entry.type === 'custom-3d' || entry.type === 'galaxy-3d' || entry.type === 'celesketch-3d') {
           const diagram = path.join(stage, entry.name + '.json');
           fs.writeFileSync(diagram, entry.diagramContent);
           outputs.push([diagram, 'diagrams']);

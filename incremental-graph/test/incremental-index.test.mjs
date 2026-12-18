@@ -44,7 +44,7 @@ test('updates only impacted diagrams and caches untouched file facts', async t =
 
   const initial = await index.initialize();
   assert.equal(initial.counters.parsedFiles, 3);
-  assert.deepEqual(new Set(initial.rendered), new Set(['dependency-3d', 'functional-architecture', 'file-tree', 'local-sequence']));
+  assert.deepEqual(new Set(initial.rendered), new Set(['dependency-3d', 'galaxy-3d', 'celesketch-3d', 'functional-architecture', 'file-tree', 'local-sequence']));
   assert.equal(initial.counters.tokenCalls, 0);
   assert.equal(index.history.list().length, 0, 'the initial baseline is not presented as a code-change event');
   assert.ok(buildArchitectureDiagram(index.graph).components.every(item => item.label.startsWith('待归类 · ')));
@@ -65,7 +65,7 @@ test('updates only impacted diagrams and caches untouched file facts', async t =
   await fs.writeFile(path.join(projectRoot, unrelated), 'export const formatId = (id: string) => id.trim();\n');
   const added = await index.update([unrelated]);
   assert.deepEqual(added.changed, [unrelated]);
-  assert.deepEqual(new Set(added.rendered), new Set(['dependency-3d', 'functional-architecture', 'file-tree']));
+  assert.deepEqual(new Set(added.rendered), new Set(['dependency-3d', 'galaxy-3d', 'celesketch-3d', 'functional-architecture', 'file-tree']));
   assert.equal(added.counters.parsedFiles, 4);
   const historyEvent = index.history.list(1)[0];
   assert.deepEqual(new Set(historyEvent.charts.map(chart => chart.id)), new Set(added.rendered));
@@ -103,7 +103,7 @@ test('updates only impacted diagrams and caches untouched file facts', async t =
   await fs.appendFile(path.join(projectRoot, local), '\n// local flow edit\n');
   const localUpdate = await index.update([local]);
   assert.deepEqual(localUpdate.changed, [local]);
-  assert.deepEqual(new Set(localUpdate.rendered), new Set(['dependency-3d', 'functional-architecture']));
+  assert.deepEqual(new Set(localUpdate.rendered), new Set(['dependency-3d', 'galaxy-3d', 'functional-architecture']));
   assert.equal(localUpdate.counters.parsedFiles, 8);
 
   await fs.rm(path.join(projectRoot, unrelated));
@@ -134,4 +134,82 @@ test('updates only impacted diagrams and caches untouched file facts', async t =
   assert.equal(state.files[local].hash.length, 64);
   const tree = JSON.parse(await fs.readFile(path.join(dataRoot, 'diagrams/file-tree.json'), 'utf8'));
   assert.match(tree.nodes.find(node => node.id === 'root').sublabel, /^4 /);
+  assert.equal(tree.nodes.find(node => node.id === 'root').label, 'project 源码');
+  const baseline = index.history.readBaseline();
+  assert.ok(baseline, 'initial build records a #0 baseline snapshot');
+  assert.ok(baseline.diagrams.some(d => d.id === 'dependency-3d'));
+  assert.ok(baseline.diagrams.some(d => d.id === 'galaxy-3d'));
+  const galaxyJson = JSON.parse(await fs.readFile(path.join(dataRoot, 'diagrams/galaxy-3d.json'), 'utf8'));
+  assert.equal(galaxyJson.diagram_type, 'galaxy-3d');
+  assert.ok(galaxyJson.liveDataset.clustersDef.length > 0);
+  for (const cluster of galaxyJson.liveDataset.clustersDef) {
+    assert.ok(cluster.containerLinks && typeof cluster.containerLinks === 'object');
+    for (const links of Object.values(cluster.containerLinks)) {
+      assert.ok(links.length <= 6, 'container-scoped arcs are bounded to avoid dense bundles');
+    }
+    for (const group of cluster.groups) {
+      assert.ok(group.miniStars > 0, 'star clusters carry Plummer dust budgets matching 3d.html aesthetic');
+    }
+  }
+});
+
+test('resolves tsconfig path aliases (@/*) across 3D graph, sequence traces, and live alias edits', async t => {
+  const workspace = await fs.mkdtemp(path.join(appRoot, 'test', '.case-alias-'));
+  t.after(() => fs.rm(workspace, { recursive: true, force: true }));
+  const projectRoot = path.join(workspace, 'my-saas-app');
+  const dataRoot = path.join(workspace, 'data');
+  const flowFile = path.join(workspace, 'flow.json');
+  await fs.mkdir(path.join(projectRoot, 'src/pages'), { recursive: true });
+  await fs.mkdir(path.join(projectRoot, 'src/services'), { recursive: true });
+  await fs.mkdir(path.join(projectRoot, 'src/repositories'), { recursive: true });
+
+  await fs.writeFile(path.join(projectRoot, 'src/repositories/userRepo.ts'), 'export function loadUser(id: string) { return { id }; }\n');
+  await fs.writeFile(path.join(projectRoot, 'src/services/authService.ts'), "import { loadUser } from '@/repositories/userRepo';\nexport function login(id: string) { return loadUser(id); }\n");
+  await fs.writeFile(path.join(projectRoot, 'src/pages/LoginPage.tsx'), "import { login } from '@/services/authService';\nexport function handleLogin() { return login('u1'); }\n");
+  await fs.writeFile(flowFile, JSON.stringify({
+    title: '登录调用链',
+    sourceFiles: ['src/pages/LoginPage.tsx'],
+    participants: [
+      { id: 'user', type: 'external', label: '用户' },
+      { id: 'page', type: 'frontend', label: '登录页', sourceFile: 'src/pages/LoginPage.tsx' },
+    ],
+    steps: [
+      { from: 'user', to: 'page', label: '点击登录' },
+      { from: 'page', trace: { file: 'src/pages/LoginPage.tsx', function: 'handleLogin', depth: 4 } },
+    ],
+    features: [],
+  }, null, 2));
+
+  // Start without tsconfig: @/* imports are unresolved
+  const index = new IncrementalIndex({ projectRoot, dataRoot, flowFile, render: false });
+  await index.initialize();
+  const seqBefore = JSON.parse(await fs.readFile(path.join(dataRoot, 'diagrams/local-sequence.json'), 'utf8'));
+  assert.equal(seqBefore.messages.length, 1, 'without tsconfig aliases, @/* calls cannot be traced');
+
+  // Generic non-Archify directory tree expands nested business folders and files automatically
+  const tree = JSON.parse(await fs.readFile(path.join(dataRoot, 'diagrams/file-tree.json'), 'utf8'));
+  assert.equal(tree.nodes[0].label, 'my-saas-app 源码');
+  assert.ok(tree.nodes.some(n => n.label === 'pages/'), 'expands nested directories in user projects');
+  assert.ok(tree.nodes.some(n => n.label === 'services/'));
+
+  // Add tsconfig.json with JSONC comments & trailing commas: live update should rebind @/* aliases
+  await fs.writeFile(path.join(projectRoot, 'tsconfig.json'), `{
+  // Path aliases
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["src/*",],
+    },
+  },
+}
+`);
+  const rebound = await index.update(['tsconfig.json']);
+  assert.equal(rebound.aliasesChanged, true);
+  assert.ok(rebound.rendered.includes('dependency-3d'));
+  assert.ok(rebound.rendered.includes('local-sequence'));
+
+  const seqAfter = JSON.parse(await fs.readFile(path.join(dataRoot, 'diagrams/local-sequence.json'), 'utf8'));
+  assert.deepEqual(seqAfter.messages.map(m => m.label), ['点击登录', 'login()', 'loadUser()']);
+  const atlas = JSON.parse(await fs.readFile(path.join(dataRoot, 'diagrams/dependency-3d.json'), 'utf8'));
+  assert.equal(atlas.facts.unresolved.unknown, 0);
 });
