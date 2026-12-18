@@ -320,7 +320,7 @@ test('a diagram that cannot be laid out never takes the server down; deep paths 
 });
 
 
-test('the most specific classification wins, and the shipped one names every real module of this repo', async () => {
+test('the most specific classification wins', () => {
   const features = [
     { label: '安卓 · 构建配置', paths: ['frontends/android'] },
     { label: '安卓 · 连接层', paths: ['frontends/android/app/src/main/java/x/connection'] },
@@ -328,21 +328,97 @@ test('the most specific classification wins, and the shipped one names every rea
   assert.equal(featureRuleFor(features, 'frontends/android/app/src/main/java/x/connection').label, '安卓 · 连接层');
   assert.equal(featureRuleFor(features, 'frontends/android').label, '安卓 · 构建配置');
   assert.equal(featureRuleFor(features, 'frontends/android/other').label, '安卓 · 构建配置');
+});
 
+test('ideal architecture -> modules with Archify\'s resolveMapping: directories, files and ownership of nested paths', async () => {
+  const { idealFeatures, describeIdeal } = await import('../src/lib/ideal-mapping.mjs');
+  const graph = graphOf({
+    'src/cli.mjs': "import './lib/a.mjs';\n",
+    'src/lib/a.mjs': "export const a = 1;\n",
+    'src/lib/b.mjs': "export const b = 2;\n",
+    'web/page.js': "export const p = 1;\n",
+    'extra/x.js': "export const x = 1;\n",
+  });
+  const plan = {
+    id: 'ideal', title: 'Ideal', source: 'workspace',
+    diagram: {
+      components: [
+        { id: 'entry', label: '服务入口', explanation: '命令行入口' },
+        { id: 'engine', label: '图引擎', explanation: '算图' },
+        { id: 'web', label: '网页', explanation: '展示' },
+      ],
+      boundaries: [{ kind: 'region', label: '后端', wraps: ['entry', 'engine'] }],
+    },
+    // `src` and `src/lib` both name a directory: the most specific one owns each file, so nothing is claimed twice
+    bindings: { entry: { paths: ['src'] }, engine: { paths: ['src/lib'] }, web: { paths: ['web/page.js'] } },
+  };
+  const [view] = describeIdeal([plan], graph);
+  const owned = Object.fromEntries(view.components.map(c => [c.componentId, c.modules]));
+  assert.deepEqual(owned.engine, ['src/lib']);
+  assert.deepEqual(owned.entry, ['src'], '`src` must not swallow src/lib');
+  assert.deepEqual(owned.web, ['web'], 'a file anchor claims its whole module');
+  assert.deepEqual(view.unmapped.map(m => m.id), ['extra'], 'a module no box owns is "not in the ideal"');
+  assert.equal(view.components.find(c => c.componentId === 'engine').domain, '后端', 'the boundary around a box is its domain');
+
+  const features = idealFeatures([plan], graph);
+  const engine = features.find(f => f.componentId === 'engine');
+  assert.equal(engine.label, '图引擎');
+  assert.equal(engine.summary, '算图');
+  assert.equal(featureRuleFor(features, 'src/lib').label, '图引擎');
+  assert.equal(featureRuleFor(features, 'extra'), null);
+});
+
+test('flow feature > ideal architecture > classification when naming a module', async () => {
+  const { IncrementalIndex } = await import('../src/lib/incremental-index.mjs');
+  const scratch = await fs.mkdtemp(path.join(os.tmpdir(), 'naming-order-'));
+  try {
+    await fs.mkdir(path.join(scratch, 'src', 'lib'), { recursive: true });
+    await fs.mkdir(path.join(scratch, 'src', 'ui'), { recursive: true });
+    await fs.writeFile(path.join(scratch, 'src', 'lib', 'a.ts'), 'export const a = 1;\n');
+    await fs.writeFile(path.join(scratch, 'src', 'ui', 'b.ts'), "import { a } from '../lib/a';\nexport const b = a;\n");
+    const index = new IncrementalIndex({ projectRoot: scratch, dataRoot: path.join(scratch, 'data'), render: false });
+    index.setClassifiedFeatures([{ path: 'src/lib', label: 'AI 的叫法' }, { path: 'src/ui', label: 'AI 的叫法 · 界面' }]);
+    await index.initialize();
+    const nameOf = id => featureRuleFor(index.effectiveFeatures([]), id)?.label;
+    assert.equal(nameOf('src/lib'), 'AI 的叫法');
+
+    index.setIdealPlans([{ id: 'ideal', diagram: { components: [{ id: 'lib', label: '理想里的名字', explanation: '它为什么存在' }] }, bindings: { lib: { paths: ['src/lib'] } } }]);
+    assert.equal(nameOf('src/lib'), '理想里的名字', 'the ideal architecture names what it owns');
+    assert.equal(nameOf('src/ui'), 'AI 的叫法 · 界面', 'a module the ideal does not own keeps its classification');
+    assert.equal(index.idealMapping()[0].unmapped.map(m => m.id).join(), 'src/ui');
+
+    const withFlow = index.effectiveFeatures([{ label: '流程里的名字', paths: ['src'] }]);
+    assert.equal(featureRuleFor(withFlow, 'src/lib').label, '流程里的名字', 'a flow feature always wins');
+  } finally {
+    await fs.rm(scratch, { recursive: true, force: true });
+  }
+});
+
+test('the ideal architecture shipped with this repo is a valid Archify diagram and maps onto the real modules', async () => {
   const { WorkspaceStore } = await import('../src/lib/workspace-store.mjs');
   const { IncrementalIndex } = await import('../src/lib/incremental-index.mjs');
-  const scratch = await fs.mkdtemp(path.join(os.tmpdir(), 'self-features-'));
+  const store = new WorkspaceStore({ projectRoot: appRoot });
+  const plans = store.readIdealFiles();
+  assert.equal(plans.length, 1, 'one ideal architecture in .repospace/ideal');
+
+  const scratch = await fs.mkdtemp(path.join(os.tmpdir(), 'self-ideal-'));
   try {
-    const store = new WorkspaceStore({ projectRoot: appRoot });
-    const shipped = store.readFeatures();
-    assert.ok(shipped.length >= 15, 'the repo ships a shared classification (.repospace/features.json)');
-    const index = new IncrementalIndex({ projectRoot: appRoot, dataRoot: path.join(scratch, 'data'), render: false });
+    const index = new IncrementalIndex({ projectRoot: appRoot, dataRoot: path.join(scratch, 'data'), render: true });
+    index.setIdealPlans(plans);
     await index.initialize();
-    const named = [...index.graph.modules.keys()].filter(id => featureRuleFor(shipped.map(f => ({ ...f, paths: [f.path] })), id));
-    const total = index.graph.modules.size;
-    assert.ok(named.length / total >= 0.9, `the demo must not show "待归类": ${named.length}/${total} modules named. Add new modules to .repospace/features.json`);
-    const connection = shipped.find(f => f.path.endsWith('/connection') && f.path.includes('codegraphandroid'));
-    assert.equal(connection?.label, '安卓 · 连接层');
+    const [view] = index.idealMapping();
+    const dead = view.components.filter(c => c.modules.length === 0).map(c => c.componentId);
+    assert.deepEqual(dead, [], 'every box of the ideal owns real code');
+    assert.deepEqual(view.unmapped.map(m => m.id), ['fixtures/checkout-app'], 'only the test fixture is "not in the ideal"');
+
+    const names = new Map(index.effectiveFeatures([]).flatMap(f => f.paths.map(p => [p, f])));
+    const connection = [...names.entries()].find(([id]) => id.endsWith('codegraphandroid/connection'))?.[1];
+    assert.equal(connection.label, '安卓 · 连接层');
+    assert.match(connection.summary, /取数/, 'the module is explained by its box');
+    assert.equal(connection.domain, '安卓');
+
+    const html = await index.renderDiagramHtml('architecture', { ...plans[0].diagram });
+    assert.doesNotMatch(html, /暂时无法渲染/, 'the ideal diagram itself must render');
   } finally {
     await fs.rm(scratch, { recursive: true, force: true });
   }

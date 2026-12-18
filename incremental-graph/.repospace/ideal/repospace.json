@@ -1,0 +1,351 @@
+{
+  "id": "repospace-ideal",
+  "title": "RepoSpace 自带的理想架构",
+  "diagram": {
+    "schema_version": 1,
+    "diagram_type": "architecture",
+    "meta": {
+      "title": "RepoSpace 自带的理想架构",
+      "output": "repospace-ideal.html",
+      "locale": "zh-CN",
+      "animation": "trace",
+      "quality_profile": "standard"
+    },
+    "layout": {
+      "mode": "auto"
+    },
+    "components": [
+      {
+        "id": "be-engine",
+        "type": "backend",
+        "label": "后端 · 图计算与偏离引擎",
+        "explanation": "解析源码、维护共享代码图，对照理想架构算偏离、缓冲期与暂缓，并生成所有视图的数据。"
+      },
+      {
+        "id": "be-entry",
+        "type": "backend",
+        "label": "后端 · 服务入口",
+        "explanation": "命令行与 HTTP/MCP 服务入口：启动监听，把代码图、偏离和视图通过接口提供给各个前端与 AI。"
+      },
+      {
+        "id": "web-views",
+        "type": "backend",
+        "label": "网页端 · 星云与仪表盘",
+        "explanation": "网页端：3D 星云、依赖图、功能架构图和时间轴，只读后端数据并按偏离着色。"
+      },
+      {
+        "id": "shared-client",
+        "type": "backend",
+        "label": "共享客户端 · 后端协议",
+        "explanation": "Android 与 PICO 共用的 Kotlin 客户端：封装后端接口地址、数据契约与取数。"
+      },
+      {
+        "id": "and-entry",
+        "type": "backend",
+        "label": "安卓 · 应用入口",
+        "explanation": "Android 应用入口：把连接层取到的数据交给可视化层显示。"
+      },
+      {
+        "id": "and-connection",
+        "type": "backend",
+        "label": "安卓 · 连接层",
+        "explanation": "只负责从后端取数，不应了解绘制用的数据模型。"
+      },
+      {
+        "id": "and-visual",
+        "type": "backend",
+        "label": "安卓 · 可视化层",
+        "explanation": "只负责把架构图画出来，数据由上层传入。"
+      },
+      {
+        "id": "and-tests",
+        "type": "backend",
+        "label": "安卓 · 测试",
+        "explanation": "Android 客户端的单元测试。"
+      },
+      {
+        "id": "and-build",
+        "type": "backend",
+        "label": "安卓 · 构建配置",
+        "explanation": "Android 工程的 Gradle 构建脚本。"
+      },
+      {
+        "id": "pico-entry",
+        "type": "backend",
+        "label": "PICO · 应用入口",
+        "explanation": "PICO 应用入口：把内容层挂到空间窗口。"
+      },
+      {
+        "id": "pico-connection",
+        "type": "backend",
+        "label": "PICO · 连接层",
+        "explanation": "只负责从后端取数，数据交给内容层。"
+      },
+      {
+        "id": "pico-content",
+        "type": "backend",
+        "label": "PICO · 内容层",
+        "explanation": "桌面空间里的体积窗口：把取到的数据交给各个可视化面板并处理交互。"
+      },
+      {
+        "id": "pico-platform",
+        "type": "backend",
+        "label": "PICO · 平台层",
+        "explanation": "PICO 平台适配：空间应用与系统接入。"
+      },
+      {
+        "id": "pico-visual",
+        "type": "backend",
+        "label": "PICO · 可视化层",
+        "explanation": "只负责把依赖图、星云、工作台等画出来，数据由内容层传入。"
+      },
+      {
+        "id": "pico-tests",
+        "type": "backend",
+        "label": "PICO · 测试",
+        "explanation": "PICO 客户端的单元测试与设备端测试。"
+      },
+      {
+        "id": "pico-build",
+        "type": "backend",
+        "label": "PICO · 构建配置",
+        "explanation": "PICO 工程的 Gradle 构建脚本。"
+      },
+      {
+        "id": "vscode-ext",
+        "type": "backend",
+        "label": "VS Code 扩展",
+        "explanation": "VS Code 扩展：自动接入 AI 宿主的 hooks 与 MCP，并展示 AI 活动。"
+      },
+      {
+        "id": "be-tests",
+        "type": "backend",
+        "label": "后端测试",
+        "explanation": "后端与网页接线的自动化测试。"
+      },
+      {
+        "id": "scripts",
+        "type": "backend",
+        "label": "脚本与演示工具",
+        "explanation": "打包、演示数据生成等辅助脚本。"
+      }
+    ],
+    "boundaries": [
+      {
+        "kind": "region",
+        "label": "后端",
+        "wraps": [
+          "be-engine",
+          "be-entry"
+        ]
+      },
+      {
+        "kind": "region",
+        "label": "网页端与共享客户端",
+        "wraps": [
+          "web-views",
+          "shared-client"
+        ]
+      },
+      {
+        "kind": "region",
+        "label": "安卓",
+        "wraps": [
+          "and-entry",
+          "and-connection",
+          "and-visual",
+          "and-tests",
+          "and-build"
+        ]
+      },
+      {
+        "kind": "region",
+        "label": "PICO",
+        "wraps": [
+          "pico-entry",
+          "pico-connection",
+          "pico-content",
+          "pico-platform",
+          "pico-visual",
+          "pico-tests",
+          "pico-build"
+        ]
+      },
+      {
+        "kind": "region",
+        "label": "工具与接入",
+        "wraps": [
+          "vscode-ext",
+          "be-tests",
+          "scripts"
+        ]
+      }
+    ],
+    "connections": [
+      {
+        "id": "c1",
+        "from": "be-entry",
+        "to": "be-engine",
+        "label": "服务调用"
+      },
+      {
+        "id": "c2",
+        "from": "web-views",
+        "to": "be-entry",
+        "label": "HTTP 取数"
+      },
+      {
+        "id": "c3",
+        "from": "shared-client",
+        "to": "be-entry",
+        "label": "HTTP 取数"
+      },
+      {
+        "id": "c4",
+        "from": "and-connection",
+        "to": "shared-client",
+        "label": "取数"
+      },
+      {
+        "id": "c5",
+        "from": "pico-connection",
+        "to": "shared-client",
+        "label": "取数"
+      },
+      {
+        "id": "c6",
+        "from": "and-entry",
+        "to": "and-connection",
+        "label": "取数"
+      },
+      {
+        "id": "c7",
+        "from": "and-entry",
+        "to": "and-visual",
+        "label": "绘制"
+      },
+      {
+        "id": "c8",
+        "from": "pico-entry",
+        "to": "pico-content",
+        "label": "挂载"
+      },
+      {
+        "id": "c9",
+        "from": "pico-content",
+        "to": "pico-connection",
+        "label": "取数"
+      },
+      {
+        "id": "c10",
+        "from": "pico-content",
+        "to": "pico-visual",
+        "label": "绘制"
+      },
+      {
+        "id": "c11",
+        "from": "pico-platform",
+        "to": "pico-entry",
+        "label": "启动"
+      }
+    ]
+  },
+  "bindings": {
+    "be-engine": {
+      "paths": [
+        "src/lib"
+      ]
+    },
+    "be-entry": {
+      "paths": [
+        "src"
+      ]
+    },
+    "web-views": {
+      "paths": [
+        "frontends/web"
+      ]
+    },
+    "shared-client": {
+      "paths": [
+        "frontends/shared-kotlin-client"
+      ]
+    },
+    "and-entry": {
+      "paths": [
+        "frontends/android/app/src/main/java/com/example/codegraphandroid"
+      ]
+    },
+    "and-connection": {
+      "paths": [
+        "frontends/android/app/src/main/java/com/example/codegraphandroid/connection"
+      ]
+    },
+    "and-visual": {
+      "paths": [
+        "frontends/android/app/src/main/java/com/example/codegraphandroid/visualization"
+      ]
+    },
+    "and-tests": {
+      "paths": [
+        "frontends/android/app/src/test"
+      ]
+    },
+    "and-build": {
+      "paths": [
+        "frontends/android"
+      ]
+    },
+    "pico-entry": {
+      "paths": [
+        "frontends/pico/app/src/main/java/com/example/codegraphvolumetric/p4c71ae29"
+      ]
+    },
+    "pico-connection": {
+      "paths": [
+        "frontends/pico/app/src/main/java/com/example/codegraphvolumetric/p4c71ae29/connection"
+      ]
+    },
+    "pico-content": {
+      "paths": [
+        "frontends/pico/app/src/main/java/com/example/codegraphvolumetric/p4c71ae29/content"
+      ]
+    },
+    "pico-platform": {
+      "paths": [
+        "frontends/pico/app/src/main/java/com/example/codegraphvolumetric/p4c71ae29/platform"
+      ]
+    },
+    "pico-visual": {
+      "paths": [
+        "frontends/pico/app/src/main/java/com/example/codegraphvolumetric/p4c71ae29/visualization"
+      ]
+    },
+    "pico-tests": {
+      "paths": [
+        "frontends/pico/app/src/test",
+        "frontends/pico/app/src/androidTest"
+      ]
+    },
+    "pico-build": {
+      "paths": [
+        "frontends/pico"
+      ]
+    },
+    "vscode-ext": {
+      "paths": [
+        "vscode-extension"
+      ]
+    },
+    "be-tests": {
+      "paths": [
+        "test"
+      ]
+    },
+    "scripts": {
+      "paths": [
+        "scripts"
+      ]
+    }
+  }
+}

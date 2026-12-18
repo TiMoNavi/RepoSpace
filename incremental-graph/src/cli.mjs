@@ -62,7 +62,7 @@ const publishHistory = summary => {
 };
 const workspaceStore = new WorkspaceStore({ projectRoot: sourceRoot, repospaceRoot });
 const diagramHistory = new DiagramHistory({ dataRoot, onRecord: publishHistory });
-const authored = new AuthoredDiagrams({ dataRoot, history: diagramHistory, workspaceStore, onChange: change => publishEvent('authored', change) });
+const authored = new AuthoredDiagrams({ dataRoot, history: diagramHistory, workspaceStore, onChange: change => { publishEvent('authored', change); void syncClassifiedFeatures(); } });
 const driftEngine = new DriftEngine({
   workspaceStore,
   ...(driftGraceMsOption !== '' ? { gracePeriodMs: Number(driftGraceMsOption) } : {}),
@@ -135,7 +135,9 @@ async function tintForView(name) {
 // AI module classifications (features.json) feed every functional view. Re-render only when they changed.
 async function syncClassifiedFeatures() {
   try {
-    if (index.setClassifiedFeatures(workspaceStore.readFeatures())) await index.update([], {});
+    const classified = index.setClassifiedFeatures(workspaceStore.readFeatures());
+    const ideal = index.setIdealPlans([...(await authored.idealPlans()), ...workspaceStore.readIdealFiles()]);
+    if (classified || ideal) await index.update([], {});
   } catch (error) {
     console.error(`Classified feature sync failed: ${error.stack || error}`);
   }
@@ -1029,6 +1031,12 @@ function startServer(onShutdown = () => {}) {
       }
       return;
     }
+    // Which box of the ideal architecture owns which modules (Archify's mapping), and which modules no box owns.
+    if (url.pathname === '/api/ideal' && req.method === 'GET') {
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify({ plans: index.idealMapping() }));
+      return;
+    }
     if (url.pathname === '/api/workspace/features') {
       if (req.method === 'GET') {
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -1749,7 +1757,7 @@ async function watchSource() {
   const repospaceWatchers = new Map();
   let repospaceSyncTimer = null;
   const watchRepospaceDirs = () => {
-    const dirs = [workspaceStore.root, path.join(workspaceStore.root, 'branches')];
+    const dirs = [workspaceStore.root, path.join(workspaceStore.root, 'branches'), path.join(workspaceStore.root, 'ideal')];
     for (const dir of dirs) {
       if (repospaceWatchers.has(dir) || !fs.existsSync(dir)) continue;
       try {
@@ -1835,6 +1843,7 @@ async function watchSource() {
   stopWatcher = close;
   process.on('SIGINT', close); process.on('SIGTERM', close);
   index.setClassifiedFeatures(workspaceStore.readFeatures());
+  index.setIdealPlans([...(await authored.idealPlans()), ...workspaceStore.readIdealFiles()]);
   await index.initialize();
   await evaluateDrift();
   await refreshExplanation();
@@ -1845,6 +1854,7 @@ async function watchSource() {
 if (command === 'build') {
   turnCoordinator.close();
   index.setClassifiedFeatures(workspaceStore.readFeatures());
+  index.setIdealPlans([...(await authored.idealPlans()), ...workspaceStore.readIdealFiles()]);
   const result = await index.initialize();
   console.log(JSON.stringify({ changedCount: result.changed.length, treeAddedCount: result.treeAdded?.length || 0, treeDeletedCount: result.treeDeleted?.length || 0, rendered: result.rendered, counters: result.counters, files: result.files, projectFiles: result.projectFiles, indexMode: result.indexMode, sourceCandidates: result.sourceCandidates, pathCandidates: result.pathCandidates, noop: result.noop }, null, 2));
   console.log(`Generated views in ${path.join(dataRoot, 'views')}`);

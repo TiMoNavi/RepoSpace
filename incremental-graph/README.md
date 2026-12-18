@@ -102,3 +102,15 @@ AI 请求新局部图时，原版 Archify Skill 根据源码证据创作。已�
 ## 当前验证
 
 `npm test` 覆盖局部追踪图、规划图、图表历史快照与差异、持久游标和同一变更的历史合并、历史保留上限、待语义复核、仪表盘确认、过期 digest 冲突和多窗口监听锁。`npm run test:e2e` 修改实际被监听的 Archify 副本，确认只解析两个受影响源码文件、四个视图都刷新、历史页能读取前后图、历史 API 与 SSE 能按游标增量追赶且 `tokenCalls` 为 0。VSIX 本地打包成功，含原版 Archify 及两个 Skill。该实现仍是单机开发工具，图表 HTML 按受影响视图整体重新生成。
+
+## 理想架构 → 模块（Archify 的映射）
+
+把理想架构放在 `.repospace/ideal/*.json`（一张 Archify 架构图，可带 `bindings`：`{ "<方框 id>": { "paths": ["src/lib"] } }`），
+AI 发布的蓝图（`mode: plan`）同样参与。后端用 Archify 自己的 `resolveMapping`（`vendor/archify/modules/code-analysis/lib/diagram-mapping.mjs`）
+把每个方框对应到真实模块：文件来源认领整个模块；目录来源认领其下的模块，每个文件由最具体的目录决定归属。
+
+- 方框的 `label` / `explanation` / 外面的 boundary 成为功能架构图、星云和下钻页里这个模块的名字、说明和领域。
+- 没有方框认领的模块就是“不在理想里”（新功能块），仍显示为“待归类”，或沿用 AI 的归类。
+- 命名优先级：`flow` 里的功能 > 理想架构 > AI 归类。
+- `GET /api/ideal` 返回每个方框拥有哪些模块，以及哪些模块不在理想里。
+- 本仓库自带的例子：`.repospace/ideal/repospace.json`；`npm run demo` 在本仓库上演示。

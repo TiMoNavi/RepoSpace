@@ -4,6 +4,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import { createTranslator, messagesFor } from '../../vendor/archify/modules/code-analysis/overlay/i18n.mjs';
+import { idealFeatures, describeIdeal } from './ideal-mapping.mjs';
 import { parseSourceFile, SOURCE, IGNORED, listProjectFiles, loadPathAliases, CodeGraph, buildTreeDiagram, buildArchitectureDiagram, buildSequenceDiagram } from './source-index.mjs';
 import { DiagramHistory } from './diagram-history.mjs';
 import { emptyView } from './empty-view.mjs';
@@ -154,6 +155,7 @@ export class IncrementalIndex {
     this.forcedViews = new Set();
     this.settingsDirty = false;
     this.classifiedFeatures = [];
+    this.idealPlans = [];
   }
 
   // Module classifications written by the AI (features.json). They name and describe the
@@ -176,10 +178,37 @@ export class IncrementalIndex {
     return changed;
   }
 
+  // The ideal architecture: published blueprints plus `.repospace/ideal/*.json`. Only the parts the mapping
+  // needs are kept (the boxes, their wording and boundaries, and the bindings sidecar).
+  setIdealPlans(list) {
+    const next = (Array.isArray(list) ? list : [])
+      .filter(plan => plan?.id && Array.isArray(plan?.diagram?.components))
+      .map(plan => ({
+        id: String(plan.id), title: plan.title || String(plan.id), source: plan.source || 'published',
+        diagram: { components: plan.diagram.components, boundaries: plan.diagram.boundaries || [] },
+        bindings: plan.bindings || null,
+      }));
+    const changed = hash(next) !== hash(this.idealPlans);
+    this.idealPlans = next;
+    return changed;
+  }
+
+  // Ideal box -> modules, by Archify's own mapping. Recomputed from the live graph on purpose: it must
+  // follow files that appear, move or disappear.
+  idealMapping() {
+    return describeIdeal(this.idealPlans, this.graph);
+  }
+
   effectiveFeatures(flowFeatures = this.flow?.features || []) {
     const base = Array.isArray(flowFeatures) ? flowFeatures : [];
     const covered = path => base.some(feature => (feature.paths || []).some(p => path === p || path.startsWith(p + '/')));
-    return [...base, ...this.classifiedFeatures.filter(item => !covered(item.paths[0]))];
+    // An explicit flow feature always wins; then what the ideal architecture says; then what was classified.
+    const ideal = idealFeatures(this.idealPlans, this.graph)
+      .map(feature => ({ ...feature, paths: feature.paths.filter(p => !covered(p)) }))
+      .filter(feature => feature.paths.length);
+    const claimed = new Set(ideal.flatMap(feature => feature.paths));
+    const classified = this.classifiedFeatures.filter(item => !covered(item.paths[0]) && !claimed.has(item.paths[0]));
+    return [...base, ...ideal, ...classified];
   }
 
   factRecord(file, digest) {
@@ -521,6 +550,11 @@ export class IncrementalIndex {
     } else state.changeSequence = previous.changeSequence || 0;
     const flow = this.flow && !full && paths.length ? this.flow : await readJson(this.flowFile);
     const { features: flowFeatures, ...flowConfig } = flow;
+    // The code graph must be current before names are computed: the ideal architecture maps its boxes onto
+    // the modules of THIS graph (on the first run it would be empty, and every module stayed unnamed).
+    const affected = aliasesDirty
+      ? new Set([...Object.keys(this.facts), ...changed])
+      : this.graph.apply(this.facts, changed);
     const features = this.effectiveFeatures(flowFeatures);
     const flowDigest = hash(flowConfig);
     const featureDigest = hash(features || []);
@@ -529,9 +563,6 @@ export class IncrementalIndex {
     state.flowDigest = flowDigest;
     state.featureDigest = featureDigest;
 
-    const affected = aliasesDirty
-      ? new Set([...Object.keys(this.facts), ...changed])
-      : this.graph.apply(this.facts, changed);
     const flowDirty = flowConfigDirty || aliasesDirty || (previous.scope || []).some(file => affected.has(file));
     const noop = !changed.length && !aliasesDirty && !treeDirty && !flowConfigDirty && !featuresDirty && !settingsDirty && !forcedViews.size;
     state.counters.parsedFiles += parsed.length;

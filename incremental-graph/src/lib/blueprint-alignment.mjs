@@ -252,7 +252,7 @@ function matchTargetPath(targetPath, codeIndex) {
   return [];
 }
 
-function lookupBinding(bindings, item, label, id) {
+export function lookupBinding(bindings, item, label, id) {
   if (!bindings || typeof bindings !== 'object') return null;
   for (const key of [id, label, item?.name, item?.title]) {
     if (key && bindings[key] && typeof bindings[key] === 'object') return bindings[key];

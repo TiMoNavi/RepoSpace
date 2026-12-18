@@ -871,6 +871,23 @@ export class AuthoredDiagrams {
     });
   }
 
+  // The published ideal architectures with their bindings, for mapping boxes onto modules.
+  idealPlans() {
+    return this.enqueue(async () => {
+      const registry = await this.registry();
+      const plans = [];
+      for (const entry of registry.diagrams) {
+        if (!slugPattern.test(entry.id) || !AUTHORED_TYPES.has(entry.type) || entry.mode !== 'plan') continue;
+        try {
+          const diagram = JSON.parse(await fs.promises.readFile(this.jsonPath(entry.id), 'utf8'));
+          const bindings = entry.bindings || await this.readBlueprintBindings(entry.id);
+          plans.push({ id: entry.id, title: entry.title || diagram?.meta?.title || entry.id, source: 'published', diagram, bindings: bindings || null });
+        } catch { /* a plan whose files cannot be read does not name anything */ }
+      }
+      return plans;
+    });
+  }
+
   compareAllPlans(graph, treeFiles = [], options = {}) {
     return this.enqueue(async () => {
       const registry = await this.registry();

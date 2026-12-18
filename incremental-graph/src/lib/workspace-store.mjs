@@ -418,6 +418,25 @@ export class WorkspaceStore {
     return { feature: entry, features: next };
   }
 
+  // The ideal architecture the team keeps in the repository: `.repospace/ideal/*.json`, each an Archify
+  // architecture diagram, optionally wrapped as { id, title, diagram, bindings }.
+  readIdealFiles() {
+    const dir = path.join(this.root, 'ideal');
+    let names = [];
+    try { names = fs.readdirSync(dir).filter(name => /\.json$/i.test(name) && !name.startsWith('.')).sort(); } catch { return []; }
+    const plans = [];
+    for (const name of names) {
+      try {
+        const data = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
+        const diagram = Array.isArray(data?.components) ? data : data?.diagram;
+        if (!Array.isArray(diagram?.components)) continue;
+        const id = String(data?.id || name.replace(/\.json$/i, ''));
+        plans.push({ id, title: data?.title || diagram?.meta?.title || id, source: 'workspace', diagram, bindings: data?.bindings || null });
+      } catch { /* a half-written file is ignored until it parses */ }
+    }
+    return plans;
+  }
+
   readProposals(branchInfo = this.currentBranch()) {
     const data = this.readJson(this.proposalsPath(branchInfo.branchSlug), { version: 1, branch: branchInfo.branch, proposals: [] });
     return Array.isArray(data.proposals) ? data : { version: 1, branch: branchInfo.branch, proposals: [] };
