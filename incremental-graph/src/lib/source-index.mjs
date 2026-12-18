@@ -930,11 +930,16 @@ export function buildTreeDiagram(paths, options = {}) {
 
 // Feature rules are explicit, ordered path prefixes. Modules unclaimed by
 // any rule remain visible under their directory name.
-const featureRuleFor = (features, id) => (features || []).find(g => (g.paths || []).some(p => id === p || id.startsWith(p + '/'))) || null;
+export const featureRuleFor = (features, id) => (features || []).find(g => (g.paths || []).some(p => id === p || id.startsWith(p + '/'))) || null;
 export const functionalComponentId = label => 'feature-' + sha256(label).slice(0, 12);
 
 // module id -> the id of the component that represents it in the functional architecture diagram.
 // The tint of 2D views is computed from this, because the diagram's own ids are opaque hashes.
+// Drill-down pages live next to the functional architecture page (Archify only allows same-directory
+// links), named by a stable hash of what they expand: a feature group, or one module.
+export const groupDrillName = label => 'drill-g-' + sha256(String(label)).slice(0, 12) + '.html';
+export const moduleDrillName = moduleId => 'drill-m-' + sha256(String(moduleId)).slice(0, 12) + '.html';
+
 export function functionalComponentOfModule(features) {
   return moduleId => functionalComponentId(featureRuleFor(features, moduleId)?.label || '待归类 · ' + moduleId);
 }
@@ -968,6 +973,7 @@ export function buildArchitectureDiagram(graph, features = []) {
     }
     // `sources` (code evidence) is deliberately not set: Archify only accepts it together with pinned
     // repository metadata (/meta/repository), which a local project does not have.
+    component.drilldowns = [{ href: groupDrillName(label), label: ('展开模块：' + label).slice(0, 80) }];
     return component;
   });
   const connections = [...edges.keys()].sort().map(pair => {

@@ -726,6 +726,20 @@ export class IncrementalIndex {
     }
   }
 
+  // Render one diagram on demand (drill-down pages are generated per request, not stored).
+  async renderDiagramHtml(type, diagram) {
+    const stage = fs.mkdtempSync(path.join(this.dataRoot, '.drill-'));
+    try {
+      const input = path.join(stage, 'diagram.json');
+      const output = path.join(stage, 'diagram.html');
+      fs.writeFileSync(input, JSON.stringify(diagram, null, 2) + '\n');
+      await this.#renderArchify(type, input, output);
+      return await fs.promises.readFile(output, 'utf8');
+    } finally {
+      fs.rmSync(stage, { recursive: true, force: true });
+    }
+  }
+
   async #renderArchify(type, input, output) {
     const empty = emptyView(type, await readJson(input));
     if (empty) return fs.promises.writeFile(output, empty);

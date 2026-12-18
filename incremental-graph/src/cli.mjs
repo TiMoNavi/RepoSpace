@@ -20,6 +20,7 @@ import { buildDriftRemediationTask, buildEntryQuestion } from './lib/remediation
 import { buildIncrementalScope, buildWatchFocusDiagram } from './lib/incremental-scope.mjs';
 import { enrichGalaxyWithFunctionalLayer } from './lib/galaxy-3d.mjs';
 import { tintForDiagram, tintForFunctionalArchitecture, emptyTint } from './lib/view-tint.mjs';
+import { resolveDrill, tintForDrill } from './lib/drill-diagrams.mjs';
 import { SessionActivityStore } from './lib/session-activity.mjs';
 import { AiWindowsMonitor } from './lib/ai-windows-monitor.mjs';
 import { TurnCoordinator, SYNC_MODES } from './lib/turn-coordinator.mjs';
@@ -1492,10 +1493,25 @@ function injectDriftOverlayIntoHtml(html, overlays, tint = null) {
       ...(e.deferReason ? { deferReason: String(e.deferReason).slice(0, 120) } : {}),
     })),
     tint: tint || { nodes: {}, edges: {} },
+    crumbs: (tint && tint.crumbs) || [],
   }).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
   const script = `<script>(function(){
     var o=${payload};
     window.__REPOSPACE_DRIFT_OVERLAY=o;
+    if(o.crumbs&&o.crumbs.length){
+      var bar=document.createElement('nav');
+      bar.id='repospace-crumbs';
+      bar.setAttribute('aria-label','架构层级');
+      bar.style.cssText='position:fixed;z-index:2147483646;top:10px;left:12px;max-width:62vw;padding:5px 11px;border-radius:999px;background:rgba(2,6,23,.88);border:1px solid rgba(148,163,184,.4);font:600 12px/1.4 system-ui,sans-serif;color:#e2e8f0;display:flex;flex-wrap:wrap;gap:4px;align-items:center;';
+      o.crumbs.forEach(function(c,i){
+        if(i)bar.appendChild(document.createTextNode(' › '));
+        var node=document.createElement(c.href?'a':'span');
+        node.textContent=c.label;
+        if(c.href){node.href=c.href;node.style.cssText='color:#7dd3fc;text-decoration:none;';}
+        bar.appendChild(node);
+      });
+      document.body.appendChild(bar);
+    }
     var alerts=(o.summary&&o.summary.alert)||0;
     var deferred=(o.summary&&o.summary.deferred)||0;
     if(!alerts&&!deferred)return;
@@ -1540,7 +1556,26 @@ function injectDriftOverlayIntoHtml(html, overlays, tint = null) {
   return html + script;
 }
 
-const match = /^\/view\/(dependency-3d|galaxy-3d|celesketch-3d|functional-architecture|file-tree|local-sequence)\.html$/.exec(url.pathname);
+const drillMatch = /^\/view\/(drill-[gm]-[a-f0-9]{12}\.html)$/.exec(url.pathname);
+    if (drillMatch) {
+      try {
+        const overlays = driftEngine.getOverlays();
+        const drill = resolveDrill(drillMatch[1], index.graph, index.effectiveFeatures());
+        if (!drill) {
+          res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+          res.end('这一层已经不存在：代码结构变化后，请从功能架构图重新进入。');
+          return;
+        }
+        const html = await index.renderDiagramHtml('architecture', drill.diagram);
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(injectDriftOverlayIntoHtml(html, overlays, { ...tintForDrill(drill, index.graph, overlays), crumbs: drill.crumbs }));
+      } catch (error) {
+        res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end('子图生成失败：' + error.message);
+      }
+      return;
+    }
+    const match = /^\/view\/(dependency-3d|galaxy-3d|celesketch-3d|functional-architecture|file-tree|local-sequence)\.html$/.exec(url.pathname);
     if (match) {
       const file = path.join(dataRoot, 'views', `${match[1]}.html`);
       try {

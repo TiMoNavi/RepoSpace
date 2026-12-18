@@ -613,18 +613,18 @@ async function load() {
         if (x.turnStatus) applyTurnStatus(x.turnStatus);
         else if (turnsSupported) loadTurnStatus();
         if (x.settingsChanged) refreshCatalog().catch(error => { status.textContent = error.message; });
-        if (!selectedEvent && x.rendered.includes(active) && active !== 'celesketch-3d') frame.src = frame.src.split('?')[0] + '?v=' + Date.now();
+        if (!selectedEvent && x.rendered.includes(active) && active !== 'celesketch-3d') refreshFrame();
         if (!blueprintDrawer.hidden) loadBlueprintAlignment();
       },
       authored() {
         refreshCatalog().catch(error => { status.textContent = error.message; });
-        if (active.startsWith('custom:') && !selectedEvent) frame.src = frame.src.split('?')[0] + '?v=' + Date.now();
+        if (active.startsWith('custom:') && !selectedEvent) refreshFrame();
         if (!blueprintDrawer.hidden) loadBlueprintAlignment();
         refreshRepoSpaceStatus();
       },
       drift() {
         refreshRepoSpaceStatus();
-        if (!selectedEvent && active !== 'celesketch-3d') frame.src = frame.src.split('?')[0] + '?v=' + Date.now();
+        if (!selectedEvent && active !== 'celesketch-3d') refreshFrame();
       },
       explain(payload) {
         if (payload?.oneLiner) rsOneLiner.textContent = payload.oneLiner;
@@ -635,13 +635,20 @@ async function load() {
       watch() {
         refreshCatalog().catch(() => {});
         refreshRepoSpaceStatus();
-        if (active.startsWith('watch:') && !selectedEvent) frame.src = frame.src.split('?')[0] + '?v=' + Date.now();
+        if (active.startsWith('watch:') && !selectedEvent) refreshFrame();
       },
     },
     onError() {
       status.textContent = '正在重连监听服务';
     },
   });
+}
+
+// Reload what the iframe is showing now. A reader who drilled into a sub-diagram stays there; only when
+// the frame is cross-origin (and cannot be reloaded in place) do we fall back to the chart's own URL.
+function refreshFrame() {
+  try { frame.contentWindow.location.reload(); return; } catch { /* cross-origin: fall back */ }
+  frame.src = frame.src.split('?')[0] + '?v=' + Date.now();
 }
 
 live.onclick = () => select(active);
