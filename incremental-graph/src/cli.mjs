@@ -774,6 +774,28 @@ function startServer(onShutdown = () => {}) {
       }
       return;
     }
+    if (url.pathname === '/api/explainers') {
+      if (req.method !== 'POST') { res.writeHead(405, { Allow: 'POST' }); res.end(); return; }
+      try {
+        const payload = JSON.parse(await readRequestBody(req) || '{}');
+        const result = await authored.publishExplainer(
+          String(payload.id || ''),
+          payload.markdown !== undefined ? payload.markdown : payload.diagram,
+          {
+            visible: payload.visible !== false,
+            title: payload.title || '',
+            expectedDigest: payload.expectedDigest,
+            repoRoot: sourceRoot,
+          },
+        );
+        res.writeHead(201, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify(result));
+      } catch (error) {
+        res.writeHead(error.message.startsWith('Diagram already exists') || error.message.startsWith('Diagram changed') ? 409 : 400, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: error.message }));
+      }
+      return;
+    }
     if (url.pathname === '/api/explain') {
       if (req.method !== 'GET') { res.writeHead(405, { Allow: 'GET' }); res.end(); return; }
       try {

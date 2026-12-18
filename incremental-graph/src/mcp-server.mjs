@@ -279,6 +279,24 @@ async function callTool(name, args = {}) {
     const query = args.target ? '?target=' + encodeURIComponent(String(args.target)) : '';
     return getJson('/api/explain' + query);
   }
+  if (name === 'archify_publish_explainer') {
+    const response = await fetch(baseUrl + '/api/explainers', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        id: String(args.id || ''),
+        markdown: args.markdown,
+        diagram: args.diagram,
+        title: args.title || '',
+        visible: args.visible !== false,
+        expectedDigest: args.expectedDigest,
+      }),
+      signal: AbortSignal.timeout(30_000),
+    });
+    const value = await response.json();
+    if (!response.ok) throw new Error(value.error || 'Archify explainer renderer rejected input');
+    return value;
+  }
   if (name === 'archify_workbench_slots') {
     const clientId = String(args.clientId || 'default');
     const action = String(args.action || 'list');
@@ -452,6 +470,7 @@ const tools = [
   { name: 'archify_unwatch_logic', description: '撤销一个已订阅的重点关注逻辑项。', inputSchema: { type: 'object', required: ['id'], properties: { id: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{0,63}$' } } } },
   { name: 'archify_list_watches', description: '列出当前分支已订阅的重点关注逻辑项及最近受影响文件。', inputSchema: { type: 'object', properties: {} } },
   { name: 'archify_explain_architecture', description: '调用 Archify 静态分析引擎生成当前仓库（或指定模块/文件）的一句话架构解释、热点模块、最强依赖边与结构诊断（0 Token）。', inputSchema: { type: 'object', properties: { target: { type: 'string', description: '可选：指定模块或文件路径，仅解释该目标及其上下游关系。' } } } },
+  { name: 'archify_publish_explainer', description: '发布原版 Archify Skill 创作的一页架构解释（.archify.md 或 explainer JSON，结论先行 + 交互图/步骤/对比表），由 vendor/archify 原生 explainer 渲染器生成交互页面并挂载到工作台。', inputSchema: { type: 'object', required: ['id'], properties: { id: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{0,63}$' }, markdown: { type: 'string', description: '按 Archify explainer-authoring.md 编写的 .archify.md 原文（第一段为一句话结论）。' }, diagram: { type: 'object', description: '可选：explainer JSON 格式输入。' }, title: { type: 'string' }, visible: { type: 'boolean', default: true }, expectedDigest: { type: 'string' } } } },
   { name: 'archify_workbench_slots', description: '管理 PICO/Web 工作台多面板槽位布局与历史快照冻结（list / place / freeze / unfreeze / remove）。', inputSchema: { type: 'object', properties: { action: { type: 'string', enum: ['list', 'place', 'freeze', 'unfreeze', 'remove'], default: 'list' }, clientId: { type: 'string', default: 'default' }, slotId: { type: 'string' }, diagramId: { type: 'string' }, title: { type: 'string' }, pose: { type: 'object' }, eventId: { type: 'string' } } } },
   { name: 'archify_compare_blueprint', description: '将已挂载的理想蓝图（mode=plan）与当前实时代码图谱（CodeGraph）进行确定性对照，输出已落地、部分落地、未落地模块及未规划新增模块，方便用户与 AI 讨论架构进展与偏差。', inputSchema: { type: 'object', properties: { id: { type: 'string', description: '可选：指定某张 plan 蓝图 ID；不传则对比所有已保存的理想蓝图。' } } } },
   { name: 'archify_begin_turn', description: '标记一轮 AI 对话修改开始。多文件修改期间暂存文件监听事件，等到 archify_end_turn 时一次性原子同步多张图并生成单条对话级历史记录。支持多 AI 窗口并发登记。', inputSchema: { type: 'object', properties: { turnId: { type: 'string' }, windowId: { type: 'string', description: '当前 AI 对话窗口标识。' }, sessionId: { type: 'string' }, agent: { type: 'string', description: 'AI 名称（如 Copilot、Codex、Claude）。' }, summary: { type: 'string', description: '本轮对话意图摘要。' } } } },

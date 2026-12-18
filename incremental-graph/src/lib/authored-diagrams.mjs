@@ -6,11 +6,12 @@ import { randomUUID } from 'node:crypto';
 import { createHash } from 'node:crypto';
 import { buildSequenceDiagram } from './source-index.mjs';
 import { compareBlueprintWithCode, extractAndStripBlueprintMetadata } from './blueprint-alignment.mjs';
+import { compareArchitecture, architectureDeltaChangeRows } from '../../vendor/archify/delta/architecture-delta.mjs';
 
 const APP_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const AUTHORED_TYPES = new Set([
   'architecture', 'workflow', 'sequence', 'dataflow', 'lifecycle',
-  'erd', 'class', 'tree', 'timeline', 'waterfall',
+  'erd', 'class', 'tree', 'timeline', 'waterfall', 'explainer',
 ]);
 const slugPattern = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const digest = value => createHash('sha256').update(value).digest('hex');
@@ -125,6 +126,7 @@ export class AuthoredDiagrams {
 
   htmlPath(id) { return path.join(this.root, 'views', 'custom-' + id + '.html'); }
   jsonPath(id) { return path.join(this.root, 'authored', id + '.json'); }
+  explainerPath(id) { return path.join(this.root, 'authored', id + '.archify.md'); }
   blueprintPath(id) { return path.join(this.root, 'authored', id + '.blueprint.json'); }
 
   async readBlueprintBindings(id) {
@@ -212,12 +214,145 @@ export class AuthoredDiagrams {
     const newItems = itemIds(afterDiagram);
     const oldConns = connKeys(beforeDiagram);
     const newConns = connKeys(afterDiagram);
-    return {
+    const baseDiff = {
       itemsAdded: [...newItems].filter(x => !oldItems.has(x)),
       itemsRemoved: [...oldItems].filter(x => !newItems.has(x)),
       connectionsAdded: [...newConns].filter(x => !oldConns.has(x)),
       connectionsRemoved: [...oldConns].filter(x => !newConns.has(x)),
     };
+    if (beforeDiagram?.diagram_type === 'architecture' && afterDiagram?.diagram_type === 'architecture') {
+      try {
+        const receipt = compareArchitecture(beforeDiagram, afterDiagram);
+        const changeRows = architectureDeltaChangeRows(receipt);
+        return {
+          ...baseDiff,
+          archifyDelta: {
+            engine: 'archify-architecture-delta',
+            proofLevel: receipt.proofLevel,
+            summary: receipt.summary,
+            changeRows,
+          },
+        };
+      } catch {
+        // Fall back to basic structural set diff if diagrams omit stable IDs.
+      }
+    }
+    return baseDiff;
+  }
+
+  publishExplainer(id, content, options = {}) {
+    return this.enqueue(async () => {
+      if (!slugPattern.test(id)) throw new Error('Explainer id must be a lowercase slug with letters, numbers, and hyphens');
+      const isMarkdown = typeof content === 'string';
+      if (!isMarkdown && (!content || typeof content !== 'object')) {
+        throw new Error('Explainer content must be an Archify .archify.md string or explainer JSON object');
+      }
+      if (!fs.existsSync(rendererPath('explainer'))) {
+        throw new Error('Archify explainer renderer is not available');
+      }
+
+      const rawText = isMarkdown ? content : stable(content);
+      let title = String(options?.title || '').trim();
+      let conclusion = '';
+      if (isMarkdown) {
+        const lines = rawText.replace(/^\uFEFF/, '').split(/\r\n|\r|\n/);
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i].trim();
+          if (!title && /^#\s+/.test(line)) {
+            title = line.replace(/^#\s+/, '').replace(/\s*\{#[^}]+\}\s*$/, '').trim();
+            continue;
+          }
+          if (title && !conclusion && line && !line.startsWith('#') && !line.startsWith('@') && !line.startsWith('-') && !line.startsWith('|')) {
+            conclusion = line;
+            break;
+          }
+        }
+      } else {
+        title = title || String(content?.meta?.title || content?.title || '').trim();
+        conclusion = String(content?.answer || content?.conclusion || '').trim();
+      }
+      if (!title) title = id;
+
+      const registry = await this.registry();
+      const old = registry.diagrams.find(item => item.id === id);
+      if (old && options?.expectedDigest === undefined) {
+        throw new Error('Diagram already exists. Read its current digest and pass expectedDigest to avoid overwriting another AI window\'s changes.');
+      }
+      if (old && old.digest !== options?.expectedDigest) {
+        throw new Error('Diagram changed since it was read. Current digest is ' + old.digest + '. Read the current diagram before updating it.');
+      }
+
+      const contentDigest = digest(rawText);
+      const visible = options?.visible !== false;
+      if (old?.digest === contentDigest && old?.type === 'explainer') {
+        const wasVisible = old.visible;
+        old.visible = Boolean(visible);
+        atomicWrite(this.registryFile, stable(registry));
+        if (wasVisible !== old.visible) this.onChange({ action: old.visible ? 'shown' : 'hidden', diagram: old });
+        return { diagram: old, url: '/view/custom/' + id + '.html', unchanged: true };
+      }
+
+      fs.mkdirSync(this.root, { recursive: true });
+      const stage = fs.mkdtempSync(path.join(this.root, '.stage-explainer-'));
+      try {
+        const input = path.join(stage, id + (isMarkdown ? '.archify.md' : '.explainer.json'));
+        const html = path.join(stage, id + '.html');
+        fs.writeFileSync(input, rawText, 'utf8');
+        await new Promise((resolve, reject) => {
+          const child = spawn(process.env.ARCHIFY_NODE || process.execPath, [rendererPath('explainer'), input, html], {
+            cwd: APP_ROOT,
+            windowsHide: true,
+            stdio: ['ignore', 'ignore', 'pipe'],
+            env: {
+              ...process.env,
+              ...(options?.repoRoot ? { ARCHIFY_REPO_ROOT: path.resolve(options.repoRoot) } : {}),
+            },
+          });
+          let stderr = '';
+          child.stderr.on('data', chunk => { stderr += chunk.toString(); });
+          child.once('error', reject);
+          child.once('close', code => code === 0
+            ? resolve()
+            : reject(new Error('Archify explainer renderer rejected input: ' + stderr.trim())));
+        });
+
+        const htmlText = await fs.promises.readFile(html, 'utf8');
+        const entry = {
+          id,
+          type: 'explainer',
+          title,
+          ...(conclusion ? { conclusion } : {}),
+          file: isMarkdown ? (id + '.archify.md') : (id + '.json'),
+          visible: Boolean(visible),
+          mode: 'explainer',
+          status: '一句话解释页',
+          digest: contentDigest,
+          updatedAt: new Date().toISOString(),
+        };
+        if (isMarkdown) {
+          atomicWrite(this.explainerPath(id), rawText);
+          fs.rmSync(this.jsonPath(id), { force: true });
+        } else {
+          atomicWrite(this.jsonPath(id), rawText);
+          fs.rmSync(this.explainerPath(id), { force: true });
+        }
+        atomicWrite(this.htmlPath(id), htmlText);
+        if (this.workspaceStore) {
+          this.workspaceStore.ensureInitialized();
+          const branchInfo = this.workspaceStore.currentBranch();
+          const mirrorFile = path.join(this.workspaceStore.branchDir(branchInfo.branchSlug), 'explainers', entry.file);
+          atomicWrite(mirrorFile, rawText);
+          entry.workspaceExplainerFile = path.relative(this.workspaceStore.projectRoot, mirrorFile).split(path.sep).join('/');
+          entry.branch = branchInfo.branch;
+        }
+        registry.diagrams = [...registry.diagrams.filter(item => item.id !== id), entry].sort((a, b) => a.id.localeCompare(b.id));
+        atomicWrite(this.registryFile, stable(registry));
+        this.onChange({ action: old ? 'updated' : 'published', diagram: entry });
+        return { diagram: entry, url: '/view/custom/' + id + '.html' };
+      } finally {
+        fs.rmSync(stage, { recursive: true, force: true });
+      }
+    });
   }
 
   async listPlanProposals({ status = null } = {}) {
@@ -288,6 +423,7 @@ export class AuthoredDiagrams {
       registry.diagrams = registry.diagrams.filter(item => item.id !== id);
       atomicWrite(this.registryFile, stable(registry));
       fs.rmSync(this.jsonPath(id), { force: true });
+      fs.rmSync(this.explainerPath(id), { force: true });
       fs.rmSync(this.htmlPath(id), { force: true });
       fs.rmSync(this.flowPath(id), { force: true });
       fs.rmSync(this.blueprintPath(id), { force: true });
@@ -588,9 +724,13 @@ export class AuthoredDiagrams {
   read(id) {
     return this.enqueue(async () => {
       if (!slugPattern.test(id)) throw new Error('Invalid diagram id');
-      const diagram = JSON.parse(await fs.promises.readFile(this.jsonPath(id), 'utf8'));
       const registry = await this.registry();
       const entry = registry.diagrams.find(item => item.id === id);
+      if (entry?.type === 'explainer' && fs.existsSync(this.explainerPath(id))) {
+        const markdown = await fs.promises.readFile(this.explainerPath(id), 'utf8');
+        return { diagram_type: 'explainer', meta: { id, title: entry.title }, conclusion: entry.conclusion || '', markdown };
+      }
+      const diagram = JSON.parse(await fs.promises.readFile(this.jsonPath(id), 'utf8'));
       const bindings = entry?.bindings || await this.readBlueprintBindings(id);
       if (bindings) return { ...diagram, blueprintBindings: bindings, bindings };
       return diagram;
