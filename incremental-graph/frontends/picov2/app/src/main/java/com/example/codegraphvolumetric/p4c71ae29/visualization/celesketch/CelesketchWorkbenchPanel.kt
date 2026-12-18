@@ -82,45 +82,34 @@ fun CelesketchWorkbenchPanel(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val bundledJson = remember(context) {
-        runCatching {
-            PicoDiagramRepository.readBundledCelesketchDocumentBlocking(context)
-        }.getOrElse { "{\"name\":\"Workspace\",\"theme\":\"celesketch\",\"components\":[],\"connections\":[]}" }
-    }
-
     var liveConnected by remember { mutableStateOf(false) }
-    var documentJson by remember { mutableStateOf(bundledJson) }
+    var documentJson by remember { mutableStateOf<String?>(null) }
+    var document by remember { mutableStateOf<GraphDocument?>(null) }
     var world by remember { mutableStateOf<String?>(null) }
     var selectedId by remember { mutableStateOf<String?>(null) }
     var transitioning by remember { mutableStateOf(false) }
     var renderedScene by remember { mutableStateOf<RenderedSpatialScene?>(null) }
-    val workspacePanelEntities = remember { mutableMapOf<String, Entity>() }
+    val precomputedWorlds = remember { HashMap<String?, RenderScene>() }
+    var projectedScene by remember { mutableStateOf<RenderScene?>(null) }
 
-    val document = remember(documentJson) { parseGraphDocument(JSONObject(documentJson)) }
-    val precomputedWorlds = remember(document) {
-        HashMap<String?, RenderScene>().apply {
-            put(null, document.renderScene(null))
+    // Load 112KB Celesketch JSON + initial root projection off the main thread (prevents ANR freeze).
+    LaunchedEffect(context) {
+        val (raw, parsed, rootScene) = withContext(Dispatchers.Default) {
+            val json = runCatching {
+                PicoDiagramRepository.readBundledCelesketchDocumentBlocking(context)
+            }.getOrElse { "{\"name\":\"Workspace\",\"theme\":\"celesketch\",\"components\":[],\"connections\":[]}" }
+            val doc = parseGraphDocument(JSONObject(json))
+            val scene = doc.renderScene(null)
+            Triple(json, doc, scene)
         }
-    }
-    val projectedScene = remember(document, world) {
-        precomputedWorlds.getOrPut(world) { document.renderScene(world) }
-    }
-
-    // Background preload every container sub-world so recursive drill-down is instant (<1ms).
-    LaunchedEffect(document, renderedScene) {
-        val sceneCtrl = renderedScene ?: return@LaunchedEffect
-        val containerIds = document.components.mapNotNull { it.parent }.distinct()
-        for (cid in containerIds) {
-            if (!isActive) break
-            val childScene = precomputedWorlds[cid] ?: withContext(Dispatchers.Default) {
-                document.renderScene(cid)
-            }.also { precomputedWorlds[cid] = it }
-            sceneCtrl.preloadWorld(cid, childScene)
-            delay(25L)
-        }
+        precomputedWorlds.clear()
+        precomputedWorlds[null] = rootScene
+        documentJson = raw
+        document = parsed
+        projectedScene = rootScene
     }
 
-    // Live sync against the shared Archify 4173 backend via PicoDiagramRepository + SSE /events.
+    // Live sync against the shared Archify 4173 / MockBackend via PicoDiagramRepository + SSE /events.
     val currentDocJson = rememberUpdatedState(documentJson)
     val currentWorld = rememberUpdatedState(world)
     suspend fun syncLatestFromBackend() {
@@ -129,11 +118,18 @@ fun CelesketchWorkbenchPanel(
             liveConnected = true
             val (_, latestDoc) = live
             if (latestDoc != currentDocJson.value) {
-                val newDoc = withContext(Dispatchers.Default) { parseGraphDocument(JSONObject(latestDoc)) }
-                val validWorld = currentWorld.value?.takeIf { id -> newDoc.componentById.containsKey(id) }
-                val updatedScene = withContext(Dispatchers.Default) { newDoc.renderScene(validWorld) }
+                val (newDoc, validWorld, updatedScene) = withContext(Dispatchers.Default) {
+                    val doc = parseGraphDocument(JSONObject(latestDoc))
+                    val valid = currentWorld.value?.takeIf { id -> doc.componentById.containsKey(id) }
+                    val scene = doc.renderScene(valid)
+                    Triple(doc, valid, scene)
+                }
+                precomputedWorlds.clear()
+                precomputedWorlds[validWorld] = updatedScene
                 documentJson = latestDoc
+                document = newDoc
                 world = validWorld
+                projectedScene = updatedScene
                 selectedId = null
                 renderedScene?.replaceDocument(validWorld, updatedScene, SceneTransition.SYNC_PULSE)
             }
@@ -157,17 +153,19 @@ fun CelesketchWorkbenchPanel(
     }
 
     fun navigateToWorld(targetWorld: String?, drillIn: Boolean) {
+        val doc = document ?: return
         if (transitioning) return
         val sceneCtrl = renderedScene ?: return
         transitioning = true
         sceneCtrl.animateExit(drillIn = drillIn)
         scope.launch {
             val targetScene = precomputedWorlds[targetWorld] ?: withContext(Dispatchers.Default) {
-                document.renderScene(targetWorld)
+                doc.renderScene(targetWorld)
             }.also { precomputedWorlds[targetWorld] = it }
             delay(165L)
             selectedId = null
             world = targetWorld
+            projectedScene = targetScene
             sceneCtrl.switchWorld(
                 worldId = targetWorld,
                 scene = targetScene,
@@ -178,8 +176,9 @@ fun CelesketchWorkbenchPanel(
     }
 
     val onComponentTap = rememberUpdatedState<(String) -> Unit> { id ->
+        val doc = document ?: return@rememberUpdatedState
         if (transitioning) return@rememberUpdatedState
-        if (selectedId == id && document.components.any { it.parent == id }) {
+        if (selectedId == id && doc.components.any { it.parent == id }) {
             navigateToWorld(id, drillIn = true)
         } else {
             selectedId = id
@@ -191,17 +190,26 @@ fun CelesketchWorkbenchPanel(
         onDispose { currentScene.value?.dispose() }
     }
 
-    val breadcrumb = remember(document, world) {
-        if (world == null) document.name
+    val activeDoc = document
+    val activeProjected = projectedScene
+    if (activeDoc == null || activeProjected == null) {
+        Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text("正在载入 3D 空间工作台…", color = Paper, style = PicoTheme.typography.bodyMedium)
+        }
+        return
+    }
+
+    val breadcrumb = remember(activeDoc, world) {
+        if (world == null) activeDoc.name
         else buildString {
-            append(document.name)
-            document.componentPath(world!!).forEach { node ->
+            append(activeDoc.name)
+            activeDoc.componentPath(world!!).forEach { node ->
                 append("  ›  ")
                 append(node.name)
             }
         }
     }
-    val selectedComponent = selectedId?.let { id -> projectedScene.components.firstOrNull { it.id == id } }
+    val selectedComponent = selectedId?.let { id -> activeProjected.components.firstOrNull { it.id == id } }
 
     Box(modifier = modifier) {
         SpatialView(
@@ -212,81 +220,14 @@ fun CelesketchWorkbenchPanel(
                         renderedScene?.activateTarget(event.targetEntity)
                     }
                 },
-            initial = { content, attachments ->
+            initial = { content, _ ->
                 renderedScene = buildSpatialScene(
                     content = content,
-                    scene = projectedScene,
+                    scene = activeProjected,
                     transition = SceneTransition.INITIAL,
                 ) { id -> onComponentTap.value(id) }
-                workspacePanelEntities.clear()
-                WORKSPACE_PANEL_POSES.forEach { pose ->
-                    attachments.entity(pose.id)?.let { panel ->
-                        applyWorkspacePanelTransform(panel, pose, deskOffsetMeters)
-                        content.addEntity(panel)
-                        workspacePanelEntities[pose.id] = panel
-                    }
-                }
             },
-            update = { _, _ ->
-                WORKSPACE_PANEL_POSES.forEach { pose ->
-                    workspacePanelEntities[pose.id]?.let { panel ->
-                        if (panel.valid) applyWorkspacePanelTransform(panel, pose, deskOffsetMeters)
-                    }
-                }
-            },
-            attachments = {
-                AttachmentPanel(id = PANEL_ID_MAIN, size = PANEL_SIZE_MAIN) {
-                    CenterMainSurface()
-                }
-                AttachmentPanel(id = PANEL_ID_LEFT, size = PANEL_SIZE_LEFT) {
-                    DiagramSurface("file-tree")
-                }
-                AttachmentPanel(id = PANEL_ID_RIGHT, size = PANEL_SIZE_RIGHT) {
-                    DiagramSurface("local-sequence")
-                }
-                AttachmentPanel(id = PANEL_ID_SUBBAR, size = PANEL_SIZE_SUBBAR) {
-                    WorkspacePanelFrame {
-                        Row(
-                            modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
-                        ) {
-                            WorkbenchView.entries.forEach { view ->
-                                val active = selectedView == view
-                                Chip(
-                                    label = {
-                                        Text(
-                                            if (active) "● ${view.label}" else view.label,
-                                            color = if (active) Color(0xFF91FAFF) else Color(0xFFF3F7FF),
-                                        )
-                                    },
-                                    onClick = { onSelectView(view) },
-                                )
-                            }
-                            if (world != null) {
-                                Button(
-                                    enabled = !transitioning,
-                                    onClick = {
-                                        val path = document.componentPath(world!!)
-                                        navigateToWorld(path.dropLast(1).lastOrNull()?.id, drillIn = false)
-                                    },
-                                ) {
-                                    Text("‹ 返回上层", color = Paper, fontWeight = FontWeight.SemiBold)
-                                }
-                            }
-                            Text(
-                                text = selectedComponent?.let { "$breadcrumb  ·  ${it.name}" } ?: breadcrumb,
-                                color = Paper,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Text(
-                                text = if (liveConnected) "● 实时同步" else "● 内置快照",
-                                color = if (liveConnected) LiveGreen else Muted,
-                            )
-                        }
-                    }
-                }
-            },
+            update = { _, _ -> },
         )
 
         if (SHOW_BOTTOM_HUD) Row(
@@ -304,7 +245,7 @@ fun CelesketchWorkbenchPanel(
                 Button(
                     enabled = !transitioning,
                     onClick = {
-                        val path = document.componentPath(world!!)
+                        val path = activeDoc.componentPath(world!!)
                         navigateToWorld(path.dropLast(1).lastOrNull()?.id, drillIn = false)
                     },
                 ) {
@@ -336,9 +277,9 @@ fun CelesketchWorkbenchPanel(
                         selectedComponent != null ->
                             "${selectedComponent.name}  ·  ${selectedComponent.type.uppercase()}"
                         liveConnected ->
-                            "Live · Archify 4173  ·  ${projectedScene.components.size} nodes"
+                            "Live · Archify 4173  ·  ${activeProjected.components.size} nodes"
                         else ->
-                            "Bundled  ·  ${projectedScene.components.size} nodes  ·  Tap to inspect / drill down"
+                            "Bundled  ·  ${activeProjected.components.size} nodes  ·  Tap to inspect / drill down"
                     },
                     color = if (selectedComponent != null) Gold else Muted,
                     style = PicoTheme.typography.labelSmall,
