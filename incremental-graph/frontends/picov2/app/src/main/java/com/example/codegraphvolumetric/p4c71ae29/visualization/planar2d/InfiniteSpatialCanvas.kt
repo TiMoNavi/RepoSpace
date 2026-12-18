@@ -1,5 +1,6 @@
 package com.example.codegraphvolumetric.p4c71ae29.visualization.planar2d
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -31,6 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
@@ -244,14 +247,33 @@ fun SpatialLayeredCard(
     accent: Color? = null,
     driftState: String = "none",
     highlighted: Boolean = false,
+    newlyAdded: Boolean = false,
     shape: RoundedCornerShape = RoundedCornerShape(16.dp),
     useFrostedGlass: Boolean = true,
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    val appearProgress = remember { Animatable(if (newlyAdded) 0.18f else 1f) }
+    LaunchedEffect(newlyAdded) {
+        if (newlyAdded) {
+            appearProgress.snapTo(0.18f)
+            appearProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(dampingRatio = 0.62f, stiffness = 280f),
+            )
+        } else if (appearProgress.value < 1f) {
+            appearProgress.animateTo(1f, animationSpec = tween(220))
+        }
+    }
+    val flashStrength by animateFloatAsState(
+        targetValue = if (highlighted) 1f else 0f,
+        animationSpec = tween(durationMillis = if (highlighted) 160 else 520),
+        label = "cardFlashStrength",
+    )
+
     val targetZ = when {
         !depthEnabled -> 0.dp
-        selected -> SpatialLayerZ.HighlightedCard
+        selected || highlighted -> SpatialLayerZ.HighlightedCard
         dimmed -> SpatialLayerZ.DimmedNode
         else -> baseZ
     }
@@ -260,8 +282,9 @@ fun SpatialLayeredCard(
         animationSpec = spring(dampingRatio = 0.72f, stiffness = 360f),
         label = "cardZ",
     )
+    val baseScale = if (selected) 1.045f else if (highlighted) 1.03f else if (dimmed) 0.97f else 1f
     val animatedScale by animateFloatAsState(
-        targetValue = if (selected) 1.045f else if (dimmed) 0.97f else 1f,
+        targetValue = baseScale,
         animationSpec = spring(dampingRatio = 0.74f, stiffness = 400f),
         label = "cardScale",
     )
@@ -272,13 +295,14 @@ fun SpatialLayeredCard(
     )
 
     val driftColor = driftDisplayColor(driftState)
+    val hotColor = driftEmissiveHotColor(driftState)
     val driftGlowPulse = if (driftState == "red" || driftState == "light_red") {
         val transition = rememberInfiniteTransition(label = "driftGlow")
         transition.animateFloat(
-            initialValue = if (driftState == "red") 0.45f else 0.28f,
-            targetValue = if (driftState == "red") 1.0f else 0.62f,
+            initialValue = if (driftState == "red") 0.62f else 0.32f,
+            targetValue = if (driftState == "red") 1.0f else 0.68f,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = if (driftState == "red") 750 else 1500),
+                animation = tween(durationMillis = if (driftState == "red") 560 else 1400),
                 repeatMode = RepeatMode.Reverse,
             ),
             label = "driftPulseAlpha",
@@ -287,14 +311,17 @@ fun SpatialLayeredCard(
         0f
     }
     val fillTint = when {
-        driftColor.alpha > 0f -> driftColor.copy(alpha = if (driftState == "red") 0.14f + 0.14f * driftGlowPulse else 0.10f + 0.06f * driftGlowPulse)
+        flashStrength > 0.05f -> Color.White.copy(alpha = 0.28f * flashStrength)
+        driftState == "red" -> Color(0xFF3A0711).copy(alpha = 0.56f + 0.22f * driftGlowPulse)
+        driftColor.alpha > 0f -> driftColor.copy(alpha = 0.14f + 0.08f * driftGlowPulse)
         selected && accent != null -> accent.copy(alpha = 0.22f)
         selected -> PicoTheme.colorScheme.interaction.copy(alpha = 0.22f)
         else -> PicoTheme.colorScheme.fillSecondary
     }
     val borderColor = when {
-        highlighted -> Color.White
-        driftColor.alpha > 0f -> driftColor.copy(alpha = (0.65f + 0.35f * driftGlowPulse).coerceIn(0f, 1f))
+        flashStrength > 0.05f -> Color.White.copy(alpha = (0.65f + 0.35f * flashStrength).coerceIn(0f, 1f))
+        driftState == "red" -> hotColor.copy(alpha = (0.82f + 0.18f * driftGlowPulse).coerceIn(0f, 1f))
+        driftColor.alpha > 0f -> driftColor.copy(alpha = (0.68f + 0.32f * driftGlowPulse).coerceIn(0f, 1f))
         selected -> accent ?: PicoTheme.colorScheme.interaction
         accent != null -> accent.copy(alpha = 0.52f)
         else -> PicoTheme.colorScheme.dividerLine
@@ -302,38 +329,64 @@ fun SpatialLayeredCard(
 
     var chain = modifier
         .drawBehind {
-            if (driftColor.alpha > 0f) {
-                // Multi-layer luminous outer glow halo for red / light-red drifted cards
-                val outerExpand = (if (driftState == "red") 14.dp else 8.dp).toPx()
-                val innerExpand = (if (driftState == "red") 6.dp else 3.5.dp).toPx()
+            if (flashStrength > 0.02f) {
+                val flashExpand = 14.dp.toPx() * flashStrength
                 drawRoundRect(
-                    color = driftColor.copy(alpha = (if (driftState == "red") 0.32f else 0.18f) * driftGlowPulse),
-                    topLeft = Offset(-outerExpand, -outerExpand),
-                    size = androidx.compose.ui.geometry.Size(size.width + outerExpand * 2f, size.height + outerExpand * 2f),
+                    color = Color.White.copy(alpha = 0.44f * flashStrength),
+                    topLeft = Offset(-flashExpand, -flashExpand),
+                    size = androidx.compose.ui.geometry.Size(size.width + flashExpand * 2f, size.height + flashExpand * 2f),
                     cornerRadius = CornerRadius(24.dp.toPx()),
                 )
-                drawRoundRect(
-                    color = driftColor.copy(alpha = (if (driftState == "red") 0.52f else 0.28f) * driftGlowPulse),
-                    topLeft = Offset(-innerExpand, -innerExpand),
-                    size = androidx.compose.ui.geometry.Size(size.width + innerExpand * 2f, size.height + innerExpand * 2f),
-                    cornerRadius = CornerRadius(20.dp.toPx()),
-                )
             }
-            if (driftColor.alpha > 0f || highlighted) {
-                val color = if (highlighted) Color.White else driftColor
+            if (driftColor.alpha > 0f) {
+                // Bright metallic + emissive multi-layer bloom for red / light-red drifted cards
+                val farExpand = (if (driftState == "red") 24.dp else 10.dp).toPx()
+                val midExpand = (if (driftState == "red") 11.dp else 5.dp).toPx()
+                val coreExpand = (if (driftState == "red") 3.5.dp else 1.5.dp).toPx()
+                drawRoundRect(
+                    color = driftColor.copy(alpha = (if (driftState == "red") 0.46f else 0.18f) * driftGlowPulse),
+                    topLeft = Offset(-farExpand, -farExpand),
+                    size = androidx.compose.ui.geometry.Size(size.width + farExpand * 2f, size.height + farExpand * 2f),
+                    cornerRadius = CornerRadius(28.dp.toPx()),
+                )
+                drawRoundRect(
+                    color = driftColor.copy(alpha = (if (driftState == "red") 0.72f else 0.30f) * driftGlowPulse),
+                    topLeft = Offset(-midExpand, -midExpand),
+                    size = androidx.compose.ui.geometry.Size(size.width + midExpand * 2f, size.height + midExpand * 2f),
+                    cornerRadius = CornerRadius(22.dp.toPx()),
+                )
+                if (driftState == "red") {
+                    // Metallic specular sheen + hot emissive core rim
+                    drawRoundRect(
+                        brush = Brush.linearGradient(
+                            colors = listOf(
+                                hotColor.copy(alpha = 0.88f * driftGlowPulse),
+                                Color(0xFFFFD4DA).copy(alpha = 0.65f * driftGlowPulse),
+                                driftColor.copy(alpha = 0.92f * driftGlowPulse),
+                            ),
+                        ),
+                        topLeft = Offset(-coreExpand, -coreExpand),
+                        size = androidx.compose.ui.geometry.Size(size.width + coreExpand * 2f, size.height + coreExpand * 2f),
+                        cornerRadius = CornerRadius(19.dp.toPx()),
+                    )
+                }
+            }
+            if (driftColor.alpha > 0f || flashStrength > 0.05f) {
+                val color = if (flashStrength > 0.05f) Color.White else if (driftState == "red") hotColor else driftColor
                 drawRoundRect(
                     color = color,
                     topLeft = Offset.Zero,
-                    size = androidx.compose.ui.geometry.Size(6.dp.toPx(), size.height),
-                    cornerRadius = CornerRadius(3.dp.toPx()),
+                    size = androidx.compose.ui.geometry.Size(7.dp.toPx(), size.height),
+                    cornerRadius = CornerRadius(3.5.dp.toPx()),
                 )
             }
         }
         .zOffset { animatedZ.toPx() }
         .graphicsLayer {
-            scaleX = animatedScale
-            scaleY = animatedScale
-            alpha = animatedAlpha
+            val entry = appearProgress.value
+            scaleX = animatedScale * entry
+            scaleY = animatedScale * entry
+            alpha = (animatedAlpha * entry).coerceIn(0f, 1f)
         }
         .clip(shape)
 

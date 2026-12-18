@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.codegraphvolumetric.p4c71ae29.visualization.driftState
 import com.pico.spatial.ui.design.PicoTheme
 import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.foundation.layout.zOffset
@@ -55,6 +56,7 @@ data class WorkflowNode(
     val sublabel: String,
     val tag: String,
     val width: Float = 138f,
+    val driftState: String = "none",
 )
 data class WorkflowEdge(
     val from: String,
@@ -86,6 +88,7 @@ data class DataflowNode(
     val tag: String,
     val stage: Int,
     val row: Int,
+    val driftState: String = "none",
 )
 data class DataflowFlow(val from: String, val to: String, val label: String, val variant: String)
 data class DataflowDiagram(
@@ -102,6 +105,7 @@ data class LifecycleState(
     val sublabel: String,
     val tag: String,
     val step: String,
+    val driftState: String = "none",
 )
 data class LifecycleTransition(val from: String, val to: String, val label: String, val variant: String)
 data class LifecycleDiagram(
@@ -127,6 +131,7 @@ fun decodeWorkflow(root: JSONObject, envelope: DiagramEnvelope) = WorkflowDiagra
             sublabel = it.optString("sublabel"),
             tag = it.optString("tag"),
             width = it.optDouble("width", 144.0).toFloat().coerceAtLeast(108f),
+            driftState = it.driftState(),
         )
     },
     edges = root.objectArray("edges").map {
@@ -158,6 +163,7 @@ fun decodeDataflow(root: JSONObject, envelope: DiagramEnvelope) = DataflowDiagra
             tag = it.optString("tag"),
             stage = it.optInt("stage"),
             row = it.optInt("row"),
+            driftState = it.driftState(),
         )
     },
     flows = root.objectArray("flows").map {
@@ -176,6 +182,7 @@ fun decodeLifecycle(root: JSONObject, envelope: DiagramEnvelope) = LifecycleDiag
             sublabel = it.optString("sublabel"),
             tag = it.optString("tag"),
             step = it.optString("step"),
+            driftState = it.driftState(),
         )
     },
     transitions = root.objectArray("transitions").map {
@@ -284,6 +291,7 @@ internal fun WorkflowSpatialView(
                 title = node.label,
                 detail = node.sublabel.ifBlank { node.tag },
                 accent = nodeAccent(node.type),
+                driftState = node.driftState,
                 selected = isSel,
                 depthEnabled = depthEnabled,
                 onClick = {
@@ -393,6 +401,7 @@ internal fun DataflowSpatialView(
                 title = node.label,
                 detail = node.sublabel.ifBlank { node.tag },
                 accent = nodeAccent(node.type),
+                driftState = node.driftState,
                 selected = isSel,
                 depthEnabled = depthEnabled,
                 onClick = {
@@ -547,6 +556,7 @@ internal fun LifecycleSpatialView(
                 title = state.label,
                 detail = state.sublabel.ifBlank { state.tag.ifBlank { state.step } },
                 accent = accent,
+                driftState = state.driftState,
                 selected = isSel,
                 depthEnabled = depthEnabled,
                 onClick = {
@@ -586,13 +596,13 @@ private fun SpatialFlowCard(
     depthEnabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    driftState: String = "none",
 ) {
-    val nodeDrift = if ((title.hashCode() and 3) == 0) LocalMockDriftState.current else "none"
     SpatialLayeredCard(
         selected = selected,
         depthEnabled = depthEnabled,
         accent = accent,
-        driftState = nodeDrift,
+        driftState = driftState,
         shape = RoundedCornerShape(16.dp),
         onClick = onClick,
         modifier = modifier,

@@ -13,6 +13,7 @@ import com.pico.spatial.core.ecs.resource.MeshIndexSizeType
 import com.pico.spatial.core.ecs.resource.MeshResource
 import com.pico.spatial.core.ecs.resource.MeshVertexAttribute
 import com.pico.spatial.core.ecs.resource.MeshVertexAttributeType
+import com.pico.spatial.core.ecs.resource.PhysicallyBasedMaterial
 import com.pico.spatial.core.ecs.resource.PrimitiveType
 import com.pico.spatial.core.ecs.resource.RawMesh
 import com.pico.spatial.core.ecs.resource.RawMeshDescriptorBuilder
@@ -94,6 +95,8 @@ internal class AtlasNodePointRig(
     val moduleGroups: List<ModulePointGroup>,
     val threadGroup: ModulePointGroup?,
     val totalActivePoints: Int,
+    private val driftBeaconResources: List<AutoCloseable> = emptyList(),
+    private val driftBeaconEntities: List<Entity> = emptyList(),
 ) {
     data class ModulePointGroup(
         val moduleIndex: Int,
@@ -102,6 +105,7 @@ internal class AtlasNodePointRig(
         val mesh: MeshResource,
         val material: UnlitMaterial,
         val pointCount: Int,
+        val driftState: String = "none",
     )
 
     private var visible = true
@@ -130,12 +134,21 @@ internal class AtlasNodePointRig(
                 continue
             }
             group.entity.components.get<TransformComponent>()?.setScaleVector(Vector3(1f))
+            val driftBoost = when (group.driftState) {
+                "red" -> 2.4f
+                "light_red" -> 1.45f
+                else -> 1f
+            }
             val gain = when {
-                focus == null -> 1f
-                group.moduleIndex == focus -> 1.25f
+                focus == null -> driftBoost
+                group.moduleIndex == focus -> 1.35f * driftBoost
                 else -> 0.24f
             }
-            group.material.setBaseColor(Color4(gain, gain, gain, 1f))
+            if (group.driftState == "red") {
+                group.material.setBaseColor(Color4(gain * 1.35f, gain * 0.35f, gain * 0.45f, 1f))
+            } else {
+                group.material.setBaseColor(Color4(gain, gain, gain, 1f))
+            }
         }
         threadGroup?.let { tg ->
             val threadScale = if (compactLod && focus == null) 0.0001f else 1f
@@ -158,6 +171,11 @@ internal class AtlasNodePointRig(
             if (tg.mesh.valid) tg.mesh.close()
             if (tg.material.valid) tg.material.close()
         }
+        driftBeaconEntities.forEach { entity ->
+            entity.removeFromParent()
+            if (entity.valid) entity.destroy()
+        }
+        driftBeaconResources.forEach { res -> runCatching { res.close() } }
         root.removeFromParent()
         if (root.valid) root.destroy()
     }
@@ -231,8 +249,18 @@ internal fun createAtlasNodePointRig(
             minZ = minZ,
             zSpan = zSpan,
         )
+        val modDrift = if (moduleIdx >= 0) scene.atlas.modules[moduleIdx].driftState else "none"
+        val initGain = when (modDrift) {
+            "red" -> 2.4f
+            "light_red" -> 1.45f
+            else -> 1f
+        }
         val material = UnlitMaterial.create(BlendingMode.ADD).apply {
-            setBaseColor(Color4(1f, 1f, 1f, 1f))
+            if (modDrift == "red") {
+                setBaseColor(Color4(initGain * 1.35f, initGain * 0.35f, initGain * 0.45f, 1f))
+            } else {
+                setBaseColor(Color4(initGain, initGain, initGain, 1f))
+            }
             setDepthWrite(false)
             setApplyToneMapping(false)
         }
@@ -248,6 +276,7 @@ internal fun createAtlasNodePointRig(
             mesh = mesh,
             material = material,
             pointCount = list.size,
+            driftState = modDrift,
         )
         totalKept += list.size
     }
@@ -258,15 +287,89 @@ internal fun createAtlasNodePointRig(
         totalKept += tg.pointCount
     }
 
+    // Metallic PBR core + high-emission additive red bloom beacons for drifted modules
+    val beaconEntities = ArrayList<Entity>()
+    val beaconResources = ArrayList<AutoCloseable>()
+    val driftedIndices = scene.atlas.modules.indices.filter {
+        val s = scene.atlas.modules[it].driftState
+        s == "red" || s == "light_red"
+    }
+    if (driftedIndices.isNotEmpty()) {
+        val coreSphere = MeshResource.createSphere(0.024f)
+        val innerGlowSphere = MeshResource.createSphere(0.042f)
+        val outerBloomSphere = MeshResource.createSphere(0.068f)
+        beaconResources += AutoCloseable { if (coreSphere.valid) coreSphere.close() }
+        beaconResources += AutoCloseable { if (innerGlowSphere.valid) innerGlowSphere.close() }
+        beaconResources += AutoCloseable { if (outerBloomSphere.valid) outerBloomSphere.close() }
+
+        for (modIdx in driftedIndices) {
+            val isRed = scene.atlas.modules[modIdx].driftState == "red"
+            val pos = Vector3(
+                scene.modulePositions[modIdx * 3] * ATLAS_LAYOUT_SCALE - centerOffset.x,
+                scene.modulePositions[modIdx * 3 + 1] * ATLAS_LAYOUT_SCALE - centerOffset.y,
+                scene.modulePositions[modIdx * 3 + 2] * ATLAS_LAYOUT_SCALE - centerOffset.z,
+            )
+            // 1) Metallic PBR orb with strong self-emissive crimson radiance
+            val metalMat = PhysicallyBasedMaterial.create(BlendingMode.OPAQUE).apply {
+                setBaseColor(if (isRed) Color4(0.95f, 0.08f, 0.16f, 1f) else Color4(0.85f, 0.36f, 0.42f, 1f))
+                setMetallic(0.90f)
+                setRoughness(0.14f)
+                setEmissiveColor(if (isRed) Color4(3.2f, 0.18f, 0.32f, 1f) else Color4(1.1f, 0.38f, 0.44f, 1f))
+            }
+            beaconResources += AutoCloseable { if (metalMat.valid) metalMat.close() }
+            val metalOrb = ModelEntity(coreSphere, metalMat).apply {
+                setName("drift_metallic_core_$modIdx")
+                components.get<TransformComponent>()?.setPosition(pos)
+                    ?: components.set(TransformComponent().setPosition(pos))
+            }
+            root.addChild(metalOrb)
+            beaconEntities += metalOrb
+
+            // 2) Bright self-emissive additive inner plasma halo
+            val hotGlowMat = UnlitMaterial.create(BlendingMode.ADD).apply {
+                setBaseColor(if (isRed) Color4(2.8f, 0.22f, 0.36f, 1f) else Color4(1.1f, 0.42f, 0.48f, 1f))
+                setOpacity(if (isRed) 0.78f else 0.42f)
+                setDepthWrite(false)
+                setApplyToneMapping(false)
+            }
+            beaconResources += AutoCloseable { if (hotGlowMat.valid) hotGlowMat.close() }
+            val hotHalo = ModelEntity(innerGlowSphere, hotGlowMat).apply {
+                setName("drift_emissive_halo_$modIdx")
+                components.get<TransformComponent>()?.setPosition(pos)
+                    ?: components.set(TransformComponent().setPosition(pos))
+            }
+            root.addChild(hotHalo)
+            beaconEntities += hotHalo
+
+            // 3) Wide volumetric crimson outer bloom
+            val bloomMat = UnlitMaterial.create(BlendingMode.ADD).apply {
+                setBaseColor(if (isRed) Color4(2.2f, 0.10f, 0.22f, 1f) else Color4(0.85f, 0.30f, 0.36f, 1f))
+                setOpacity(if (isRed) 0.38f else 0.20f)
+                setDepthWrite(false)
+                setApplyToneMapping(false)
+            }
+            beaconResources += AutoCloseable { if (bloomMat.valid) bloomMat.close() }
+            val outerBloom = ModelEntity(outerBloomSphere, bloomMat).apply {
+                setName("drift_emissive_bloom_$modIdx")
+                components.get<TransformComponent>()?.setPosition(pos)
+                    ?: components.set(TransformComponent().setPosition(pos))
+            }
+            root.addChild(outerBloom)
+            beaconEntities += outerBloom
+        }
+    }
+
     Log.i(
         ATLAS_POINT_TAG,
-        "created node-grouped tree RawMesh(POINTS) groups=${groups.size} kept=$totalKept/$pointCount triangles=0",
+        "created node-grouped tree RawMesh(POINTS) groups=${groups.size} kept=$totalKept/$pointCount driftedBeacons=${driftedIndices.size}",
     )
     return AtlasNodePointRig(
         root = root,
         moduleGroups = groups,
         threadGroup = threadGroup,
         totalActivePoints = totalKept,
+        driftBeaconResources = beaconResources,
+        driftBeaconEntities = beaconEntities,
     )
 }
 

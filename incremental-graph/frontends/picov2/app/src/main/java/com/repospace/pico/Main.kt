@@ -144,8 +144,8 @@ fun mainApp(scope: SpatialAppScope) =
                 initial = { content, _ ->
                     val material = UnlitMaterial.create(BlendingMode.TRANSPARENT).apply {
                         setCullingMode(MaterialCullingMode.FRONT)
-                        setBaseColor(Color4(0.012f, 0.020f, 0.048f, 1f))
-                        setOpacity(0.68f)
+                        setBaseColor(Color4(0.003f, 0.005f, 0.014f, 1f))
+                        setOpacity(0.91f)
                         setDepthWrite(false)
                         setApplyToneMapping(false)
                     }

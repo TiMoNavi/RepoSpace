@@ -73,7 +73,8 @@ fun WelcomeHomePage(
     val posterBitmap = ImageBitmap.imageResource(R.drawable.homepage_poster)
     val catalogState by DiagramCatalogStore.state.collectAsState()
     val spatialNavigator = LocalSpatialNavigator.current
-    var nightDimEnabled by remember { mutableStateOf(false) }
+    var nightDimEnabled by remember { mutableStateOf(true) }
+    var showMoreDiagrams by remember { mutableStateOf(false) }
     var selectedCategory by remember { mutableStateOf<DiagramWindowCategory?>(null) }
 
     LaunchedEffect(nightDimEnabled) {
@@ -86,9 +87,12 @@ fun WelcomeHomePage(
         }
     }
 
-    val visibleSpecs = remember(selectedCategory) {
-        if (selectedCategory == null) ALL_DIAGRAM_WINDOWS
-        else ALL_DIAGRAM_WINDOWS.filter { it.category == selectedCategory }
+    val coreIds = remember { setOf("win_architecture", "win_tree", "repospace_tree3d") }
+    val coreSpecs = remember { ALL_DIAGRAM_WINDOWS.filter { it.id in coreIds } }
+    val extraSpecs = remember(selectedCategory) {
+        val extras = ALL_DIAGRAM_WINDOWS.filterNot { it.id in coreIds }
+        if (selectedCategory == null) extras
+        else extras.filter { it.category == selectedCategory }
     }
 
     Box(
@@ -217,74 +221,158 @@ fun WelcomeHomePage(
                         ) {
                             Text(if (nightDimEnabled) "恢复透视" else "暗场专注")
                         }
-                        Button(
-                            onClick = onOpenCoreSuite,
-                            size = ButtonDefaults.Small,
-                            modifier = Modifier.semantics { contentDescription = "open_core_suite_button" },
-                        ) {
-                            Text("一键展开核心 3 窗")
-                        }
                     }
                 }
 
-                // Bottom section: category strip + independent window launcher dock
+                // Center-top persistent story subtitle banner with Defer action
+                if (catalogState.storyBannerTitle.isNotBlank()) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        StorySubtitleBanner(
+                            title = catalogState.storyBannerTitle,
+                            detail = catalogState.storyBannerDetail,
+                            driftState = catalogState.activeDriftState,
+                            canDefer = catalogState.activeDriftState == "red" && catalogState.activeDriftId != null,
+                            onDefer = { DiagramCatalogStore.deferActiveDrift() },
+                        )
+                    }
+                }
+
+                // Bottom section: focused Core Suite + Start Demo primary entry, with optional "更多 (12)" drawer
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Text(
-                        text = "按架构图类型拆分为 ${ALL_DIAGRAM_WINDOWS.size} 个独立空间窗口（3 个 3D 立体视图 + 12 个 2D 平面图谱），支持任意摆放与实时同步",
-                        style = PicoTheme.typography.bodyMedium,
-                        color = Color(0xFFD6E2F5),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(Color(0xC8081120))
+                            .border(1.5.dp, Color(0x665CE1E6), RoundedCornerShape(24.dp))
+                            .padding(horizontal = 24.dp, vertical = 18.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        CategoryChip(
-                            label = "全部窗口 (${ALL_DIAGRAM_WINDOWS.size})",
-                            selected = selectedCategory == null,
-                            onClick = { selectedCategory = null },
-                        )
-                        DiagramWindowCategory.entries.forEach { category ->
-                            val count = ALL_DIAGRAM_WINDOWS.count { it.category == category }
-                            CategoryChip(
-                                label = "${category.label} ($count)",
-                                selected = selectedCategory == category,
-                                onClick = { selectedCategory = category },
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = "RepoSpace 核心空间套件 · 代码在变，多窗同刻联动变红",
+                                style = PicoTheme.typography.titleLarge,
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                text = "一键展开「功能架构图 + 源码文件树 + 3D 依赖点云树」，实时同步代码增量与架构规则违规红灯",
+                                style = PicoTheme.typography.bodyMedium,
+                                color = Color(0xFFC4D6F0),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Spacer(Modifier.width(16.dp))
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Button(
+                                onClick = onOpenCoreSuite,
+                                modifier = Modifier.semantics { contentDescription = "open_core_suite_button" },
+                            ) {
+                                Text("核心套件（一键开 3 窗）", fontWeight = FontWeight.Bold)
+                            }
+                            Button(
+                                onClick = {
+                                    if (catalogState.backendMode != BackendMode.MOCK_JUDGE) {
+                                        DiagramCatalogStore.selectBackendMode(context, BackendMode.MOCK_JUDGE)
+                                    } else {
+                                        DiagramCatalogStore.toggleMockPlay()
+                                    }
+                                    onOpenCoreSuite()
+                                },
+                                modifier = Modifier.semantics { contentDescription = "start_demo_replay_button" },
+                            ) {
+                                Text(
+                                    text = if (catalogState.backendMode == BackendMode.MOCK_JUDGE && catalogState.mockPlaying) "暂停演示" else "开始演示",
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                            Button(
+                                onClick = { showMoreDiagrams = !showMoreDiagrams },
+                                size = ButtonDefaults.Small,
+                                modifier = Modifier.semantics { contentDescription = "toggle_more_diagrams_button" },
+                            ) {
+                                Text(if (showMoreDiagrams) "收起更多 ▲" else "更多 (${ALL_DIAGRAM_WINDOWS.size - coreSpecs.size}) ▼")
+                            }
+                        }
+                    }
+
+                    // Always show the 3 core windows concisely; expand the other 12 only when "更多" is toggled
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        coreSpecs.forEach { spec ->
+                            val hasData = spec.isVolumetric || catalogState.findFor(spec) != null
+                            WindowLauncherCard(
+                                spec = spec,
+                                available = hasData,
+                                onClick = { onOpenWindow(spec) },
                             )
                         }
                     }
 
-                    // Independent window launcher grid (plain translucent dark container — zero nested material Z-occlusion)
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(332.dp)
-                            .clip(RoundedCornerShape(22.dp))
-                            .background(Color(0x9608101E))
-                            .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(22.dp))
-                            .padding(18.dp)
-                            .verticalScroll(rememberScrollState()),
-                    ) {
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                    if (showMoreDiagrams) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            visibleSpecs.forEach { spec ->
-                                val hasData = spec.isVolumetric || catalogState.findFor(spec) != null
-                                WindowLauncherCard(
-                                    spec = spec,
-                                    available = hasData,
-                                    onClick = { onOpenWindow(spec) },
-                                )
+                            CategoryChip(
+                                label = "全部扩展 (${ALL_DIAGRAM_WINDOWS.size - coreSpecs.size})",
+                                selected = selectedCategory == null,
+                                onClick = { selectedCategory = null },
+                            )
+                            DiagramWindowCategory.entries.forEach { category ->
+                                val count = ALL_DIAGRAM_WINDOWS.count { it.id !in coreIds && it.category == category }
+                                if (count > 0) {
+                                    CategoryChip(
+                                        label = "${category.label} ($count)",
+                                        selected = selectedCategory == category,
+                                        onClick = { selectedCategory = category },
+                                    )
+                                }
+                            }
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(220.dp)
+                                .clip(RoundedCornerShape(22.dp))
+                                .background(Color(0xA608101E))
+                                .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(22.dp))
+                                .padding(16.dp)
+                                .verticalScroll(rememberScrollState()),
+                        ) {
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(14.dp),
+                            ) {
+                                extraSpecs.forEach { spec ->
+                                    val hasData = spec.isVolumetric || catalogState.findFor(spec) != null
+                                    WindowLauncherCard(
+                                        spec = spec,
+                                        available = hasData,
+                                        onClick = { onOpenWindow(spec) },
+                                    )
+                                }
                             }
                         }
                     }

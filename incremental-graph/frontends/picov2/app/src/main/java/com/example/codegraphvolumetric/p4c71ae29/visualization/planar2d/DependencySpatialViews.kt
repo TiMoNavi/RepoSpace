@@ -183,8 +183,7 @@ internal fun DependencyCycleSpatialView(
                 val isSelected = module.id == selectedModule
                 val accent = if (isCycle) cycleAccent else Color(0xFF7D9BFF)
 
-                val cycleDrift = module.driftState.takeIf { it != "none" }
-                    ?: if (isCycle || index % 3 == 0) LocalMockDriftState.current else "none"
+                val cycleDrift = module.driftState
                 SpatialLayeredCard(
                     selected = isSelected,
                     dimmed = selectedModule != null && !isSelected && diagram.edges.none {

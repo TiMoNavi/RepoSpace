@@ -65,4 +65,53 @@ class DemoReplayTest {
         assertTrue(states("04", "functional-architecture", "components").contains("light_red"))
         assertTrue(states("00", "functional-architecture", "components").none { it != "none" })
     }
+
+    @Test
+    fun nodesWithoutDriftStateRemainNoneAcrossAllDecoders() {
+        val diagramsDir = File("src/main/assets/diagrams")
+        if (!diagramsDir.exists()) return
+        val jsonFiles = diagramsDir.listFiles { f -> f.name.endsWith(".json") }.orEmpty()
+        for (file in jsonFiles) {
+            val raw = file.readText()
+            if (file.name.startsWith("dependency-3d")) {
+                val views = com.example.codegraphvolumetric.p4c71ae29.visualization.planar2d.DiagramJsonDecoder.decodeDependencyViews(raw)
+                val cycle = views.filterIsInstance<com.example.codegraphvolumetric.p4c71ae29.visualization.planar2d.DependencyCycleDiagram>().first()
+                assertTrue("Clean dependency modules stay none in ${file.name}", cycle.modules.all { it.driftState == "none" })
+            } else {
+                val decoded = runCatching {
+                    com.example.codegraphvolumetric.p4c71ae29.visualization.planar2d.DiagramJsonDecoder.decode(raw)
+                }.getOrNull() ?: continue
+                when (decoded) {
+                    is com.example.codegraphvolumetric.p4c71ae29.visualization.planar2d.ArchitectureDiagram ->
+                        assertTrue(decoded.components.all { it.driftState == "none" })
+                    is com.example.codegraphvolumetric.p4c71ae29.visualization.planar2d.TreeDiagram ->
+                        assertTrue(decoded.nodes.all { it.driftState == "none" })
+                    is com.example.codegraphvolumetric.p4c71ae29.visualization.planar2d.SequenceDiagram ->
+                        assertTrue(decoded.participants.all { it.driftState == "none" })
+                    is com.example.codegraphvolumetric.p4c71ae29.visualization.planar2d.WorkflowDiagram ->
+                        assertTrue(decoded.nodes.all { it.driftState == "none" })
+                    is com.example.codegraphvolumetric.p4c71ae29.visualization.planar2d.DataflowDiagram ->
+                        assertTrue(decoded.nodes.all { it.driftState == "none" })
+                    is com.example.codegraphvolumetric.p4c71ae29.visualization.planar2d.LifecycleDiagram ->
+                        assertTrue(decoded.states.all { it.driftState == "none" })
+                    is com.example.codegraphvolumetric.p4c71ae29.visualization.planar2d.ErdDiagram ->
+                        assertTrue(decoded.entities.all { it.driftState == "none" })
+                    is com.example.codegraphvolumetric.p4c71ae29.visualization.planar2d.ClassDiagram ->
+                        assertTrue(decoded.types.all { it.driftState == "none" })
+                    else -> Unit
+                }
+            }
+        }
+
+        // Verify stage 03 violation reddens only the violated checkout modules, leaving order-service clean
+        val demo = File("src/main/assets/demo/03-violation-red/diagrams")
+        if (!demo.exists()) return
+        val arch = com.example.codegraphvolumetric.p4c71ae29.visualization.planar2d.DiagramJsonDecoder.decode(
+            File(demo, "functional-architecture.json").readText(),
+        ) as com.example.codegraphvolumetric.p4c71ae29.visualization.planar2d.ArchitectureDiagram
+        val redArchLabels = arch.components.filter { it.driftState == "red" }.map { it.label }.toSet()
+        val cleanArchLabels = arch.components.filter { it.driftState == "none" }.map { it.label }.toSet()
+        assertEquals(setOf("结账界面", "订单数据层"), redArchLabels)
+        assertTrue("订单服务" in cleanArchLabels)
+    }
 }

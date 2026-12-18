@@ -103,6 +103,12 @@ node .\src\cli.mjs watch `
 
 《新设计文档》与《视频文案设计》描述了 RepoSpace 的目标体验和演示方向，其中包含跨端空间工作台、PICO 多窗口与物品栏等产品设想。具体功能是否可用，应以当前客户端代码和实际运行结果为准。文档位于上级目录 `../docs/`。
 
+## PICO 版本源码位置
+
+当前单独维护的 PICO v2 客户端位于 [`frontends/picov2/`](frontends/picov2/)，Android Studio 工程根目录就是该文件夹。其应用源码主要位于 `frontends/picov2/app/src/main/java/`，PICO 客户端的构建、连接方式、演示模式与当前已知状态见 [`frontends/picov2/README.md`](frontends/picov2/README.md)。
+
+`frontends/pico/` 是较早的 PICO 客户端工程，和 `frontends/picov2/` 是两个独立工程。需要查看或构建本文档所说的 PICO v2 时，请进入 `frontends/picov2/`，不要把旧版目录当成当前 v2 源码入口。PICO 设备连接实时数据仍需开发电脑运行 RepoSpace 监听服务；若使用 VS Code 工作流，应由电脑端 RepoSpace 插件启动监听器。电脑与头显需处于可互通的同一局域网，设备访问电脑的局域网 IPv4 地址，不能使用电脑上的 `127.0.0.1`。
+
 ## 常用命令
 
 ```powershell

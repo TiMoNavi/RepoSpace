@@ -12,6 +12,12 @@
 | [`Listen-MCP/`](Listen-MCP/) | VS Code 本地 AI 活动监控与会话线索推送扩展 |
 | [`docs/`](docs/) | 架构总览、产品说明、设计纪要与验收清单 |
 
+## PICO v2 客户端
+
+PICO v2 工程源码位于 [`incremental-graph/frontends/picov2/`](incremental-graph/frontends/picov2/)，工程内说明见 [`incremental-graph/frontends/picov2/README.md`](incremental-graph/frontends/picov2/README.md)。`incremental-graph/frontends/pico/` 是旧版客户端目录，请勿与 v2 混淆。
+
+PICO 头显连接电脑上的实时服务时，需要电脑端运行 RepoSpace 监听器。推荐在电脑的 VS Code 安装并使用 RepoSpace 插件启动服务，之后头显和电脑连接到彼此可访问的同一局域网，并通过电脑的局域网 IPv4 地址连接。完整的插件启动步骤、防火墙设置和客户端地址格式见 [`incremental-graph/README.md`](incremental-graph/README.md#局域网部署)。
+
 > 注：早期文档中提及的 `history-replay/`、`开工/`、`bridge/`、`3D视觉/`、`experiments/` 等历史目录已退役或不在本分支中；实际入口均以 `incremental-graph/` 与 `Listen-MCP/` 为准。
 
 ## 快速开始

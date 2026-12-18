@@ -2,6 +2,7 @@ package com.example.codegraphvolumetric.p4c71ae29.content
 
 import android.util.Log
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -91,6 +93,8 @@ import com.pico.spatial.ui.foundation.content.SpatialView
 import com.pico.spatial.ui.foundation.content.setAccessibilityActions
 import com.pico.spatial.ui.foundation.gesture.detectSpatialDragGesture
 import com.pico.spatial.ui.foundation.gesture.detectSpatialScaleGesture
+import com.repospace.pico.BackendMode
+import com.repospace.pico.DiagramCatalogStore
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 import kotlinx.coroutines.Dispatchers
@@ -158,11 +162,14 @@ fun HomeVolume(
         return PreparedSpatialAtlas(builtScene, alignment, gsResource, splatCount, sourceTag)
     }
 
+    val catalogState by DiagramCatalogStore.state.collectAsState()
+
     suspend fun syncLiveAtlas() {
         if (selectedView != WorkbenchView.Dependency) return
         PicoDiagramRepository.tryFetchLiveDiagram("dependency-3d")?.let { live ->
             if (live.rawJson == latestAtlasState.value?.scene?.atlas?.rawJson) return
-            runCatching { buildAtlasPayload(live.rawJson, "实时 4173") }
+            val tag = if (catalogState.backendMode == BackendMode.MOCK_JUDGE) "模拟后端同步" else "实时 4173"
+            runCatching { buildAtlasPayload(live.rawJson, tag) }
                 .onSuccess { fresh ->
                     val previous = latestAtlasState.value
                     preparedAtlas = fresh
@@ -217,6 +224,11 @@ fun HomeVolume(
             galaxyLoadError = err.message ?: err.javaClass.simpleName
         }
         syncLiveGalaxy()
+    }
+
+    LaunchedEffect(catalogState.backendMode, catalogState.mockStageLabel, catalogState.activeDriftState, catalogState.diagrams, selectedView) {
+        if (selectedView == WorkbenchView.Dependency) syncLiveAtlas()
+        if (selectedView == WorkbenchView.Galaxy) syncLiveGalaxy()
     }
 
     LaunchedEffect(context) {
@@ -533,6 +545,7 @@ fun HomeVolume(
                                         text = if (isFocused) "★ ${node.label}" else node.label,
                                         detail = node.accessibilityDetail,
                                         isRoot = node.isRoot || isFocused,
+                                        driftState = node.driftState,
                                         onClick = {
                                             focusedModuleIndex = if (isFocused) null else node.moduleIndex
                                         },
@@ -615,23 +628,60 @@ private fun GraphNodeLabel(
     text: String,
     detail: String,
     isRoot: Boolean,
+    driftState: String = "none",
     onClick: (() -> Unit)? = null,
 ) {
+    val isRed = driftState == "red"
+    val isLight = driftState == "light_red"
+    val badgeMod = when {
+        isRed -> Modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color(0xE63B0510))
+            .border(2.dp, Color(0xFFFF1E3D), RoundedCornerShape(16.dp))
+        isLight -> Modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color(0xD82B1319))
+            .border(1.5.dp, Color(0xFFFF8F9C), RoundedCornerShape(16.dp))
+        else -> Modifier
+    }
     Chip(
-        modifier = Modifier.semantics {
+        modifier = badgeMod.semantics {
             contentDescription = if (detail.isBlank()) text else "$text，$detail"
         },
         label = {
             Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text(
-                    text = text,
-                    style = if (isRoot) typography.labelLarge else typography.labelMedium,
-                    fontWeight = if (isRoot) FontWeight.Bold else FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (isRed || isLight) {
+                        Box(
+                            Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(if (isRed) Color(0xFFFF1E3D) else Color(0xFFFF8F9C)),
+                        )
+                    }
+                    Text(
+                        text = when {
+                            isRed -> "$text · 偏离"
+                            isLight -> "$text · 暂缓"
+                            else -> text
+                        },
+                        style = if (isRoot || isRed) typography.labelLarge else typography.labelMedium,
+                        fontWeight = if (isRoot || isRed) FontWeight.Bold else FontWeight.Medium,
+                        color = if (isRed) Color(0xFFFFE6EA) else colorScheme.labelPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 if (detail.isNotBlank()) {
-                    Text(detail, style = typography.labelSmall, color = colorScheme.labelSecondary, maxLines = 1)
+                    Text(
+                        detail,
+                        style = typography.labelSmall,
+                        color = if (isRed) Color(0xFFFF9AA8) else colorScheme.labelSecondary,
+                        maxLines = 1,
+                    )
                 }
             }
         },
@@ -729,6 +779,7 @@ private data class GraphNode(
     val color: Color,
     val labelOffset: Float,
     val isRoot: Boolean = false,
+    val driftState: String = "none",
 )
 
 private data class GraphPresentation(
@@ -817,10 +868,11 @@ private fun DependencyAtlasScene.toGraphPresentation(centerOffset: Vector3): Gra
             id = module.id,
             attachmentId = "atlas_module_$index",
             label = module.label,
-            accessibilityDetail = "${filesByModule[index]} 文件 · ${locByModule[index]} 行",
+            accessibilityDetail = module.driftReasons.firstOrNull()
+                ?: "${filesByModule[index]} 文件 · ${locByModule[index]} 行",
             position = Vector3(
                 modulePositions[offset] * ATLAS_LAYOUT_SCALE - centerOffset.x,
-                modulePositions[offset + 1] * ATLAS_LAYOUT_SCALE - centerOffset.y,
+                modulePositions[offset] * 0f + modulePositions[offset + 1] * ATLAS_LAYOUT_SCALE - centerOffset.y,
                 modulePositions[offset + 2] * ATLAS_LAYOUT_SCALE - centerOffset.z,
             ),
             color = Color(
@@ -831,6 +883,7 @@ private fun DependencyAtlasScene.toGraphPresentation(centerOffset: Vector3): Gra
             ),
             labelOffset = (if (index == trunkIndex) 0.34f else 0.26f + 0.004f * sqrt(locByModule[index].toFloat())) * ATLAS_LAYOUT_SCALE,
             isRoot = index == trunkIndex,
+            driftState = module.driftState,
         )
     }
     val dependencyCount = atlas.edges.mapNotNull { edge ->

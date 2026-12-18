@@ -1,6 +1,7 @@
 package com.repospace.pico
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,7 +16,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -25,12 +25,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.codegraphvolumetric.p4c71ae29.visualization.planar2d.InfiniteSpatialCanvas
-import com.example.codegraphvolumetric.p4c71ae29.visualization.planar2d.LocalMockDriftState
 import com.example.codegraphvolumetric.p4c71ae29.visualization.planar2d.NodeInspection
 import com.example.codegraphvolumetric.p4c71ae29.visualization.planar2d.PlanarDiagramSpatialStage
 import com.example.codegraphvolumetric.p4c71ae29.visualization.planar2d.SpatialLayerZ
@@ -95,61 +98,78 @@ fun DiagramWindowContent(
                 }
             }
         } else {
-            CompositionLocalProvider(LocalMockDriftState provides catalogState.activeDriftState) {
-                InfiniteSpatialCanvas(
-                    state = canvasState,
+            InfiniteSpatialCanvas(
+                state = canvasState,
+                depthEnabled = depthEnabled,
+                showGrid = showGrid,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                PlanarDiagramSpatialStage(
+                    diagram = diagram,
                     depthEnabled = depthEnabled,
-                    showGrid = showGrid,
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    PlanarDiagramSpatialStage(
-                        diagram = diagram,
-                        depthEnabled = depthEnabled,
-                        onInspectNode = { inspectedNode = it },
-                    )
-                }
+                    onInspectNode = { inspectedNode = it },
+                    highlightedModules = catalogState.highlightedKeys,
+                    newlyAddedKeys = catalogState.newlyAddedKeys,
+                    onDeferDrift = { driftId -> DiagramCatalogStore.deferActiveDrift(driftId) },
+                )
             }
         }
 
-        // Top floating official PICO frosted glass title capsule (elevated above canvas cards)
-        Row(
+        // Top floating header + persistent story subtitle banner (with Defer button on violation)
+        Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .zOffset { 48.dp.toPx() }
-                .padding(top = 14.dp, start = 20.dp, end = 20.dp)
-                .clip(RoundedCornerShape(28.dp))
-                .backgroundMaterial(true, Material.Thin)
-                .padding(horizontal = 22.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .padding(top = 12.dp, start = 20.dp, end = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Box(
+            Row(
                 modifier = Modifier
-                    .size(10.dp)
-                    .clip(CircleShape)
-                    .background(spec.accent),
-            )
-            Text(
-                text = diagram?.envelope?.title?.ifBlank { spec.title } ?: spec.title,
-                style = PicoTheme.typography.titleSmall,
-                color = PicoTheme.colorScheme.labelPrimary,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = "${spec.badge} · ${catalogState.statusText}",
-                style = PicoTheme.typography.labelMedium,
-                color = PicoTheme.colorScheme.labelSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (catalogState.activeDriftState == "red" || catalogState.activeDriftState == "light_red") {
+                    .clip(RoundedCornerShape(28.dp))
+                    .backgroundMaterial(true, Material.Thin)
+                    .padding(horizontal = 22.dp, vertical = 9.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(10.dp)
+                        .clip(CircleShape)
+                        .background(spec.accent),
+                )
                 Text(
-                    text = if (catalogState.activeDriftState == "red") "● 架构漂移红灯" else "● 漂移观察",
-                    style = PicoTheme.typography.labelMedium,
-                    color = if (catalogState.activeDriftState == "red") androidx.compose.ui.graphics.Color(0xFFEF4444) else androidx.compose.ui.graphics.Color(0xFFE07070),
+                    text = diagram?.envelope?.title?.ifBlank { spec.title } ?: spec.title,
+                    style = PicoTheme.typography.titleSmall,
+                    color = PicoTheme.colorScheme.labelPrimary,
                     fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = "${spec.badge} · ${catalogState.statusText}",
+                    style = PicoTheme.typography.labelMedium,
+                    color = PicoTheme.colorScheme.labelSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (catalogState.activeDriftState == "red" || catalogState.activeDriftState == "light_red") {
+                    Text(
+                        text = if (catalogState.activeDriftState == "red") "● 架构漂移红灯" else "● 已暂缓 (浅红)",
+                        style = PicoTheme.typography.labelMedium,
+                        color = if (catalogState.activeDriftState == "red") Color(0xFFFF1E3D) else Color(0xFFFF8A98),
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+
+            if (catalogState.storyBannerTitle.isNotBlank()) {
+                StorySubtitleBanner(
+                    title = catalogState.storyBannerTitle,
+                    detail = catalogState.storyBannerDetail,
+                    driftState = catalogState.activeDriftState,
+                    canDefer = catalogState.activeDriftState == "red" && catalogState.activeDriftId != null,
+                    onDefer = { DiagramCatalogStore.deferActiveDrift() },
                 )
             }
         }
@@ -257,6 +277,30 @@ fun DiagramWindowContent(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
+                    if (info.explanation.isNotBlank()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(spec.accent.copy(alpha = 0.14f))
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = "本地小模型 · 模块职责解读",
+                                style = PicoTheme.typography.labelSmall,
+                                color = spec.accent,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                text = info.explanation,
+                                style = PicoTheme.typography.labelMedium,
+                                color = PicoTheme.colorScheme.labelPrimary,
+                                maxLines = 4,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
                     if (info.metrics.isNotEmpty()) {
                         Spacer(Modifier.height(4.dp))
                         info.metrics.forEach { (k, v) ->
@@ -281,6 +325,84 @@ fun DiagramWindowContent(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+fun StorySubtitleBanner(
+    title: String,
+    detail: String,
+    driftState: String,
+    canDefer: Boolean,
+    onDefer: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val isRed = driftState == "red"
+    val isLight = driftState == "light_red"
+    val bannerBg = when {
+        isRed -> Color(0xEA2B060E)
+        isLight -> Color(0xE026141A)
+        else -> Color(0xDC0A1526)
+    }
+    val bannerBorder = when {
+        isRed -> Color(0xFFFF2442)
+        isLight -> Color(0xFFFF8F9C)
+        else -> Color(0x665CE1E6)
+    }
+    val titleColor = when {
+        isRed -> Color(0xFFFFECF0)
+        isLight -> Color(0xFFFFDCE0)
+        else -> Color(0xFFEAF4FF)
+    }
+    val shape = RoundedCornerShape(22.dp)
+    Row(
+        modifier = modifier
+            .widthIn(max = 1140.dp)
+            .clip(shape)
+            .background(bannerBg)
+            .border(width = if (isRed) 2.5.dp else 1.5.dp, color = bannerBorder, shape = shape)
+            .padding(horizontal = 22.dp, vertical = 12.dp)
+            .semantics { contentDescription = "story_subtitle_banner" },
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(12.dp)
+                .clip(CircleShape)
+                .background(bannerBorder),
+        )
+        Column(
+            modifier = Modifier.weight(1f, fill = false),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = title,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                color = titleColor,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (detail.isNotBlank()) {
+                Text(
+                    text = detail,
+                    style = PicoTheme.typography.labelMedium,
+                    color = if (isRed) Color(0xFFFFA8B4) else Color(0xFFB8CCE8),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (canDefer) {
+            Button(
+                onClick = onDefer,
+                size = ButtonDefaults.Small,
+                modifier = Modifier.semantics { contentDescription = "defer_drift_banner_button" },
+            ) {
+                Text("暂缓", fontWeight = FontWeight.Bold)
             }
         }
     }

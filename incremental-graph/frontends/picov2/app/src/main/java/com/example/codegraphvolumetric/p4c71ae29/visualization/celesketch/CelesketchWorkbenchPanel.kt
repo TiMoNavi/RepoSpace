@@ -63,6 +63,7 @@ private val Gold = Color(0xFFFEF3C4)
 private val LiveGreen = Color(0xFF4ADE80)
 private val OfflineDim = Color(0xFF6B7280)
 private val GlassPill = Color(0xAA060C16)
+private const val SHOW_BOTTOM_HUD = false
 
 /**
  * Spatial Celesketch tabletop workbench integrated directly into CodeGraphVolumetric.
@@ -288,7 +289,7 @@ fun CelesketchWorkbenchPanel(
             },
         )
 
-        Row(
+        if (SHOW_BOTTOM_HUD) Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .zOffset { 48.dp.toPx() }

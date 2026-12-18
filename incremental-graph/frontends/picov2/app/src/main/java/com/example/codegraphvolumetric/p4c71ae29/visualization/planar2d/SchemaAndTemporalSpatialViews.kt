@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.codegraphvolumetric.p4c71ae29.visualization.driftState
 import com.pico.spatial.ui.design.PicoTheme
 import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.foundation.layout.zOffset
@@ -70,6 +71,7 @@ data class ErdEntity(
     val row: Int,
     val col: Float,
     val attributes: List<ErdAttribute>,
+    val driftState: String = "none",
 )
 
 data class ErdAttribute(
@@ -106,6 +108,7 @@ data class ClassType(
     val col: Float,
     val attributes: List<ClassMember>,
     val methods: List<ClassMember>,
+    val driftState: String = "none",
 )
 
 data class ClassMember(
@@ -143,6 +146,7 @@ fun decodeErd(root: JSONObject, envelope: DiagramEnvelope): ErdDiagram {
                     references = attribute.optString("references").takeIf(String::isNotBlank),
                 )
             },
+            driftState = item.driftState(),
         )
     }
     val relationships = root.schemaObjects("relationships").mapIndexed { index, item ->
@@ -183,6 +187,7 @@ fun decodeClass(root: JSONObject, envelope: DiagramEnvelope): ClassDiagram {
             col = item.optDouble("col", (index % 4).toDouble()).toFloat().coerceAtLeast(0f),
             attributes = decodeMembers("attributes"),
             methods = decodeMembers("methods"),
+            driftState = item.driftState(),
         )
     }
     val relationships = root.schemaObjects("relationships").mapIndexed { index, item ->
@@ -218,6 +223,7 @@ internal fun ErdSpatialView(
                 methods = emptyList(),
                 row = entity.row,
                 col = entity.col,
+                driftState = entity.driftState,
             )
         }
     }
@@ -267,6 +273,7 @@ internal fun ClassSpatialView(
                 },
                 row = type.row,
                 col = type.col,
+                driftState = type.driftState,
             )
         }
     }
@@ -292,6 +299,7 @@ private data class PositionedSchemaNode(
     val methods: List<SchemaLine>,
     val row: Int,
     val col: Float,
+    val driftState: String = "none",
 )
 
 private data class SchemaLine(val prefix: String, val name: String, val detail: String)
@@ -383,7 +391,7 @@ private fun SchemaSpatialStage(
                 "record" -> Color(0xFF6AE2A8)
                 else -> Color(0xFF9F94FF)
             }
-            val schemaDrift = if ((node.id.hashCode() and 1) == 0) LocalMockDriftState.current else "none"
+            val schemaDrift = node.driftState
             SpatialLayeredCard(
                 selected = isSelected,
                 dimmed = selectedId != null && !isSelected && edges.none { (it.from == selectedId && it.to == node.id) || (it.to == selectedId && it.from == node.id) },

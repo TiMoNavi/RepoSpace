@@ -478,8 +478,8 @@ object DependencyAtlasSceneBuilder {
         )
         val colors = Array(moduleCount) { i ->
             when (atlas.modules[i].driftState) {
-                "red" -> floatArrayOf(1.0f, 0.14f, 0.18f)
-                "light_red" -> floatArrayOf(1.0f, 0.54f, 0.58f)
+                "red" -> floatArrayOf(1.0f, 0.05f, 0.14f)
+                "light_red" -> floatArrayOf(1.0f, 0.50f, 0.56f)
                 else -> moduleColor(i)
             }
         }

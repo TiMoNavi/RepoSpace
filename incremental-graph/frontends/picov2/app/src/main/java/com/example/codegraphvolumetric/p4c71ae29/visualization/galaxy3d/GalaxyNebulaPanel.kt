@@ -78,6 +78,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private const val GALAXY_PANEL_TAG = "GalaxyNebulaPanel"
+private const val SHOW_BOTTOM_HUD = false
 private fun labelSlotAttachmentId(slotIndex: Int): String = "galaxy_label_slot_$slotIndex"
 
 @Composable
@@ -576,20 +577,22 @@ internal fun GalaxyNebulaPanel(
         )
 
         // Unified floating spatial dock (PICO OS 6 bottom-dock layout: recursive nav + camera + layer toggles)
-        GalaxyRecursiveNavBar(
-            scene = nebulaScene,
-            controller = controller,
-            hud = hud,
-            showHaze = showVolumetricSplats,
-            showLabels = showLabels,
-            autoFlow = autoFlow,
-            onToggleHaze = { showVolumetricSplats = !showVolumetricSplats },
-            onToggleLabels = { showLabels = !showLabels },
-            onToggleAutoFlow = { autoFlow = !autoFlow },
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 16.dp, start = 20.dp, end = 20.dp),
-        )
+        if (SHOW_BOTTOM_HUD) {
+            GalaxyRecursiveNavBar(
+                scene = nebulaScene,
+                controller = controller,
+                hud = hud,
+                showHaze = showVolumetricSplats,
+                showLabels = showLabels,
+                autoFlow = autoFlow,
+                onToggleHaze = { showVolumetricSplats = !showVolumetricSplats },
+                onToggleLabels = { showLabels = !showLabels },
+                onToggleAutoFlow = { autoFlow = !autoFlow },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 16.dp, start = 20.dp, end = 20.dp),
+            )
+        }
     }
 }
 

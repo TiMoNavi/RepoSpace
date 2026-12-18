@@ -62,6 +62,8 @@ internal fun SequenceSpatialView(
     depthEnabled: Boolean,
     onInspectNode: (NodeInspection?) -> Unit,
     modifier: Modifier = Modifier,
+    highlightedKeys: Set<String> = emptySet(),
+    newlyAddedKeys: Set<String> = emptySet(),
 ) {
     val actors = diagram.participants
     if (actors.isEmpty()) return
@@ -112,38 +114,43 @@ internal fun SequenceSpatialView(
         actors.forEachIndexed { i, actor ->
             val accent = moduleAccentColor(actor.type)
             val isSelected = selectedActorId == actor.id
-            val actorDrift = actor.driftState.takeIf { it != "none" }
-                ?: if (i % 2 == 0) LocalMockDriftState.current else "none"
-            SpatialLayeredCard(
-                selected = isSelected,
-                dimmed = selectedActorId != null && !isSelected,
-                depthEnabled = depthEnabled,
-                accent = accent,
-                driftState = actorDrift,
-                shape = RoundedCornerShape(14.dp),
-                onClick = {
-                    val next = if (isSelected) null else actor.id
-                    selectedActorId = next
-                    onInspectNode(
-                        next?.let {
-                            val sent = messages.count { it.from == actor.id }
-                            val recv = messages.count { it.to == actor.id }
-                            NodeInspection(
-                                title = actor.label,
-                                subtitle = actor.sublabel.ifBlank { "时序参与者" },
-                                badge = actor.type.ifBlank { "ACTOR" }.uppercase(),
-                                metrics = listOf(
-                                    "发送消息" to "$sent 条",
-                                    "接收消息" to "$recv 条",
-                                    "列位置" to "#${i + 1} / ${actors.size}",
-                                ),
-                            )
-                        },
-                    )
-                },
-                modifier = Modifier
-                    .offset(x = cell * i + 10.dp, y = 0.dp)
-                    .size(cell - 20.dp, head),
+            val actorDrift = actor.driftState
+            val isHighlighted = actor.id in highlightedKeys || actor.label in highlightedKeys || actor.sublabel in highlightedKeys || actor.path in highlightedKeys
+            val isNew = actor.id in newlyAddedKeys || actor.label in newlyAddedKeys
+            androidx.compose.runtime.key(actor.id) {
+                SpatialLayeredCard(
+                    selected = isSelected,
+                    dimmed = selectedActorId != null && !isSelected,
+                    depthEnabled = depthEnabled,
+                    accent = accent,
+                    driftState = actorDrift,
+                    highlighted = isHighlighted,
+                    newlyAdded = isNew,
+                    shape = RoundedCornerShape(14.dp),
+                    onClick = {
+                        val next = if (isSelected) null else actor.id
+                        selectedActorId = next
+                        onInspectNode(
+                            next?.let {
+                                val sent = messages.count { it.from == actor.id }
+                                val recv = messages.count { it.to == actor.id }
+                                NodeInspection(
+                                    title = actor.label,
+                                    subtitle = actor.sublabel.ifBlank { "时序参与者" },
+                                    badge = actor.type.ifBlank { "ACTOR" }.uppercase(),
+                                    explanation = actor.explanation,
+                                    metrics = listOf(
+                                        "发送消息" to "$sent 条",
+                                        "接收消息" to "$recv 条",
+                                        "列位置" to "#${i + 1} / ${actors.size}",
+                                    ),
+                                )
+                            },
+                        )
+                    },
+                    modifier = Modifier
+                        .offset(x = cell * i + 10.dp, y = 0.dp)
+                        .size(cell - 20.dp, head),
             ) {
                 Column(
                     modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 8.dp),
@@ -167,6 +174,7 @@ internal fun SequenceSpatialView(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
+                }
                 }
             }
         }
@@ -282,6 +290,8 @@ internal fun TreeSpatialView(
     depthEnabled: Boolean,
     onInspectNode: (NodeInspection?) -> Unit,
     modifier: Modifier = Modifier,
+    highlightedKeys: Set<String> = emptySet(),
+    newlyAddedKeys: Set<String> = emptySet(),
 ) {
     val childrenById: Map<String, List<TreeNode>> = remember(diagram.nodes) {
         diagram.nodes.filter { it.parent != null }.groupBy { node -> node.parent.orEmpty() }
@@ -344,34 +354,42 @@ internal fun TreeSpatialView(
 
         layout.placedNodes.forEach { placed ->
             val hasChildren = !childrenById[placed.node.id].isNullOrEmpty()
-            SpatialTreeNodeCard(
-                placed = placed,
-                branch = hasChildren,
-                expanded = placed.node.id !in collapsedIds,
-                root = false,
-                selected = selectedNodeId == placed.node.id,
-                depthEnabled = depthEnabled,
-                onClick = {
-                    selectedNodeId = if (selectedNodeId == placed.node.id && !hasChildren) null else placed.node.id
-                    if (hasChildren) {
-                        collapsedIds = collapsedIds.toMutableSet().apply {
-                            if (!add(placed.node.id)) remove(placed.node.id)
+            val node = placed.node
+            val isHighlighted = node.id in highlightedKeys || node.label in highlightedKeys || node.sublabel in highlightedKeys || node.path in highlightedKeys
+            val isNew = node.id in newlyAddedKeys || node.label in newlyAddedKeys || node.sublabel in newlyAddedKeys
+            androidx.compose.runtime.key(node.id) {
+                SpatialTreeNodeCard(
+                    placed = placed,
+                    branch = hasChildren,
+                    expanded = placed.node.id !in collapsedIds,
+                    root = false,
+                    selected = selectedNodeId == placed.node.id,
+                    depthEnabled = depthEnabled,
+                    highlighted = isHighlighted,
+                    newlyAdded = isNew,
+                    onClick = {
+                        selectedNodeId = if (selectedNodeId == placed.node.id && !hasChildren) null else placed.node.id
+                        if (hasChildren) {
+                            collapsedIds = collapsedIds.toMutableSet().apply {
+                                if (!add(placed.node.id)) remove(placed.node.id)
+                            }
                         }
-                    }
-                    onInspectNode(
-                        NodeInspection(
-                            title = placed.node.label,
-                            subtitle = placed.node.sublabel.ifBlank { if (hasChildren) "目录分支" else "代码文件" },
-                            badge = if (hasChildren) "DIR · L${placed.depth}" else "FILE · L${placed.depth}",
-                            metrics = listOf(
-                                "层级深度" to "Level ${placed.depth}",
-                                "子项数量" to "${childrenById[placed.node.id].orEmpty().size} 项",
-                                "父节点" to (placed.node.parent ?: "—"),
+                        onInspectNode(
+                            NodeInspection(
+                                title = placed.node.label,
+                                subtitle = placed.node.sublabel.ifBlank { if (hasChildren) "目录分支" else "代码文件" },
+                                badge = if (hasChildren) "DIR · L${placed.depth}" else "FILE · L${placed.depth}",
+                                explanation = placed.node.explanation,
+                                metrics = listOf(
+                                    "层级深度" to "Level ${placed.depth}",
+                                    "子项数量" to "${childrenById[placed.node.id].orEmpty().size} 项",
+                                    "父节点" to (placed.node.parent ?: "—"),
+                                ),
                             ),
-                        ),
-                    )
-                },
-            )
+                        )
+                    },
+                )
+            }
         }
     }
 }
@@ -385,6 +403,8 @@ private fun SpatialTreeNodeCard(
     selected: Boolean,
     depthEnabled: Boolean,
     onClick: () -> Unit,
+    highlighted: Boolean = false,
+    newlyAdded: Boolean = false,
 ) {
     val node = placed.node
     val shape = RoundedCornerShape(if (root) 18.dp else 13.dp)
@@ -392,14 +412,15 @@ private fun SpatialTreeNodeCard(
     // Subtle Z-step by tree depth so deeper leaves step nicely in space
     val depthTierZ = SpatialLayerZ.BaseCard + (placed.depth.coerceAtMost(4) * 2).dp
 
-    val nodeDrift = node.driftState.takeIf { it != "none" }
-        ?: if (!root && (node.id.hashCode() and 3) == 0) LocalMockDriftState.current else "none"
+    val nodeDrift = node.driftState
     SpatialLayeredCard(
         baseZ = depthTierZ,
         selected = selected,
         depthEnabled = depthEnabled,
         accent = accent,
         driftState = nodeDrift,
+        highlighted = highlighted,
+        newlyAdded = newlyAdded,
         shape = shape,
         onClick = onClick,
         modifier = Modifier

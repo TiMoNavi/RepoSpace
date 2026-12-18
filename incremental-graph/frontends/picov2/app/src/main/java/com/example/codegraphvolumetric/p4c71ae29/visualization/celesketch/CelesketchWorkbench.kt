@@ -30,7 +30,7 @@ class CelesketchWorkbenchVisuals(
     private val parent: Entity,
     val radiusMeters: Float = 0.27f,
     val tabletopY: Float = -0.115f,
-    val showTabletopBase: Boolean = false,
+    val showTabletopBase: Boolean = true,
 ) {
     private val bitmaps = mutableListOf<Bitmap>()
     private var boundaryRipple: Entity? = null
@@ -74,8 +74,8 @@ class CelesketchWorkbenchVisuals(
         val domeMat = UnlitMaterial.create(BlendingMode.TRANSPARENT).apply {
             setCullingMode(MaterialCullingMode.NONE)
             setBaseColorTexture(fogTex)
-            setBaseColor(Color4(1f, 1f, 1f, 1f))
-            setOpacity(0.96f)
+            setBaseColor(Color4(0.55f, 0.62f, 0.75f, 1f))
+            setOpacity(0.99f)
             setDepthWrite(false)
             setApplyToneMapping(false)
         }
@@ -95,8 +95,8 @@ class CelesketchWorkbenchVisuals(
         val floorFogMat = UnlitMaterial.create(BlendingMode.TRANSPARENT).apply {
             setCullingMode(MaterialCullingMode.NONE)
             setBaseColorTexture(createCharcoalMaskTexture())
-            setBaseColor(Color4(1f, 1f, 1f, 1f))
-            setOpacity(0.78f)
+            setBaseColor(Color4(0.5f, 0.55f, 0.65f, 1f))
+            setOpacity(0.92f)
             setDepthWrite(false)
             setApplyToneMapping(false)
         }

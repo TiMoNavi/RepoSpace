@@ -256,163 +256,20 @@ object MockBackend {
             reply(out, 404, """{"error":"not found"}""".toByteArray())
             return
         }
-        // Prefer the rich full-repo snapshots in `assets/diagrams/` for all `/api/diagrams/*` requests
-        // so judge/mock mode displays dense, realistic 3D & 2D graphs instead of the tiny 4-node checkout fixture.
-        val body = if (path.startsWith("/api/diagrams/")) {
-            val richBytes = runCatching { manager.open(relative).use { it.readBytes() } }.getOrNull()
-            if (richBytes != null) {
-                applyMockStageDriftIfNeeded(relative, stage.id, richBytes)
+        // Serve the real backend capture for the active stage first so driftState, changed nodes,
+        // and defer transitions match `/api/drift` and `/api/ideal` byte-for-byte; fall back to
+        // static `assets/diagrams/` only for auxiliary diagram types not present in the stage capture.
+        val body = runCatching { manager.open("demo/${stage.dir}/$relative").use { it.readBytes() } }.getOrNull()
+            ?: if (path.startsWith("/api/diagrams/")) {
+                runCatching { manager.open(relative).use { it.readBytes() } }.getOrNull()
             } else {
-                try {
-                    manager.open("demo/${stage.dir}/$relative").use { it.readBytes() }
-                } catch (_: IOException) {
-                    reply(out, 404, """{"error":"not captured"}""".toByteArray())
-                    return
-                }
+                null
             }
-        } else {
-            try {
-                manager.open("demo/${stage.dir}/$relative").use { it.readBytes() }
-            } catch (_: IOException) {
-                reply(out, 404, """{"error":"not captured"}""".toByteArray())
-                return
-            }
+        if (body == null) {
+            reply(out, 404, """{"error":"not captured"}""".toByteArray())
+            return
         }
         reply(out, 200, body)
-    }
-
-    private fun applyMockStageDriftIfNeeded(relative: String, stageId: String, rawBytes: ByteArray): ByteArray {
-        val supported = setOf(
-            "diagrams/functional-architecture.json",
-            "diagrams/dependency-3d.json",
-            "diagrams/file-tree.json",
-            "diagrams/local-sequence.json",
-        )
-        if (relative !in supported) return rawBytes
-        val driftState = when {
-            stageId.startsWith("02") -> "light_red"
-            stageId.startsWith("03") -> "red"
-            stageId.startsWith("04") -> "light_red"
-            else -> "none"
-        }
-        return runCatching {
-            val root = JSONObject(rawBytes.toString(Charsets.UTF_8))
-            val reason = when {
-                stageId.startsWith("01") -> "⚡ 增量提交 · 新增跨模块调用与路由校验"
-                stageId.startsWith("02") -> "⚠ 耦合度升高 · 检测到跨层反向依赖"
-                stageId.startsWith("03") -> "🔥 严重漂移告警 · 越权穿透核心边界"
-                stageId.startsWith("04") -> "⏳ 已暂缓处理 · 架构漂移观察缓冲区"
-                else -> ""
-            }
-            when (relative) {
-                "diagrams/functional-architecture.json" -> {
-                    val components = root.optJSONArray("components")
-                    val connections = root.optJSONArray("connections")
-                    // Inject messy cross-layer tangled connections so the architecture looks realistically complex
-                    if (components != null && connections != null && components.length() >= 4) {
-                        val extraPairs = listOf(0 to 3, 1 to 3, 2 to 0, 3 to 1)
-                        extraPairs.forEachIndexed { idx, (fromIdx, toIdx) ->
-                            val fromId = components.optJSONObject(fromIdx % components.length())?.optString("id").orEmpty()
-                            val toId = components.optJSONObject(toIdx % components.length())?.optString("id").orEmpty()
-                            if (fromId.isNotEmpty() && toId.isNotEmpty() && fromId != toId) {
-                                connections.put(
-                                    JSONObject().apply {
-                                        put("id", "mock_tangled_$idx")
-                                        put("from", fromId)
-                                        put("to", toId)
-                                        put("label", if (idx % 2 == 0) "越权直连" else "循环回写")
-                                        put("driftState", if (driftState != "none") driftState else if (stageId.startsWith("01") && idx == 0) "red" else "none")
-                                        if (reason.isNotEmpty()) put("driftReasons", JSONArray(listOf(reason)))
-                                    },
-                                )
-                            }
-                        }
-                    }
-                    if (components != null && reason.isNotEmpty()) {
-                        val activeCount = when {
-                            stageId.startsWith("01") -> 2
-                            stageId.startsWith("02") -> 3
-                            else -> minOf(5, components.length())
-                        }
-                        val compState = if (stageId.startsWith("01")) "red" else driftState
-                        for (i in 0 until minOf(activeCount, components.length())) {
-                            components.optJSONObject(i)?.apply {
-                                put("driftState", compState)
-                                put("driftReasons", JSONArray(listOf(reason)))
-                                put("driftIds", JSONArray(listOf("mock-drift-$i")))
-                            }
-                        }
-                    }
-                    if (connections != null && driftState != "none") {
-                        for (i in 0 until minOf(4, connections.length())) {
-                            connections.optJSONObject(i)?.apply {
-                                put("driftState", driftState)
-                                put("driftReasons", JSONArray(listOf(reason)))
-                                put("driftIds", JSONArray(listOf("mock-drift-edge-$i")))
-                            }
-                        }
-                    }
-                }
-
-                "diagrams/dependency-3d.json" -> {
-                    if (driftState != "none" || stageId.startsWith("01")) {
-                        val depState = if (stageId.startsWith("01")) "light_red" else driftState
-                        val modules = root.optJSONArray("modules")
-                        if (modules != null && modules.length() > 0) {
-                            val hitCount = if (depState == "red") minOf(7, modules.length()) else minOf(4, modules.length())
-                            for (i in 0 until hitCount) {
-                                modules.optJSONObject(i)?.apply {
-                                    put("driftState", depState)
-                                    if (reason.isNotEmpty()) put("driftReasons", JSONArray(listOf(reason)))
-                                    put("driftIds", JSONArray(listOf("mock-dep-mod-$i")))
-                                }
-                            }
-                        }
-                        val edges = root.optJSONArray("edges")
-                        if (edges != null && edges.length() > 0) {
-                            val hitEdges = minOf(12, edges.length())
-                            for (i in 0 until hitEdges) {
-                                edges.optJSONObject(i)?.apply {
-                                    put("driftState", depState)
-                                    if (reason.isNotEmpty()) put("driftReasons", JSONArray(listOf(reason)))
-                                }
-                            }
-                        }
-                    }
-                }
-
-                "diagrams/file-tree.json" -> {
-                    if (driftState != "none") {
-                        val nodes = root.optJSONArray("nodes")
-                        if (nodes != null && nodes.length() >= 5) {
-                            for (i in 1 until minOf(6, nodes.length())) {
-                                nodes.optJSONObject(i)?.apply {
-                                    put("driftState", driftState)
-                                    put("driftReasons", JSONArray(listOf(reason)))
-                                    put("driftIds", JSONArray(listOf("mock-tree-drift-$i")))
-                                }
-                            }
-                        }
-                    }
-                }
-
-                "diagrams/local-sequence.json" -> {
-                    if (driftState != "none") {
-                        val participants = root.optJSONArray("participants")
-                        if (participants != null && participants.length() >= 2) {
-                            for (i in 0 until minOf(3, participants.length())) {
-                                participants.optJSONObject(i)?.apply {
-                                    put("driftState", driftState)
-                                    put("driftReasons", JSONArray(listOf(reason)))
-                                    put("driftIds", JSONArray(listOf("mock-seq-drift-$i")))
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            root.toString().toByteArray(Charsets.UTF_8)
-        }.getOrDefault(rawBytes)
     }
 
     private fun plainName(name: String) = name.isNotEmpty() && name.none { it == '/' || it == '\\' || it == ':' } && !name.contains("..")

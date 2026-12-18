@@ -54,6 +54,7 @@ data class NodeInspection(
     val subtitle: String,
     val badge: String,
     val metrics: List<Pair<String, String>>,
+    val explanation: String = "",
 )
 
 @Composable
@@ -63,15 +64,16 @@ fun PlanarDiagramSpatialStage(
     onInspectNode: (NodeInspection?) -> Unit,
     modifier: Modifier = Modifier,
     highlightedModules: Set<String> = emptySet(),
+    newlyAddedKeys: Set<String> = emptySet(),
     onDeferDrift: (String) -> Unit = {},
 ) {
     when (diagram) {
-        is ArchitectureDiagram -> ArchitectureSpatialGraph(diagram, depthEnabled, onInspectNode, modifier, highlightedModules, onDeferDrift)
+        is ArchitectureDiagram -> ArchitectureSpatialGraph(diagram, depthEnabled, onInspectNode, modifier, highlightedModules, newlyAddedKeys, onDeferDrift)
         is WorkflowDiagram -> WorkflowSpatialView(diagram, depthEnabled, onInspectNode, modifier)
         is DataflowDiagram -> DataflowSpatialView(diagram, depthEnabled, onInspectNode, modifier)
         is LifecycleDiagram -> LifecycleSpatialView(diagram, depthEnabled, onInspectNode, modifier)
-        is SequenceDiagram -> SequenceSpatialView(diagram, depthEnabled, onInspectNode, modifier)
-        is TreeDiagram -> TreeSpatialView(diagram, depthEnabled, onInspectNode, modifier)
+        is SequenceDiagram -> SequenceSpatialView(diagram, depthEnabled, onInspectNode, modifier, highlightedModules, newlyAddedKeys)
+        is TreeDiagram -> TreeSpatialView(diagram, depthEnabled, onInspectNode, modifier, highlightedModules, newlyAddedKeys)
         is ErdDiagram -> ErdSpatialView(diagram, depthEnabled, onInspectNode, modifier)
         is ClassDiagram -> ClassSpatialView(diagram, depthEnabled, onInspectNode, modifier)
         is TimelineDiagram -> TimelineSpatialView(diagram, depthEnabled, onInspectNode, modifier)
@@ -92,6 +94,7 @@ private fun ArchitectureSpatialGraph(
     onInspectNode: (NodeInspection?) -> Unit,
     modifier: Modifier = Modifier,
     highlightedModules: Set<String> = emptySet(),
+    newlyAddedKeys: Set<String> = emptySet(),
     onDeferDrift: (String) -> Unit = {},
 ) {
     var selectedModule by remember(diagram.envelope.rawJson) { mutableStateOf<String?>(null) }
@@ -256,88 +259,109 @@ private fun ArchitectureSpatialGraph(
             val point = nodePositions[index]
             val drift = driftDisplayColor(item.driftState)
             val isDrifted = drift.alpha > 0f
-            val highlighted = item.id in highlightedModules || item.path in highlightedModules || item.moduleIds.any(highlightedModules::contains)
+            val highlighted = item.id in highlightedModules || item.label in highlightedModules || item.path in highlightedModules || item.moduleIds.any(highlightedModules::contains)
+            val isNew = item.id in newlyAddedKeys || item.label in newlyAddedKeys
             val accent = if (isDrifted) drift else moduleAccentColor(item.type)
             val isSelected = selectedModule == item.id
             val isDimmed = selectedModule != null && item.id !in connectedIds
-            val cardWidth = 236.dp
+            val cardWidth = 264.dp
 
-            SpatialLayeredCard(
-                selected = isSelected,
-                dimmed = isDimmed,
-                depthEnabled = depthEnabled,
-                accent = accent,
-                driftState = item.driftState,
-                highlighted = highlighted,
-                shape = RoundedCornerShape(18.dp),
-                onClick = {
-                    val next = if (selectedModule == item.id) null else item.id
-                    selectedModule = next
-                    if (next == null) {
-                        onInspectNode(null)
-                    } else {
-                        val outEdges = diagram.connections.filter { it.from == item.id }
-                        val inEdges = diagram.connections.filter { it.to == item.id }
-                        onInspectNode(
-                            NodeInspection(
-                                title = item.label,
-                                subtitle = item.sublabel,
-                                badge = item.type.uppercase(),
-                                metrics = listOf(
-                                    "组件 ID" to item.id,
-                                    "主动调用 / 依赖" to "${outEdges.size} 条",
-                                    "被调用 / 入边" to "${inEdges.size} 条",
-                                    "关联边标签" to (outEdges + inEdges).map(ArchitectureConnection::label).filter(String::isNotBlank).distinct().joinToString(" · ").ifBlank { "无" },
+            androidx.compose.runtime.key(item.id) {
+                SpatialLayeredCard(
+                    selected = isSelected,
+                    dimmed = isDimmed,
+                    depthEnabled = depthEnabled,
+                    accent = accent,
+                    driftState = item.driftState,
+                    highlighted = highlighted,
+                    newlyAdded = isNew,
+                    shape = RoundedCornerShape(18.dp),
+                    onClick = {
+                        val next = if (selectedModule == item.id) null else item.id
+                        selectedModule = next
+                        if (next == null) {
+                            onInspectNode(null)
+                        } else {
+                            val outEdges = diagram.connections.filter { it.from == item.id }
+                            val inEdges = diagram.connections.filter { it.to == item.id }
+                            onInspectNode(
+                                NodeInspection(
+                                    title = item.label,
+                                    subtitle = item.sublabel,
+                                    badge = item.type.uppercase(),
+                                    explanation = item.explanation,
+                                    metrics = listOf(
+                                        "组件 ID" to item.id,
+                                        "主动调用 / 依赖" to "${outEdges.size} 条",
+                                        "被调用 / 入边" to "${inEdges.size} 条",
+                                        "关联边标签" to (outEdges + inEdges).map(ArchitectureConnection::label).filter(String::isNotBlank).distinct().joinToString(" · ").ifBlank { "无" },
+                                    ),
                                 ),
-                            ),
-                        )
-                    }
-                },
-                modifier = Modifier
-                    .offset(x = stageWidth * point.x - cardWidth / 2, y = stageHeight * point.y - 44.dp)
-                    .width(cardWidth)
-                    .heightIn(min = 88.dp)
-                    .semantics {
-                        contentDescription = "${item.label}，${item.sublabel}"
-                    },
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Box(Modifier.size(12.dp).clip(CircleShape).background(accent))
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(
-                            text = item.label,
-                            style = PicoTheme.typography.titleSmall,
-                            color = PicoTheme.colorScheme.labelPrimary,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        val subtitle = item.driftReasons.firstOrNull() ?: item.sublabel
-                        if (subtitle.isNotBlank()) {
-                            Text(
-                                text = subtitle,
-                                style = PicoTheme.typography.labelMedium,
-                                color = PicoTheme.colorScheme.labelSecondary,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        Text(
-                            text = item.type.uppercase(),
-                            style = PicoTheme.typography.labelSmall,
-                            color = accent,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                        )
-                        if (item.driftState == "red" && item.driftIds.isNotEmpty()) {
-                            Button(
-                                onClick = { onDeferDrift(item.driftIds.first()) },
-                                size = ButtonDefaults.Small,
-                            ) { Text("暂缓") }
+                    },
+                    modifier = Modifier
+                        .offset(x = stageWidth * point.x - cardWidth / 2, y = stageHeight * point.y - 52.dp)
+                        .width(cardWidth)
+                        .heightIn(min = 96.dp)
+                        .semantics {
+                            contentDescription = "${item.label}，${item.explanation.ifBlank { item.sublabel }}"
+                        },
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(Modifier.size(12.dp).clip(CircleShape).background(accent))
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(
+                                text = item.label,
+                                style = PicoTheme.typography.titleSmall,
+                                color = PicoTheme.colorScheme.labelPrimary,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            val driftLine = item.driftReasons.firstOrNull().orEmpty()
+                            if (driftLine.isNotBlank()) {
+                                Text(
+                                    text = driftLine,
+                                    style = PicoTheme.typography.labelMedium,
+                                    color = if (item.driftState == "red") Color(0xFFFF7A8A) else Color(0xFFFFB0BA),
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            val moduleDigest = item.explanation.ifBlank { item.sublabel }
+                            if (moduleDigest.isNotBlank()) {
+                                Text(
+                                    text = moduleDigest,
+                                    style = PicoTheme.typography.labelSmall,
+                                    color = PicoTheme.colorScheme.labelSecondary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = if (item.explanation.isNotBlank()) "AI 解读 · ${item.type.uppercase()}" else item.type.uppercase(),
+                                    style = PicoTheme.typography.labelSmall,
+                                    color = accent,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                )
+                                if (item.driftState == "red" && item.driftIds.isNotEmpty()) {
+                                    Button(
+                                        onClick = { onDeferDrift(item.driftIds.first()) },
+                                        size = ButtonDefaults.Small,
+                                    ) { Text("暂缓") }
+                                }
+                            }
                         }
                     }
                 }
