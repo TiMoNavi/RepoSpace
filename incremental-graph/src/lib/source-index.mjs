@@ -930,7 +930,16 @@ export function buildTreeDiagram(paths, options = {}) {
 
 // Feature rules are explicit, ordered path prefixes. Modules unclaimed by
 // any rule remain visible under their directory name.
-export const featureRuleFor = (features, id) => (features || []).find(g => (g.paths || []).some(p => id === p || id.startsWith(p + '/'))) || null;
+// The most specific rule wins: `frontends/android` must not swallow `frontends/android/.../connection`.
+export const featureRuleFor = (features, id) => {
+  let best = null, bestLength = -1;
+  for (const feature of features || []) {
+    for (const p of feature.paths || []) {
+      if ((id === p || id.startsWith(p + '/')) && p.length > bestLength) { best = feature; bestLength = p.length; }
+    }
+  }
+  return best;
+};
 export const functionalComponentId = label => 'feature-' + sha256(label).slice(0, 12);
 
 // module id -> the id of the component that represents it in the functional architecture diagram.

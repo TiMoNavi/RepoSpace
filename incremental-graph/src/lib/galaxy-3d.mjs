@@ -332,11 +332,17 @@ export function buildGalaxyDiagram(atlasModel, options = {}) {
   const classifyFileGalaxy = fileEntry => {
     const relPath = fileEntry.path;
     const modId = fileEntry.moduleId;
-    const matched = features.find(f =>
-      f.paths.some(p => relPath === p || relPath.startsWith(p + '/') || modId === p || modId.startsWith(p + '/'))
-    );
+    // The most specific path wins (`frontends/android` must not swallow its own layers).
+    let matched = null, matchedLength = -1;
+    for (const f of features) {
+      for (const p of f.paths) {
+        if ((relPath === p || relPath.startsWith(p + '/') || modId === p || modId.startsWith(p + '/')) && p.length > matchedLength) {
+          matched = f; matchedLength = p.length;
+        }
+      }
+    }
     if (matched) {
-      return { id: 'gal-' + matched.id, name: matched.label, stripPrefixes: matched.paths, order: features.indexOf(matched) };
+      return { id: 'gal-' + matched.id, name: matched.label, domain: matched.domain || '', stripPrefixes: matched.paths, order: features.indexOf(matched) };
     }
     const parts = relPath.split('/').filter(Boolean);
     if (parts.length >= 3 && ['src', 'lib', 'packages', 'modules', 'vendor', 'apps'].includes(parts[0])) {
@@ -411,10 +417,15 @@ export function buildGalaxyDiagram(atlasModel, options = {}) {
     const victim = buckets.length > MAX_GALAXIES ? sorted[0] : tiny;
     if (!victim || buckets.length <= 1) break;
     const others = buckets.filter(b => b !== victim);
-    const idx = affinityIndex(victim.files.map(f => f.path), others.map(b => new Set(b.files.map(f => f.path))));
-    const host = idx >= 0 ? others[idx] : others.sort((a, b) => b.files.length - a.files.length)[0];
+    // A classified galaxy joins one of its own domain first (a PICO layer belongs with PICO, not with the backend).
+    const family = victim.domain ? others.filter(b => b.domain === victim.domain) : [];
+    const candidates = family.length ? family : others;
+    const idx = affinityIndex(victim.files.map(f => f.path), candidates.map(b => new Set(b.files.map(f => f.path))));
+    const host = idx >= 0 ? candidates[idx] : [...candidates].sort((a, b) => b.files.length - a.files.length)[0];
     host.files.push(...victim.files);
     host.adopted = [...(host.adopted || []), victim.name];
+    // Several layers of one domain became one galaxy: name it after the domain, not after whichever layer hosted it.
+    if (victim.domain && host.domain === victim.domain) host.name = victim.domain;
     buckets = others;
   }
   const sortedGalaxies = buckets

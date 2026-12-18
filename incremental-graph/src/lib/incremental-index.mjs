@@ -40,6 +40,13 @@ export async function build3dHtml(model) {
   const atlasPath = path.join(APP_ROOT, 'vendor/archify/modules/code-analysis/overlay/atlas.mjs');
   const atlasModule = await import(pathToFileURL(atlasPath));
   const atlas = atlasModule.buildAtlas(model);
+  // The atlas colours a function point by the finding it is linked to. Link the functions of the file that
+  // holds a drifting import to that finding, so the violation is red in the cloud without clicking anything.
+  atlas.findings.forEach((finding, index) => {
+    if (finding.kind !== 'edges' || !finding.id?.startsWith?.('drift-')) return;
+    const sources = new Set((finding.edges || []).map(edge => edge[0]));
+    for (const row of atlas.functions) if (sources.has(row[0]) && row[6] === -1) row[6] = index;
+  });
   const three = atlasModule.threeJs();
   const css = atlasModule.ATLAS3D_CSS;
   const script = atlasModule.ATLAS3D_JS;

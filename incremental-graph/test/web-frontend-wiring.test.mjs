@@ -6,7 +6,7 @@ import net from 'node:net';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { parseSourceFile, CodeGraph, buildArchitectureDiagram, functionalComponentOfModule, unclassifiedLabel } from '../src/lib/source-index.mjs';
+import { parseSourceFile, CodeGraph, buildArchitectureDiagram, functionalComponentOfModule, unclassifiedLabel, featureRuleFor } from '../src/lib/source-index.mjs';
 import { tintForFunctionalArchitecture, tintForDiagram, tintForTree, driftFindingsForAtlas } from '../src/lib/view-tint.mjs';
 import vm from 'node:vm';
 import os from 'node:os';
@@ -280,6 +280,35 @@ test('a diagram that cannot be laid out never takes the server down; deep paths 
 
     const fine = await index.renderDiagramHtml('architecture', buildArchitectureDiagram(graphOf(SAMPLE), []));
     assert.doesNotMatch(fine, /暂时无法渲染/, 'a healthy diagram still renders normally');
+  } finally {
+    await fs.rm(scratch, { recursive: true, force: true });
+  }
+});
+
+
+test('the most specific classification wins, and the shipped one names every real module of this repo', async () => {
+  const features = [
+    { label: '安卓 · 构建配置', paths: ['frontends/android'] },
+    { label: '安卓 · 连接层', paths: ['frontends/android/app/src/main/java/x/connection'] },
+  ];
+  assert.equal(featureRuleFor(features, 'frontends/android/app/src/main/java/x/connection').label, '安卓 · 连接层');
+  assert.equal(featureRuleFor(features, 'frontends/android').label, '安卓 · 构建配置');
+  assert.equal(featureRuleFor(features, 'frontends/android/other').label, '安卓 · 构建配置');
+
+  const { WorkspaceStore } = await import('../src/lib/workspace-store.mjs');
+  const { IncrementalIndex } = await import('../src/lib/incremental-index.mjs');
+  const scratch = await fs.mkdtemp(path.join(os.tmpdir(), 'self-features-'));
+  try {
+    const store = new WorkspaceStore({ projectRoot: appRoot });
+    const shipped = store.readFeatures();
+    assert.ok(shipped.length >= 15, 'the repo ships a shared classification (.repospace/features.json)');
+    const index = new IncrementalIndex({ projectRoot: appRoot, dataRoot: path.join(scratch, 'data'), render: false });
+    await index.initialize();
+    const named = [...index.graph.modules.keys()].filter(id => featureRuleFor(shipped.map(f => ({ ...f, paths: [f.path] })), id));
+    const total = index.graph.modules.size;
+    assert.ok(named.length / total >= 0.9, `the demo must not show "待归类": ${named.length}/${total} modules named. Add new modules to .repospace/features.json`);
+    const connection = shipped.find(f => f.path.endsWith('/connection') && f.path.includes('codegraphandroid'));
+    assert.equal(connection?.label, '安卓 · 连接层');
   } finally {
     await fs.rm(scratch, { recursive: true, force: true });
   }

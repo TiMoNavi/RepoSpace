@@ -381,9 +381,15 @@ export class WorkspaceStore {
     atomicWrite(file, stable(value));
   }
 
+  // `.repospace/features.json` is a shared, tracked baseline (what the team agrees the modules are);
+  // a branch's own `branches/<branch>/features.json` (written by AI classification) wins per path.
   readFeatures(branchInfo = this.currentBranch()) {
-    const data = this.readJson(this.featuresPath(branchInfo.branchSlug), { version: 1, branch: branchInfo.branch, features: [] });
-    return Array.isArray(data.features) ? data.features : [];
+    const own = this.readJson(this.featuresPath(branchInfo.branchSlug), { version: 1, branch: branchInfo.branch, features: [] });
+    const shared = this.readJson(path.join(this.root, 'features.json'), { version: 1, features: [] });
+    const ownList = Array.isArray(own.features) ? own.features : [];
+    const sharedList = Array.isArray(shared.features) ? shared.features : [];
+    const taken = new Set(ownList.map(item => item?.path));
+    return [...sharedList.filter(item => item && !taken.has(item.path)), ...ownList];
   }
 
   upsertFeature({ path: targetPath, label, domain = '', summary = '', kind = 'module' } = {}, branchInfo = this.currentBranch()) {
