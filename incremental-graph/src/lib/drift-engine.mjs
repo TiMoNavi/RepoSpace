@@ -195,6 +195,7 @@ export class DriftEngine {
           affectedFiles: [...new Set(violation.affectedFiles || [])].sort(),
           affectedEdges: violation.affectedEdges || [],
           status: 'grace',
+          transitions: [{ at: nowIso, status: 'grace' }],
           visualState: 'none',
           firstSeenAt: nowIso,
           lastSeenAt: nowIso,
@@ -212,6 +213,7 @@ export class DriftEngine {
           entry.status = 'alert';
           entry.visualState = 'red';
           entry.alertedAt = nowIso;
+          noteTransition(entry, 'alert', nowIso);
           newlyAlerted.push(entry);
         }
         byId.set(id, entry);
@@ -248,6 +250,7 @@ export class DriftEngine {
         existing.status = 'alert';
         existing.visualState = 'red';
         existing.alertedAt = nowIso;
+        noteTransition(existing, 'alert', nowIso);
         newlyAlerted.push(existing);
         changed = true;
       } else {
@@ -261,6 +264,7 @@ export class DriftEngine {
         entry.status = 'resolved';
         entry.visualState = 'none';
         entry.resolvedAt = nowIso;
+        noteTransition(entry, 'resolved', nowIso);
         newlyResolved.push(entry);
         changed = true;
       }
@@ -299,6 +303,7 @@ export class DriftEngine {
       entry.status = 'alert';
       entry.visualState = 'red';
       entry.alertedAt = nowIso;
+      noteTransition(entry, 'alert', nowIso);
       newlyAlerted.push(entry);
     }
     if (!newlyAlerted.length) return { newlyAlerted, changed: false, overlays: null };
@@ -307,6 +312,40 @@ export class DriftEngine {
     const overlays = this.getOverlays();
     this.onChange({ action: 'alert', newlyAlerted, newlyResolved: [], overlays });
     return { newlyAlerted, changed: true, overlays };
+  }
+
+  #entriesOfCurrentBranch() {
+    const branchInfo = this.workspaceStore ? this.workspaceStore.currentBranch() : { branch: 'default', branchSlug: 'default' };
+    return this.#loadLedger(branchInfo).entries;
+  }
+
+  // Every drift status change on this branch, oldest first: found, turned red, deferred, resolved.
+  timeline({ limit = 100 } = {}) {
+    const events = [];
+    for (const entry of this.#entriesOfCurrentBranch()) {
+      for (const step of transitionsOf(entry)) {
+        events.push({
+          at: step.at, status: step.status, driftId: entry.id, title: entry.title, kind: entry.kind,
+          severity: entry.severity, files: (entry.affectedFiles || []).slice(0, 3), modules: (entry.affectedModules || []).slice(0, 3),
+        });
+      }
+    }
+    events.sort((a, b) => a.at.localeCompare(b.at) || a.driftId.localeCompare(b.driftId));
+    return events.slice(-Math.max(1, Math.min(500, Number(limit) || 100)));
+  }
+
+  // How the branch looked at one moment: how many drifts were red, light red or still in the buffer.
+  stateAt(iso) {
+    const result = { alert: 0, deferred: 0, grace: 0, items: [] };
+    if (!iso) return result;
+    for (const entry of this.#entriesOfCurrentBranch()) {
+      const step = transitionsOf(entry).filter(item => item.at <= iso).at(-1);
+      if (!step || step.status === 'resolved') continue;
+      if (step.status === 'alert') { result.alert++; if (result.items.length < 3) result.items.push({ status: 'alert', title: entry.title }); }
+      else if (step.status === 'deferred') result.deferred++;
+      else if (step.status === 'grace') result.grace++;
+    }
+    return result;
   }
 
   defer(driftId, { reason = '' } = {}) {
@@ -318,6 +357,7 @@ export class DriftEngine {
     entry.status = 'deferred';
     entry.visualState = 'light_red';
     entry.deferredAt = new Date().toISOString();
+    noteTransition(entry, 'deferred', entry.deferredAt);
     entry.deferReason = String(reason || '').trim() || '用户暂缓处理';
     this.#saveLedger(branchInfo);
     const overlays = this.getOverlays();
@@ -335,6 +375,7 @@ export class DriftEngine {
     entry.visualState = 'red';
     entry.deferredAt = null;
     entry.deferReason = null;
+    noteTransition(entry, 'alert', new Date().toISOString());
     this.#saveLedger(branchInfo);
     const overlays = this.getOverlays();
     this.onChange({ action: 'undeferred', entry, overlays });
@@ -424,6 +465,22 @@ export class DriftEngine {
       entries: nonResolved,
     };
   }
+}
+
+// Every status change is appended, so "what was red at 14:05" can be answered later. Entries written
+// before this existed are reconstructed from their four timestamps.
+function noteTransition(entry, status, at) {
+  if (!Array.isArray(entry.transitions)) entry.transitions = transitionsOf(entry);
+  if (entry.transitions.at(-1)?.status === status) return;
+  entry.transitions.push({ at, status });
+}
+
+function transitionsOf(entry) {
+  if (Array.isArray(entry.transitions) && entry.transitions.length) return entry.transitions;
+  const legacy = [
+    [entry.firstSeenAt, 'grace'], [entry.alertedAt, 'alert'], [entry.deferredAt, 'deferred'], [entry.resolvedAt, 'resolved'],
+  ].filter(([at]) => at).map(([at, status]) => ({ at, status }));
+  return legacy.sort((a, b) => a.at.localeCompare(b.at));
 }
 
 export function applyDriftOverlayToDiagram(diagram, overlays) {

@@ -666,6 +666,12 @@ function startServer(onShutdown = () => {}) {
       res.end(JSON.stringify(driftEngine.getOverlays()));
       return;
     }
+    if (url.pathname === '/api/drift/timeline') {
+      if (req.method !== 'GET') { res.writeHead(405, { Allow: 'GET' }); res.end(); return; }
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify({ events: driftEngine.timeline({ limit: url.searchParams.get('limit') }) }));
+      return;
+    }
     if (url.pathname === '/api/drift/evaluate') {
       if (req.method !== 'POST') { res.writeHead(405, { Allow: 'POST' }); res.end(); return; }
       const outcome = await evaluateDrift();
@@ -1235,7 +1241,7 @@ function startServer(onShutdown = () => {}) {
       const after = url.searchParams.has('after') ? Number(url.searchParams.get('after')) : null;
       const includeBaseline = url.searchParams.get('includeBaseline') === '1' || url.searchParams.get('includeBaseline') === 'true';
       const events = (after === null ? diagramHistory.list(limit) : diagramHistory.since(after, limit))
-        .map(event => ({ ...event, sessionActivities: sessionActivity.forHistoryEvent(event) }));
+        .map(event => ({ ...event, sessionActivities: sessionActivity.forHistoryEvent(event), drift: driftEngine.stateAt(event.at) }));
       const baseline = includeBaseline ? diagramHistory.readBaseline() : undefined;
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
       const historyIndex = diagramHistory.index();
@@ -1279,7 +1285,7 @@ function startServer(onShutdown = () => {}) {
     if (historyEventRoute) {
       if (req.method !== 'GET') { res.writeHead(405, { Allow: 'GET' }); res.end(); return; }
       const event = diagramHistory.read(historyEventRoute[1]);
-      if (event && event.id !== 'baseline') event.sessionActivities = sessionActivity.forHistoryEvent(event);
+      if (event && event.id !== 'baseline') { event.sessionActivities = sessionActivity.forHistoryEvent(event); event.drift = driftEngine.stateAt(event.at); }
       res.writeHead(event ? 200 : 404, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify(event || { error: 'History entry not found' }));
       return;

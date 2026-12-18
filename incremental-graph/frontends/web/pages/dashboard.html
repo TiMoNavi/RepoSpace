@@ -45,6 +45,7 @@ h1{font-size:18px;margin:0}
 .bp-pill.warn{color:#ffd28e;border-color:#664d25;background:#2a2113}
 .bp-pill.miss{color:#ffb0b0;border-color:#632e35;background:#2b151a}
 .bp-detail{font-size:12px;color:var(--muted);margin-top:7px;overflow-wrap:anywhere}
+#drift-track{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;font-size:12px}#drift-track .dt{padding:3px 8px;border-radius:999px;border:1px solid #30415b;color:#cbd5e1;background:#0f1a2b}#drift-track .dt.alert{border-color:#ef4444;color:#fecaca}#drift-track .dt.deferred{border-color:#fca5a5;border-style:dashed;color:#fecaca}#drift-track .dt.resolved{border-color:#34d399;color:#a7f3d0}#drift-track .dt.grace{color:#94a3b8}
 #timeline-panel{margin:10px 18px 0;padding:10px 14px;background:var(--panel);border:1px solid #30415b;border-radius:12px}
 .track-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.track-head h2{font-size:13px;margin:0}.axis-wrap{overflow-x:auto;padding:8px 2px 0}.axis{display:block;height:46px;min-width:100%;overflow:visible}.tick{cursor:pointer}.tick line{stroke:#475a75;stroke-width:1}.tick circle{fill:#172b45;stroke:#79aef7;stroke-width:2}.tick.baseline circle{stroke:#55d6a1}.tick:hover circle,.tick.selected circle{fill:#69a8ff;stroke:#d9e9ff}.tick.baseline.selected circle{fill:#55d6a1;stroke:#e3fff3}.tick text{fill:#9db2cd;font:10px system-ui}.tick.selected text{fill:#eff6ff}.empty-track{padding:6px 0 1px;color:var(--muted);font-size:12px}
 main{padding:12px 14px;height:calc(100vh - 232px);min-height:270px}iframe{width:100%;height:100%;border:1px solid var(--line);border-radius:12px;background:#fff}
@@ -100,6 +101,7 @@ main{padding:12px 14px;height:calc(100vh - 232px);min-height:270px}iframe{width:
 <section id="timeline-panel" aria-label="当前图表时间轴">
   <div class="track-head"><h2 id="timeline-title">当前图表的变化时间轴</h2><button id="live">回到当前图表</button></div>
   <div class="axis-wrap"><svg id="timeline" class="axis" role="img" aria-label="当前图表历史版本"></svg></div>
+  <div id="drift-track" aria-label="偏离状态变化" hidden></div>
   <div id="timeline-empty" class="empty-track">这张图还没有历史版本。之后每次变化会单独记录在这条时间轴上。</div>
 </section>
 <main><iframe id="view" title="交互式架构图" src="about:blank"></iframe></main>
@@ -304,6 +306,19 @@ function drawTimeline() {
     dot.setAttribute('cx', x);
     dot.setAttribute('cy', '14');
     dot.setAttribute('r', isSelected ? '6' : '4.5');
+    // Ring colour = how the branch stood against the ideal architecture at that moment.
+    const stand = event.drift || {};
+    // Inline style: the page's own `.tick circle` rule would beat a presentation attribute.
+    const ring = (color, width, dash) => {
+      dot.style.setProperty('stroke', color, 'important');
+      dot.style.setProperty('stroke-width', width, 'important');
+      if (dash) dot.style.setProperty('stroke-dasharray', dash, 'important');
+    };
+    if (stand.alert > 0) ring('#ef4444', '3.5px');
+    else if (stand.deferred > 0) ring('#fca5a5', '3px', '3 2');
+    if (stand.alert > 0 || stand.deferred > 0) {
+      titleEl.textContent += ' · 当时：' + (stand.alert ? '深红 ' + stand.alert : '') + (stand.alert && stand.deferred ? '，' : '') + (stand.deferred ? '浅红 ' + stand.deferred : '');
+    }
     label.setAttribute('x', x);
     label.setAttribute('y', '38');
     label.setAttribute('text-anchor', 'middle');
@@ -575,6 +590,7 @@ async function load() {
   if (historyValue.turnStatus || historyValue.turns) applyTurnStatus(historyValue.turnStatus || historyValue.turns);
   loadTurnStatus();
   refreshRepoSpaceStatus();
+  loadDriftTrack();
 
   nav.replaceChildren();
   for (const item of diagrams) {
@@ -624,6 +640,8 @@ async function load() {
       },
       drift() {
         refreshRepoSpaceStatus();
+        loadDriftTrack();
+        refreshHistoryEvents();
         if (!selectedEvent && active !== 'celesketch-3d') refreshFrame();
       },
       explain(payload) {
@@ -646,6 +664,36 @@ async function load() {
 
 // Reload what the iframe is showing now. A reader who drilled into a sub-diagram stays there; only when
 // the frame is cross-origin (and cannot be reloaded in place) do we fall back to the chart's own URL.
+// Re-read the history so each timeline dot shows how the branch stood at that moment.
+async function refreshHistoryEvents() {
+  try {
+    const response = await fetch(apiUrl('/api/history?limit=100&includeBaseline=1'), { cache: 'no-store' });
+    if (!response.ok) return;
+    const value = await response.json();
+    events = (value.events || []).filter(item => !item.isBaseline && item.id !== 'baseline');
+    drawTimeline();
+  } catch { /* keep the timeline as it was */ }
+}
+
+const driftTrack = document.querySelector('#drift-track');
+const DRIFT_STEP = { grace: '发现（缓冲中）', alert: '变深红', deferred: '暂缓→浅红', resolved: '已解决' };
+async function loadDriftTrack() {
+  try {
+    const response = await fetch(apiUrl('/api/drift/timeline?limit=12'), { cache: 'no-store' });
+    if (!response.ok) return;
+    const { events: steps = [] } = await response.json();
+    driftTrack.replaceChildren();
+    driftTrack.hidden = !steps.length;
+    for (const step of steps.slice(-8)) {
+      const chip = document.createElement('span');
+      chip.className = 'dt ' + step.status;
+      chip.textContent = shortTime(step.at) + ' ' + (DRIFT_STEP[step.status] || step.status) + ' · ' + String(step.title || '').slice(0, 28);
+      chip.title = (step.files || []).join('\n');
+      driftTrack.append(chip);
+    }
+  } catch { /* the track is optional: no drift endpoint, no chips */ }
+}
+
 function refreshFrame() {
   try { frame.contentWindow.location.reload(); return; } catch { /* cross-origin: fall back */ }
   frame.src = frame.src.split('?')[0] + '?v=' + Date.now();
