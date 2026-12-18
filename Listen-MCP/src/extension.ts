@@ -1,7 +1,31 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
+import * as http from 'node:http';
+import { URL } from 'node:url';
 import { CodexCollector, MonitorSnapshot } from './codexCollector';
+
+function shareSessionActivity(snapshot: MonitorSnapshot): void {
+  const configured = vscode.workspace.getConfiguration('listenMcp').get<string>('incrementalGraphUrl', 'http://127.0.0.1:4173').trim();
+  if (!configured || !snapshot.sessions.length) return;
+  let endpoint: URL;
+  try { endpoint = new URL('/api/session-activity', configured); }
+  catch { return; }
+  if (endpoint.hostname !== '127.0.0.1' && endpoint.hostname !== 'localhost' && endpoint.hostname !== '[::1]') return;
+  const body = JSON.stringify({ sessions: snapshot.sessions.map(session => ({
+    id: session.id, provider: session.provider, model: session.model, status: session.status,
+    summary: session.summary, cwd: session.cwd, updatedAt: session.updatedAt,
+    recentFiles: session.recentFiles, tools: session.tools,
+  })) });
+  const request = http.request(endpoint, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body), host: endpoint.host },
+    timeout: 1500,
+  }, response => response.resume());
+  request.on('error', () => {});
+  request.on('timeout', () => request.destroy());
+  request.end(body);
+}
 
 class DashboardPanel implements vscode.Disposable {
   private panel?: vscode.WebviewPanel;
@@ -117,7 +141,15 @@ export function activate(context: vscode.ExtensionContext): void {
   );
 
   context.subscriptions.push(collector, dashboard);
-  collector.onDidChange(snapshot => dashboard.update(snapshot, collector.isPaused));
+  let lastSharedSnapshot = '';
+  collector.onDidChange(snapshot => {
+    dashboard.update(snapshot, collector.isPaused);
+    if (snapshot.scanning) return;
+    const fingerprint = JSON.stringify(snapshot.sessions.map(session => [session.id, session.status, session.updatedAt, session.summary, session.recentFiles, session.tools]));
+    if (fingerprint === lastSharedSnapshot) return;
+    lastSharedSnapshot = fingerprint;
+    shareSessionActivity(snapshot);
+  });
   collector.start();
 
   context.subscriptions.push(vscode.commands.registerCommand('listenMcp.openDashboard', () => dashboard.open()));

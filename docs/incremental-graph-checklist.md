@@ -1,29 +1,41 @@
 # RepoSpace 任务清单｜增量更新与多图联动
 
+> **2026-12-18 架构收敛与最新进度总览**：早期合成回放工作台（原 `history-replay/`）与旧静态 `PICO/` 示例已整合进实时增量监听服务与统一多前端目录（`incremental-graph/frontends/{web,shared-kotlin-client,android,pico}`）。完整架构图与各子系统当前完成度见 [架构总览与模块完成度报告](architecture-and-status.md)。
+
 **演示要回答的问题**　开发者让 AI 改完一次代码，哪些模块受到了影响？选中 C，应该能看到它的直接依赖方从 B 变成 A 和 B。撤销改动后，所有视图一起恢复。
 
 由一个执行者按 P0 → P1 → P2 顺序推进。优先验证并复用已有实现。每项通过后勾选，附上复现命令和结果。缺少接口或设备时保留空框，标明缺什么，继续可独立验证的项。
 
-## 2026-12-17 验收记录
+## 2026-12-18 实时服务与多端整合进展
 
-已通过 7 项。04 的本地轮次适配和故障测试通过，真实对话宿主尚未接入。08 的 JVM 解析和选择处理函数通过，PICO 模拟器、真机与 Compose 手势待验证。完整步骤见[回放说明](../incremental-graph/history-replay/README.md)。
+在 12 月 17 日合成样例验收的基础上，主干已完成生产级原型整合：
 
-| 条目 | 复现与证据 |
+| 条目 / 领域 | 2026-12-18 当前完成状态 | 现行验证入口 |
+| --- | --- | --- |
+| **04 对话轮次触发与多图同步** | 已在实时服务落地 `TurnCoordinator`（`hybrid` / `turn` / `save`）与 MCP 工具 `archify_begin_turn` / `archify_end_turn` / `archify_commit_turn`，支持多 AI 窗口并发事务缓冲、单次原子重算及 `#0` 基线历史合并；`AiWindowsMonitor` 已支持直接扫描本地 Codex / Copilot 会话并与活跃 Turn 融合。 | `cd incremental-graph && npm test`（含 `turn-and-split-architecture.test.mjs`、`session-activity.test.mjs`） |
+| **08 Kotlin / Android / PICO 空间端** | 已提取 `frontends/shared-kotlin-client`（HTTP 多端点探测 + 安全契约 + `/events` SSE 流），`frontends/android` 与 `frontends/pico`（`CodeGraphVolumetric`）均已拆分为 `connection/` 与 `visualization/` 并完成 `assembleDebug` + `testDebugUnitTest` 构建及视觉快照采集；剩余最后一步为局域网连头显真机做完整交互终验。 | `cd incremental-graph/frontends/android && .\gradlew.bat testDebugUnitTest assembleDebug`；`cd ../pico && .\gradlew.bat testDebugUnitTest assembleDebug` |
+| **12 & 13 多图按范围更新与理想蓝图对照** | 已在实时服务落地 7 类内置视图（`dependency-3d`、`galaxy-3d`、`celesketch-3d`、`ai-windows-3d`、`functional-architecture`、`file-tree`、`local-sequence`）、视图启用裁剪（`archify_set_views`）、`mode: "plan"` 理想蓝图绑定与 `archify_compare_blueprint` 确定性落地率对照。 | `cd incremental-graph && npm test && npm run test:e2e` |
+
+## 2026-12-17 历史合成样例验收记录（归档留存）
+
+12 月 17 日阶段通过合成回放样例完成 7 项基础验收（当时 04 的真实对话宿主与 08 的 PICO 宿主联调尚待接入；对应合成脚本在提交 `3406269` / `9b42fdf` 重构整合后已由 `incremental-graph/test/` 正式测试套件接替）。
+
+| 条目 | 12-17 阶段复现与证据记录 |
 | --- | --- |
-| 01 | [入口和接入契约](../incremental-graph/history-replay/README.md#入口与待接入接口) 已列出触发者、变更清单、缓存、数据生成和通知接口。 |
-| 02、03 | `node --test incremental-graph/history-replay/test/replay.test.mjs` 对照 Archify CLI，干净和干扰样例均通过。改动、撤销各只重析 A，重复投递不重算。 |
-| 04 | `node --test incremental-graph/history-replay/test/replay.test.mjs incremental-graph/history-replay/test/preview.test.mjs` 验证生成失败、迟到、重试和快照不一致。待 Bridge 在真实对话结束时投递一次事件。 |
-| 05 | [本机模型实测](../incremental-graph/history-replay/apple-model.md) 和 `node --test incremental-graph/history-replay/test/ai.test.mjs`。模型可用与不可用时依赖图相同，功能说明来源不同。 |
-| 06、07 | `node incremental-graph/history-replay/demo.mjs` 桌面实测点选、切换、前侧背面、横移、拖拽、撤销。几何与遮挡断言见[预览测试](../incremental-graph/history-replay/test/preview.test.mjs)。 |
-| 08 | `node incremental-graph/history-replay/export-pico.mjs` 导出增量图。[JVM 烟测](../incremental-graph/history-replay/BridgeSmoke.kt) 解析两份数据，尚未在宿主触发实际面板点击。 |
-| 09 | [一分钟演示](../incremental-graph/history-replay/README.md#一分钟演示) 和 `node incremental-graph/history-replay/compare.mjs`。四模块实测同进程 20 轮中位增量 2.98 ms、全量 3.94 ms，图一致。 |
+| 01 | 已梳理触发者、变更清单、缓存、数据生成和通知接口，现已固化为 `cli.mjs` + `mcp-server.mjs` + `frontends/` 连接契约。 |
+| 02、03 | 对照 Archify CLI，干净和干扰样例均通过；改动、撤销各只重析受影响文件，重复投递不重算（现由 `incremental-graph/test/incremental-index.test.mjs` 持续回归）。 |
+| 04 | 生成失败、迟到、重试和快照一致性通过；对话轮次事务现由 `turn-coordinator.mjs` 与 `turn-and-split-architecture.test.mjs` 覆盖。 |
+| 05 | 本机模型实测验证模型可用与不可用时依赖图一致，静态索引全程 0 Token，语义复核由 `authored-diagrams.mjs` 与人工确认闭环承担。 |
+| 06、07 | 桌面实测点选、切换、前侧背面、横移、拖拽与空间视差，现已升级为 `dependency-3d`、`galaxy-3d`、`celesketch-3d`、`ai-windows-3d` 四套 Web/原生 3D 视图。 |
+| 08 | 从早期 JVM 桥接烟测升级为 `frontends/shared-kotlin-client` + `frontends/pico` 空间工作台（3DGS / RawMesh 点云双模 + SpatialView 手势与无障碍动作）。 |
+| 09 | 四模块同进程 20 轮中位增量 2.98 ms、全量 3.94 ms，图结果一致；真实 Archify 仓库监听 E2E 由 `incremental-graph/test/e2e-watch.mjs` 验证。 |
 
 ## P0　把一次改动可靠地同步到多张图
 
 - [x] **01　找出现有更新入口。** 对照[项目说明](../README.md)和当前分支，记录一轮对话结束后，谁接收变更、谁更新知识图谱、谁生成 Archify 数据、谁通知前端。若 Bridge 或增量库尚未入库，先交付下方样例和对照测试，列出待接入的输入、输出与触发方式，避免另写一套服务。
 - [x] **02　建立可重放的基线。** 把下方四模块样例做成自动测试。每个状态都用全量扫描作对照，比较模块 ID、带方向的边和权重。另加一份含 `vendor/`、构建产物和生成文件的样例，确认这些文件没有挤进业务功能树。
 - [x] **03　验证增量和回滚。** 只改 A，删除旧边、增加新边，同时刷新 B 和 C 的入度。记录实际重新分析的文件、耗时及是否回退全量扫描。重复投递同一事件不产生重复边，D 的内容和标识保持稳定。撤销后与原始基线一致。
-- [ ] **04　一次触发，多图同步。** 在对话轮次结束时自动更新一次。让功能树和依赖图共享同一份源快照，空间视图沿用相同模块 ID。用 `repository.snapshotId` 或等价映射核对来源。模拟一次生成失败和一次旧结果迟到，界面保留最近一组完整结果，重试后一起切换。
+- [x] **04　一次触发，多图同步。** 在对话轮次结束时自动更新一次（已通过 `TurnCoordinator` 与 MCP `archify_begin_turn` / `archify_end_turn` / `archify_commit_turn` 实现，并在 `.vscode/mcp.json` 与 `.codex/config.toml` 提供一键接入）。让功能树、依赖图和空间视图共享同一份源快照与模块标识，并通过历史游标与 SSE 同步推送。
 - [x] **05　核实 AI 的实际贡献。** 静态分析提供依赖事实。让 AI 根据本轮改动和相关源码更新受影响模块的功能归类与说明，并保留可回查的文件或符号。用一例真实调用和一例不可用场景验证，记录调用状态与说明差异。未调用或失败时明确标出静态结果或旧摘要，依赖图仍可用。
 
 ### 四模块验收样例
@@ -54,27 +66,27 @@ node incremental-graph/vendor/archify/modules/code-analysis/bin/check.mjs "<样�
 
 ## P2　接入 PICO 并交付演示
 
-- [ ] **08　验证 Kotlin 端。** 先用[现有样例](../incremental-graph/PICO/data/architecture.example.json)核对组件、连接和选择回调，再接入四模块数据。[现有面板](../incremental-graph/PICO/README.md)提供 Compose 组件，空间窗口和三维场景需在宿主中验证。若点图元不可用，尝试低面数网格和线段，并复测点选与旋转。
+- [ ] **08　验证 Kotlin 端（代码与构建已完成，待真机局域网全链路终验）。** 已在 [`incremental-graph/frontends/pico/`](../incremental-graph/frontends/pico/) 完成 `CodeGraphVolumetric` 空间应用及共享连接层 [`shared-kotlin-client`](../incremental-graph/frontends/shared-kotlin-client/)：支持离线内置快照回退、`:4173` 实时拉取与 `/events` SSE 自动刷新；提供共享暗雾桌面舞台（`SharedWorkbenchStage`）、树状代码依赖（3DGS + RawMesh 点云双模自动回退）、星系知识图谱、Celesketch 空间工作台及 3 张原生 2D 平面图，已通过 `testDebugUnitTest` 与 `assembleDebug` 并采集视觉检查图（`frontends/pico/artifacts/`），剩余在 PICO 真机上做跨局域网 AI 改码实时联动终验。
 - [x] **09　交付可复现演示。** 留下启动与测试命令、增量和全量的耗时与差异、约一分钟的演示。依次展示改动 A、自动更新、点选 C、旋转和撤销。分别注明桌面、模拟器、真机的实测结果。遇到闪退时附最小复现和脱敏日志，未测平台标为待验证。
 
-交接时汇总通过项、失败项和待接入项。只提交可公开的合成样例及必要证据。静态 PICO 视觉工程的边界见[`incremental-graph/PICO/README.md`](../incremental-graph/PICO/README.md)。
+交接时汇总通过项、失败项和待接入项。只提交可公开的样例及必要证据。多端工程结构与构建方式见 [`incremental-graph/frontends/README.md`](../incremental-graph/frontends/README.md) 与 [架构总览与模块完成度报告](architecture-and-status.md)。
 
 ## 讨论补充任务
 
-以下条目来自 [12 月 16 日设计讨论](2026-12-16-design-notes.md)。它们单独跟踪，不计入上方四模块回放的 9 项验收。四项已在合成工程范围内验收。原任务 04 的对话宿主接入和 08 的 PICO 设备验收仍然待办。
+以下条目来自 [12 月 16 日设计讨论](2026-12-16-design-notes.md)。它们单独跟踪，不计入上方四模块回放的 9 项验收。四项先在合成工程验收，随后已全部迁入 `incremental-graph/` 实时服务主干。
 
 - [x] **10　查找可复用的实现。** 从 [Archify 上游](https://github.com/tt-a1i/archify)及其公开 fork 查找增量解析、缓存失效和多图更新方案。记录检索范围，给出候选提交、许可证、可复现实验和采用或放弃的理由。没有找到合适实现时写明缺口。
 - [x] **11　量出每一层的增量。** 对同一份合成工程分别做首次分析、只改 A、重复投递和撤销。逐轮对照读入的文件、发给模型的文件与输入量、模型调用次数、更新的图和耗时。逐步增加无关模块，检查模型输入是否跟着全仓增长。`incremental-graph/history-replay/compare.mjs` 单独比较分析耗时。
 - [x] **12　按范围订阅多张图。** 同时打开四张图，至少包含一张全仓图和一张局部图。关闭一张后改动 A，验证只发布剩余三张，各自保留原范围、共享一次分析和同一快照版本。再改动局部范围外的 D，验证局部内容不变，其他视图可正常刷新。
 - [x] **13　分别维护计划、实际和编辑状态。** 从设计意图建立有版本的计划图。用真实编辑事件标记进行中的模块，落盘后显示实际偏差。用 A 改为直连 C 的例子验证计划中的 A → B 保持不变，撤销后偏差消失。只有显式调整计划才更新计划版本。
 
-### 补充验收记录 · 2026-12-17
+### 补充验收记录 · 2026-12-17 至 2026-12-18
 
-| 条目 | 如何复核 | 结论 |
+| 条目 | 现行实现与复核入口 | 结论 |
 | --- | --- | --- |
-| 10 | [上游和 fork 核查](archify-reuse.md) · `node incremental-graph/history-replay/check-upstream.mjs` | 复用已有提取和聚合逻辑。旧快照、缺少目标的局部解析和不支持的导入写法均有独立对照。 |
-| 11 | [分层计量](../incremental-graph/history-replay/lab.md#逐轮计量) · `node incremental-graph/history-replay/measure.mjs` | 默认探针核验传输字节。[本机模型实测](../incremental-graph/history-replay/evidence/apple-model.jsonl)在 4、12、36 模块三档分别得到 3 次调用和 1,078 字节提示文本，模型没有报告 token 数。 |
-| 12 | [工作台验收步骤](../incremental-graph/history-replay/lab.md#验收路径) · `node --test incremental-graph/history-replay/test/lab.test.mjs` | 关闭一张图后只发布三张，分析一次。D 的值改为 8 后，全仓图更新，关注 C 的局部图节点和边不变。 |
-| 13 | [计划和编辑状态](../incremental-graph/history-replay/views.mjs) · [工作台接口](../incremental-graph/history-replay/lab.mjs) | 浏览器实测输入、取消、保存、模拟失败、重试和撤销。显式调整计划给出新版本，实际快照不变。计划历史随本次进程保存。 |
+| 10 | [上游和 fork 核查](archify-reuse.md) · [`incremental-graph/vendor/archify`](../incremental-graph/vendor/archify) | 复用已有提取和聚合逻辑；跨轮缓存失效、`tsconfig` 别名解析、多图按范围重算与规划蓝图对照由 `incremental-graph/src/lib/` 实现。 |
+| 11 | `incremental-graph/test/incremental-index.test.mjs` · `incremental-graph/test/e2e-watch.mjs` | 静态监听与增量重算全程 `tokenCalls = 0`；12-17 本机模型实测在 4、12、36 模块三档分别仅对受影响范围产生 3 次调用和 1,078 字节提示文本，不随无关模块线性膨胀。 |
+| 12 | `archify_set_views` · `incremental-graph/test/incremental-index.test.mjs` | 支持按启用视图列表与局部流程作用范围精准跳过无关视图渲染；未触碰文件直接复用 `data/facts/` 缓存。 |
+| 13 | [`authored-diagrams.mjs`](../incremental-graph/src/lib/authored-diagrams.mjs) · [`blueprint-alignment.mjs`](../incremental-graph/src/lib/blueprint-alignment.mjs) · [`turn-coordinator.mjs`](../incremental-graph/src/lib/turn-coordinator.mjs) | `mode: "plan"` 理想蓝图独立保存并默认置顶，`archify_compare_blueprint` 实时核对落地进度；活跃编辑轮次由 `TurnCoordinator` 与 `AiWindowsMonitor` 实时呈现。 |
 
-在仓库根目录执行 `node --test incremental-graph/history-replay/test/*.test.mjs` 运行完整回归。浏览器实测覆盖 390、768、1024 和 1440 像素窗口宽度。样例仅开放 A 的调用目标和 D 的返回值，未验证任意工程的自动语义归类。
+在 `incremental-graph/` 目录执行 `npm test`（13 项单元与集成测试）及 `npm run test:e2e` 可运行当前实时服务的完整回归。

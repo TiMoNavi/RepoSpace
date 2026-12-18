@@ -1,0 +1,11 @@
+# RepoSpace 文档目录 (`docs/`)
+
+本目录记录 `RepoSpace` 的系统架构、产品边界、任务验收进度与上游复用核查。
+
+| 文档 | 说明 |
+| --- | --- |
+| [architecture-and-status.md](./architecture-and-status.md) | **当前总览（推荐首读）**：2026-12-18 最新整体架构图（含端口解耦、AI 轮次编排、多端 `frontends/` 连接层与可视化层拆分）、核心机制与全模块完成度矩阵。 |
+| [incremental-graph-product.md](./incremental-graph-product.md) | 本地增量代码图服务的产品定位、7 类内置 2D/3D 视图、三种同步模式（`hybrid` / `turn` / `save`）、零 Token 静态索引成本边界与运行验证方法。 |
+| [incremental-graph-checklist.md](./incremental-graph-checklist.md) | P0–P2 任务清单与讨论补充任务，涵盖早期四模块合成验证归档以及整合至实时服务与 Android/PICO 客户端后的完成情况。 |
+| [archify-reuse.md](./archify-reuse.md) | 对 Archify 上游及 193 个公开 fork 的检索边界、候选提交取舍与跨轮增量复用结论。 |
+| [2026-12-16-design-notes.md](./2026-12-16-design-notes.md) | 项目初期围绕“一次改动只重算受影响范围、同一代码事实驱动多张图、计划与实际分离”的设计纪要。 |

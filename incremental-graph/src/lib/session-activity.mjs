@@ -42,6 +42,14 @@ export class SessionActivityStore {
       if (normalizePath(cwd) !== normalizePath(this.projectRoot)) continue;
       const updatedAt = new Date(value.updatedAt || Date.now());
       if (!Number.isFinite(updatedAt.getTime())) continue;
+      const ctx = value.context && typeof value.context === 'object' ? {
+        used: Math.max(0, Number(value.context.used) || 0),
+        max: Math.max(0, Number(value.context.max) || 0),
+        input: Math.max(0, Number(value.context.input) || 0),
+        output: Math.max(0, Number(value.context.output) || 0),
+        reasoning: Math.max(0, Number(value.context.reasoning) || 0),
+        cached: Math.max(0, Number(value.context.cached) || 0),
+      } : undefined;
       byId.set(value.id, {
         id: value.id,
         provider: String(value.provider || 'Codex').slice(0, 80),
@@ -50,8 +58,11 @@ export class SessionActivityStore {
         summary: String(value.summary || '').slice(0, 500),
         cwd,
         updatedAt: updatedAt.toISOString(),
+        ...(ctx ? { context: ctx } : {}),
         recentFiles: Array.isArray(value.recentFiles) ? value.recentFiles.slice(0, 20).map(String) : [],
         tools: Array.isArray(value.tools) ? value.tools.slice(0, 20).map(String) : [],
+        skills: Array.isArray(value.skills) ? value.skills.slice(0, 20).map(String) : [],
+        mcpServers: Array.isArray(value.mcpServers) ? value.mcpServers.slice(0, 20).map(String) : [],
       });
     }
     const result = [...byId.values()].sort((a, b) => a.updatedAt.localeCompare(b.updatedAt)).slice(-this.maxSessions);

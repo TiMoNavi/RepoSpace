@@ -9,6 +9,7 @@ import { emptyView } from './lib/empty-view.mjs';
 import { acquireWatcherLock, projectLockDirectory, releaseWatcherLock } from './lib/watcher-lock.mjs';
 import { AuthoredDiagrams } from './lib/authored-diagrams.mjs';
 import { SessionActivityStore } from './lib/session-activity.mjs';
+import { AiWindowsMonitor } from './lib/ai-windows-monitor.mjs';
 import { TurnCoordinator, SYNC_MODES } from './lib/turn-coordinator.mjs';
 import { startFrontendServer } from './frontend-server.mjs';
 
@@ -135,8 +136,52 @@ let turnCoordinator = new TurnCoordinator({
   },
   onStateChange(state) {
     publishEvent('turn', state);
+    if (aiWindowsMonitor) {
+      aiWindowsMonitor.collect().then(snapshot => publishEvent('session-activity', snapshot)).catch(() => {});
+    }
   },
 });
+
+const aiWindowsMonitor = new AiWindowsMonitor({
+  projectRoot: sourceRoot,
+  sessionActivityStore: sessionActivity,
+  turnCoordinator,
+});
+
+const WEB_MEDIA_ROOT = path.join(APP_ROOT, 'frontends/web/media');
+const MEDIA_MIME = {
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.json': 'application/json; charset=utf-8',
+};
+
+async function serveMediaAsset(pathname, req, res) {
+  const rel = pathname.slice('/media/'.length);
+  if (!rel || rel.includes('..') || rel.includes('\\')) {
+    res.writeHead(400); res.end('Invalid media path'); return;
+  }
+  const target = path.resolve(WEB_MEDIA_ROOT, rel);
+  if (!target.startsWith(WEB_MEDIA_ROOT + path.sep)) {
+    res.writeHead(403); res.end('Forbidden'); return;
+  }
+  try {
+    const data = await fs.promises.readFile(target);
+    const ext = path.extname(target).toLowerCase();
+    res.writeHead(200, {
+      'Content-Type': MEDIA_MIME[ext] || 'application/octet-stream',
+      'Cache-Control': 'public, max-age=3600',
+    });
+    res.end(req.method === 'HEAD' ? undefined : data);
+  } catch {
+    res.writeHead(404); res.end('Media not found');
+  }
+}
+
+function aiWindows3dHtml() {
+  return fs.readFileSync(path.join(APP_ROOT, 'frontends/web/views/ai-windows-3d.html'), 'utf8');
+}
 
 function webClientScriptJs() {
   return fs.readFileSync(path.join(APP_ROOT, 'frontends/web/connection/archify-client.js'), 'utf8');
@@ -256,6 +301,10 @@ function startServer(onShutdown = () => {}) {
       return;
     }
     const url = new URL(req.url, 'http://localhost');
+    if (url.pathname.startsWith('/media/')) {
+      await serveMediaAsset(url.pathname, req, res);
+      return;
+    }
     if (url.pathname === '/connection/archify-client.js') {
       res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end(webClientScriptJs());
@@ -329,11 +378,12 @@ function startServer(onShutdown = () => {}) {
     if (url.pathname === '/api/catalog') {
       const userDiagrams = await authored.list();
       const enabledViews = index.state?.enabledViews || VIEW_NAMES;
-      const titles = { 'dependency-3d': '整体代码 3D 依赖图', 'galaxy-3d': '星系知识图谱 3D', 'celesketch-3d': '空间架构工作台 3D', 'functional-architecture': '功能架构图', 'file-tree': '源码目录概览', 'local-sequence': '局部时序图' };
+      const titles = { 'dependency-3d': '整体代码 3D 依赖图', 'galaxy-3d': '星系知识图谱 3D', 'celesketch-3d': '空间架构工作台 3D', 'ai-windows-3d': 'AI 对话窗口 3D', 'functional-architecture': '功能架构图', 'file-tree': '源码目录概览', 'local-sequence': '局部时序图' };
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify({
         diagrams: [
           ...VIEW_NAMES.filter(id => enabledViews.includes(id)).map(id => ({ id, title: titles[id], type: id })),
+          { id: 'ai-windows-3d', title: titles['ai-windows-3d'], type: 'ai-windows-3d' },
           ...userDiagrams.filter(item => item.visible).map(item => ({ ...item, title: (item.status ? item.status + ' · ' : '') + item.title, id: 'custom:' + item.id })),
         ],
       }));
@@ -532,11 +582,24 @@ function startServer(onShutdown = () => {}) {
       return;
     }
     if (url.pathname === '/api/session-activity') {
-      if (req.method !== 'POST') { res.writeHead(405, { Allow: 'POST' }); res.end(); return; }
+      if (req.method === 'GET') {
+        try {
+          const forceWorkspace = url.searchParams.get('refresh') === '1' || url.searchParams.get('refresh') === 'true';
+          const snapshot = await aiWindowsMonitor.collect({ forceWorkspace });
+          res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+          res.end(JSON.stringify(snapshot));
+        } catch (error) {
+          res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify({ error: error.message }));
+        }
+        return;
+      }
+      if (req.method !== 'POST') { res.writeHead(405, { Allow: 'GET, POST' }); res.end(); return; }
       try {
         const payload = JSON.parse(await readRequestBody(req) || '{}');
         const stored = sessionActivity.upsert(payload.sessions);
-        publishEvent('session-activity', { stored });
+        const snapshot = await aiWindowsMonitor.collect();
+        publishEvent('session-activity', { stored, ...snapshot });
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
         res.end(JSON.stringify({ stored, accepted: true }));
       } catch (error) {
@@ -713,6 +776,11 @@ function startServer(onShutdown = () => {}) {
     if (url.pathname === '/' || url.pathname === '/index.html') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(dashboardHtml()); return;
     }
+    if (url.pathname === '/view/ai-windows-3d.html') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(aiWindows3dHtml());
+      return;
+    }
     const match = /^\/view\/(dependency-3d|galaxy-3d|celesketch-3d|functional-architecture|file-tree|local-sequence)\.html$/.exec(url.pathname);
     if (match) {
       const file = path.join(dataRoot, 'views', `${match[1]}.html`);
@@ -819,7 +887,20 @@ async function watchSource() {
   });
   flowWatcher.on('error', error => console.error(`Flow watcher error: ${error.message}`));
   console.log(`Watching ${sourceRoot} in ${directoryWatchers.size} directories (syncMode=${turnCoordinator.syncMode})`);
+  let lastMonitorFingerprint = '';
+  const aiMonitorTimer = setInterval(() => {
+    if (clients.size === 0) return;
+    aiWindowsMonitor.collect().then(snapshot => {
+      if (aiWindowsMonitor.lastFingerprint !== lastMonitorFingerprint) {
+        lastMonitorFingerprint = aiWindowsMonitor.lastFingerprint;
+        publishEvent('session-activity', snapshot);
+      }
+    }).catch(() => {});
+  }, 5000);
+  aiMonitorTimer.unref?.();
+
   const close = () => {
+    clearInterval(aiMonitorTimer);
     turnCoordinator.close();
     for (const watcher of directoryWatchers.values()) watcher.close();
     flowWatcher.close();

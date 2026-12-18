@@ -1,5 +1,7 @@
 # RepoSpace 设计纪要 · 2026-12-16
 
+> **2026-12-18 状态注记**：本纪要记录项目启动期的核心设计问题与验收推导。文中提到的早期四模块合成回放样例已完成验证使命并合并退役；当前实时监听服务、Turn 同步编排、蓝图对照与 Web / Android / PICO 统一多端架构及完成度，请参阅 [架构总览与模块完成度报告](architecture-and-status.md) 与 [产品说明](incremental-graph-product.md)。
+
 **开发者让 AI 改完一段代码，怎样在不切走编辑器的情况下，确认它改了哪里、影响了谁、有没有偏离原计划？**
 
 讨论以 Archify 为分析基础，重点解决两件事。一次改动只重新处理受影响的内容。同一批分析结果能持续更新多张不同用途的图。开发者可以在电脑旁用第二块屏幕看图，也可以在 PICO 中把需要对照的视图分开摆放。
@@ -14,7 +16,7 @@
 | 当前改动 | AI 刚改了哪里？ | 本轮写入 A。B 和 C 的入度变化，不能据此把两个文件也列为已修改。 |
 | 关注的功能 | 改 C 会直接影响谁？ | 选中 C，直接调用方从 B 变成 A、B。撤销后恢复为 B。 |
 
-以上是把讨论转成的验收示例。分支中的[桌面回放](../incremental-graph/history-replay/README.md)使用四个合成模块，初始图充当计划基线。真实项目还需支持独立输入设计意图，保留计划版本，避免实际代码更新时把原计划一起改掉。
+以上是把讨论转成的验收示例。早期阶段使用四个合成模块（初始图充当计划基线）完成了桌面回放验证；截至 2026-12-18，真实项目已在 [`incremental-graph/`](../incremental-graph/README.md) 中通过 `archify_publish_diagram(mode: "plan")` 与 [`blueprint-alignment.mjs`](../incremental-graph/src/lib/blueprint-alignment.mjs) 支持独立保存有版本的理想规划蓝图并自动对照代码落地偏差。
 
 ## 两条工作线
 
@@ -40,6 +42,6 @@
 
 ## 从哪里继续
 
-先看[验收清单](incremental-graph-checklist.md)的 04 和 08，再看[讨论补充任务](incremental-graph-checklist.md#讨论补充任务)。[接入说明](../incremental-graph/history-replay/README.md#入口与待接入接口)列出了当前入口和缺失的宿主接口。
+最新系统拓扑、MCP 接口与各端完成度直接查看 [架构总览与模块完成度报告](architecture-and-status.md)，任务演进对照查看 [验收清单](incremental-graph-checklist.md)。
 
 **讨论定位**　约 01:45–05:25 讨论增量、并排看图与多窗口，12:15–15:41 讨论受众和星系表达，16:20–19:25 讨论分工、模型上下文与动态多图，19:42–20:22 和 22:04–22:39 讨论上游复用与点图元风险。

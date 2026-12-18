@@ -1,0 +1,1414 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AI 对话窗口 3D · 全息多卡阵列</title>
+  <link rel="stylesheet" href="/media/tailwind.css">
+  <script src="/connection/archify-client.js"></script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #03050a;
+      font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+      color: #e2e8f0;
+      user-select: none;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      cursor: grab;
+    }
+    #canvas-container:active { cursor: grabbing; }
+
+    .cyber-panel {
+      background: rgba(5, 9, 18, 0.80);
+      backdrop-filter: blur(18px) saturate(140%);
+      -webkit-backdrop-filter: blur(18px) saturate(140%);
+      border: 1px solid rgba(0, 240, 255, 0.24);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.78);
+      clip-path: polygon(0 10px, 10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
+    }
+    .cyber-btn {
+      clip-path: polygon(0 6px, 6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%);
+      transition: all 0.16s ease;
+      cursor: pointer;
+    }
+    .cyber-btn:hover { filter: brightness(1.18); }
+    .cyber-btn:active { transform: scale(0.97); }
+
+    .custom-scroll::-webkit-scrollbar { width: 4px; }
+    .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(0, 240, 255, 0.3); }
+
+    .ui-hidden { opacity: 0; pointer-events: none; transform: translateX(16px); }
+    .ui-visible { opacity: 1; pointer-events: auto; transform: translateX(0); }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: rgba(255, 255, 255, 0.12);
+      height: 3px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 11px;
+      height: 11px;
+      background: #00f0ff;
+      box-shadow: 0 0 8px #00f0ff;
+      clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
+      cursor: pointer;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/media/three/build/three.module.js",
+        "three/addons/": "/media/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <!-- 右上角极简悬浮胶囊（默认不遮挡 3D 舞台） -->
+  <div id="top-actions" class="fixed top-3.5 right-4 z-20 flex items-center gap-1.5 transition-all duration-300 ui-visible">
+    <button id="btn-layout-arc" class="cyber-panel cyber-btn px-2.5 py-1.5 text-[11px] font-mono text-white bg-cyan-500/25 border-cyan-400/70">弧形</button>
+    <button id="btn-layout-grid" class="cyber-panel cyber-btn px-2.5 py-1.5 text-[11px] font-mono text-cyan-200 border-cyan-400/35">并排</button>
+    <button id="btn-layout-focus" class="cyber-panel cyber-btn px-2.5 py-1.5 text-[11px] font-mono text-cyan-200 border-cyan-400/35">特写</button>
+    <button id="btn-scan" class="cyber-panel cyber-btn px-2.5 py-1.5 text-[11px] font-mono text-cyan-200 border-cyan-400/35">扫描</button>
+    <button id="btn-overview" class="cyber-panel cyber-btn px-2.5 py-1.5 text-[11px] font-mono text-slate-200">全景</button>
+    <button id="btn-refresh" class="cyber-panel cyber-btn px-2.5 py-1.5 text-[11px] font-mono text-cyan-200 border-cyan-400/35" title="刷新本机 AI 窗口">刷新</button>
+    <button id="btn-toggle-panel" class="cyber-panel cyber-btn px-2.5 py-1.5 text-[11px] font-mono text-cyan-300">
+      <span id="label-toggle-panel">调参</span>
+    </button>
+    <button id="btn-pure" class="cyber-panel cyber-btn px-2.5 py-1.5 text-[11px] font-mono text-cyan-100 border-cyan-400/45">纯净</button>
+  </div>
+
+  <button id="btn-exit-pure" class="fixed bottom-4 right-4 z-20 cyber-panel cyber-btn px-3.5 py-2 text-xs font-mono text-cyan-200 transition-all duration-300 ui-hidden">
+    [ 退出纯净 ]
+  </button>
+
+  <!-- 右侧轻量调参抽屉（默认收起，绝不遮挡 3D 特效） -->
+  <aside id="control-panel" class="fixed top-14 right-4 z-10 w-[268px] flex flex-col pointer-events-none transition-all duration-300 ui-hidden">
+    <div class="cyber-panel overflow-hidden flex flex-col max-h-[calc(100vh-5rem)] pointer-events-auto">
+      <div class="px-3.5 py-2 border-b border-cyan-500/20 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="w-1.5 h-3 bg-cyan-400 shadow-[0_0_8px_#00f0ff]"></span>
+          <span class="text-[11px] font-bold tracking-widest text-white">HOLO 光学调参</span>
+        </div>
+        <span id="badge-sync" class="text-[10px] font-mono text-cyan-400/85">LIVE</span>
+      </div>
+
+      <div class="p-3 space-y-3 overflow-y-auto custom-scroll">
+        <div>
+          <div class="flex justify-between text-[10px] font-mono mb-1">
+            <span class="text-slate-400">同屏卡片数</span>
+            <span id="val-max-cards" class="text-cyan-300">4 张</span>
+          </div>
+          <input id="slider-max-cards" type="range" min="1" max="8" step="1" value="4" class="w-full" />
+        </div>
+
+        <div>
+          <label class="block text-[10px] font-mono text-slate-400 mb-1.5">霓虹主题</label>
+          <div id="theme-grid" class="grid grid-cols-2 gap-1.5"></div>
+        </div>
+
+        <div class="space-y-2">
+          <div>
+            <div class="flex justify-between text-[10px] font-mono mb-1">
+              <span class="text-slate-400">边缘辉光</span>
+              <span id="val-bloom" class="text-cyan-300">0.85</span>
+            </div>
+            <input id="slider-bloom" type="range" min="0.25" max="1.60" step="0.02" value="0.85" class="w-full" />
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <div class="flex justify-between text-[10px] font-mono mb-1">
+                <span class="text-slate-400">厚度</span>
+                <span id="val-thick" class="text-cyan-300">0.48</span>
+              </div>
+              <input id="slider-thick" type="range" min="0.24" max="0.74" step="0.02" value="0.48" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-[10px] font-mono mb-1">
+                <span class="text-slate-400">透度</span>
+                <span id="val-trans" class="text-cyan-300">78%</span>
+              </div>
+              <input id="slider-trans" type="range" min="0.40" max="0.92" step="0.01" value="0.78" class="w-full" />
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="block text-[10px] font-mono text-slate-400">快速对焦窗口</label>
+            <span id="session-count" class="text-[10px] font-mono text-cyan-300">0</span>
+          </div>
+          <div id="session-grid" class="grid grid-cols-1 gap-1"></div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { SVGLoader } from 'three/addons/loaders/SVGLoader.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+    const client = window.createArchifyWebClient
+      ? window.createArchifyWebClient()
+      : {
+          apiUrl: p => p,
+          fetchJson: async p => { const r = await fetch(p, { cache: 'no-store' }); return { ok: r.ok, data: await r.json() }; },
+          connectEvents: () => null,
+        };
+
+    const CARD_W = 11.2;
+    const CARD_H = 6.4;
+    const HOLE_X = -3.15;
+    const HOLE_Y = 0.0;
+    const HOLE_R = 1.65;
+
+    const OFFICIAL_OPENAI_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z"/></svg>`;
+
+    const THEMES = {
+      cyberCyan:      { id: 'cyberCyan',      label: '赛博青',   primary: '#00f0ff', secondary: '#ff007f', primaryHex: 0x00f0ff, secondaryHex: 0xff007f, glassTint: 0x050d16 },
+      hackerGreen:    { id: 'hackerGreen',    label: '骇客绿',   primary: '#10ff88', secondary: '#00f0ff', primaryHex: 0x10ff88, secondaryHex: 0x00f0ff, glassTint: 0x05160e },
+      electricViolet: { id: 'electricViolet', label: '电子紫',   primary: '#a855f7', secondary: '#00f0ff', primaryHex: 0xa855f7, secondaryHex: 0x00f0ff, glassTint: 0x0e071a },
+      neonMagenta:    { id: 'neonMagenta',    label: '霓虹洋红', primary: '#ff2a9d', secondary: '#00f0ff', primaryHex: 0xff2a9d, secondaryHex: 0x00f0ff, glassTint: 0x160612 },
+      pulseAmber:     { id: 'pulseAmber',     label: '脉冲琥珀', primary: '#ff9500', secondary: '#ff2a55', primaryHex: 0xff9500, secondaryHex: 0xff2a55, glassTint: 0x180d05 },
+    };
+    const THEME_KEYS = Object.keys(THEMES);
+
+    const STATUS_MAP = {
+      TURN_ACTIVE: { id: 'TURN_ACTIVE', uiLabel: '对话轮次写入中', badge: 'TURN ACTIVE', color: '#00f0ff' },
+      EXECUTING:   { id: 'EXECUTING',   uiLabel: '执行任务',       badge: 'EXECUTING',   color: '#00f0ff' },
+      COMPLETED:   { id: 'COMPLETED',   uiLabel: '已完成',         badge: 'COMPLETED',   color: '#10ff88' },
+      INTERRUPTED: { id: 'INTERRUPTED', uiLabel: '已中断',         badge: 'INTERRUPTED', color: '#ff6685' },
+      STANDBY:     { id: 'STANDBY',     uiLabel: '空闲待命',       badge: 'IDLE',        color: '#94a3b8' },
+      UNKNOWN:     { id: 'UNKNOWN',     uiLabel: '未知',           badge: 'UNKNOWN',     color: '#64748b' },
+    };
+
+    const state = {
+      themeMode: 'auto',
+      layoutMode: 'arc',
+      maxCards: 4,
+      sessions: [],
+      workspace: { branch: '', skills: [], mcpServers: [] },
+      turnStatus: null,
+      selectedSessionId: '',
+      focusedCardPinned: false,
+      slabDepth: 0.48,
+      bloomStrength: 0.85,
+      transparency: 0.78,
+      panelOpen: false,
+      pureMode: false,
+      scanPulse: 0,
+    };
+
+    function conciseSummary(raw, maxChars = 16) {
+      let s = String(raw || '待命中')
+        .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+        .replace(/<[^>]+>/g, '')
+        .replace(/[`*#_~>|]/g, '')
+        .replace(/[A-Za-z]:[\\/][^\s]+/g, m => m.split(/[\\/]/).pop() || '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (!s) s = '待命中';
+      const arr = Array.from(s);
+      return arr.length > maxChars ? arr.slice(0, maxChars - 1).join('') + '…' : s;
+    }
+
+    const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    const basename = value => String(value || '').split(/[\\/]/).filter(Boolean).pop() || '';
+    const hdrColor = (hex, intensity) => new THREE.Color(hex).multiplyScalar(intensity);
+
+    function mapSessionStatus(session) {
+      if (!session) return 'UNKNOWN';
+      if (session.turnActive) return 'TURN_ACTIVE';
+      if (session.status === 'working') return 'EXECUTING';
+      if (session.status === 'completed') return 'COMPLETED';
+      if (session.status === 'interrupted') return 'INTERRUPTED';
+      if (session.status === 'idle') return 'STANDBY';
+      return 'UNKNOWN';
+    }
+
+    function resolveCardTheme(session, index) {
+      if (state.themeMode !== 'auto' && THEMES[state.themeMode]) {
+        return THEMES[state.themeMode];
+      }
+      if (session?.turnActive) return THEMES.cyberCyan;
+      if (session?.sourceKind === 'copilot') return index % 2 === 0 ? THEMES.electricViolet : THEMES.neonMagenta;
+      if (session?.sourceKind === 'archify-turn') return THEMES.pulseAmber;
+      if (session?.status === 'working') return THEMES.cyberCyan;
+      if (session?.status === 'completed') return index % 2 === 0 ? THEMES.hackerGreen : THEMES.cyberCyan;
+      return THEMES[THEME_KEYS[index % THEME_KEYS.length]];
+    }
+
+    // =========================================================================
+    // Three.js 场景与选择性辉光合成器
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x03050a);
+    scene.fog = new THREE.FogExp2(0x03050a, 0.011);
+
+    const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.1, 220);
+    camera.position.set(0, 2.8, 28);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.0;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    container.appendChild(renderer.domElement);
+
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      state.bloomStrength,
+      0.55,
+      0.78,
+    );
+    composer.addPass(bloomPass);
+    composer.addPass(new OutputPass());
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.065;
+    controls.enablePan = true;
+    controls.minDistance = 7.5;
+    controls.maxDistance = 85.0;
+
+    const camAnim = {
+      active: false,
+      targetPos: new THREE.Vector3(0, 2.8, 28),
+      targetLook: new THREE.Vector3(0, 0, 0),
+    };
+    controls.addEventListener('start', () => { camAnim.active = false; });
+
+    scene.add(new THREE.AmbientLight(0x88aacc, 0.34));
+    const softKey = new THREE.DirectionalLight(0xcfe8ff, 0.52);
+    softKey.position.set(9, 12, 16);
+    scene.add(softKey);
+    const softRim = new THREE.DirectionalLight(0x4466aa, 0.42);
+    softRim.position.set(-10, -6, -10);
+    scene.add(softRim);
+
+    // 背景深空网格、流动霓虹光柱与星尘粒子
+    const bgGroup = new THREE.Group();
+    scene.add(bgGroup);
+
+    const cyberGrid = new THREE.GridHelper(130, 72, 0x0e3454, 0x071324);
+    cyberGrid.position.set(0, -8.5, -8);
+    cyberGrid.material.transparent = true;
+    cyberGrid.material.opacity = 0.55;
+    bgGroup.add(cyberGrid);
+
+    const pillarSpecs = [
+      { x: -16.0, z: -14.0, r: 0.32, h: 32, opacity: 0.14, color: 0x00f0ff },
+      { x: -6.5,  z: -16.5, r: 0.40, h: 32, opacity: 0.12, color: 0xa855f7 },
+      { x:  5.4,  z: -17.2, r: 0.34, h: 32, opacity: 0.12, color: 0x10ff88 },
+      { x:  15.6, z: -14.6, r: 0.32, h: 32, opacity: 0.14, color: 0xff2a9d },
+    ];
+    const neonPillars = pillarSpecs.map(p => {
+      const geo = new THREE.CylinderGeometry(p.r, p.r, p.h, 16, 1, true);
+      const mat = new THREE.MeshBasicMaterial({
+        color: p.color,
+        transparent: true,
+        opacity: p.opacity,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(p.x, 0, p.z);
+      bgGroup.add(mesh);
+      return { mesh, spec: p };
+    });
+
+    const particleCount = 220;
+    const particlePos = new Float32Array(particleCount * 3);
+    for (let i = 0; i < particleCount; i++) {
+      particlePos[i * 3] = (Math.random() - 0.5) * 64;
+      particlePos[i * 3 + 1] = (Math.random() - 0.5) * 28;
+      particlePos[i * 3 + 2] = -3 - Math.random() * 24;
+    }
+    const particleGeo = new THREE.BufferGeometry();
+    particleGeo.setAttribute('position', new THREE.BufferAttribute(particlePos, 3));
+    const particles = new THREE.Points(particleGeo, new THREE.PointsMaterial({
+      color: 0x00f0ff,
+      size: 0.08,
+      transparent: true,
+      opacity: 0.52,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }));
+    bgGroup.add(particles);
+
+    // =========================================================================
+    // 几何与全息卡片构件工厂（支持多实例复用）
+    // =========================================================================
+    const svgLoader = new SVGLoader();
+    const parsedOpenAISvg = svgLoader.parse(OFFICIAL_OPENAI_SVG);
+
+    function getCardContourPoints(inset = 0) {
+      const w = CARD_W / 2 - inset;
+      const h = CARD_H / 2 - inset;
+      const c = Math.max(0.22, 0.52 - inset * 0.45);
+      const notchDepth = inset > 0 ? 0 : 0.14;
+      if (inset > 0) {
+        return [
+          new THREE.Vector2(-w + c, -h),
+          new THREE.Vector2(w - c, -h),
+          new THREE.Vector2(w, -h + c),
+          new THREE.Vector2(w, h - c),
+          new THREE.Vector2(w - c, h),
+          new THREE.Vector2(-w + c, h),
+          new THREE.Vector2(-w, h - c),
+          new THREE.Vector2(-w, -h + c),
+        ];
+      }
+      return [
+        new THREE.Vector2(-w + c, -h),
+        new THREE.Vector2(-1.35, -h),
+        new THREE.Vector2(-1.15, -h + notchDepth),
+        new THREE.Vector2(1.15, -h + notchDepth),
+        new THREE.Vector2(1.35, -h),
+        new THREE.Vector2(w - c, -h),
+        new THREE.Vector2(w, -h + c),
+        new THREE.Vector2(w, h - c),
+        new THREE.Vector2(w - c, h),
+        new THREE.Vector2(1.35, h),
+        new THREE.Vector2(1.15, h - notchDepth),
+        new THREE.Vector2(-1.15, h - notchDepth),
+        new THREE.Vector2(-1.35, h),
+        new THREE.Vector2(-w + c, h),
+        new THREE.Vector2(-w, h - c),
+        new THREE.Vector2(-w, -h + c),
+      ];
+    }
+
+    function getOctagonHolePoints(cx, cy, r) {
+      const pts = [];
+      for (let i = 0; i < 8; i++) {
+        const a = (Math.PI / 8) - (i / 8) * Math.PI * 2;
+        pts.push(new THREE.Vector2(cx + Math.cos(a) * r, cy + Math.sin(a) * r));
+      }
+      return pts;
+    }
+
+    function buildCardShape() {
+      const outer = getCardContourPoints(0);
+      const shape = new THREE.Shape(outer);
+      const holePts = getOctagonHolePoints(HOLE_X, HOLE_Y, HOLE_R);
+      shape.holes.push(new THREE.Path(holePts));
+      return { shape, outer, holePts };
+    }
+
+    function createBeamSegment(p1, p2, radius, mat) {
+      const dir = new THREE.Vector3().subVectors(p2, p1);
+      const len = dir.length();
+      const geo = new THREE.CylinderGeometry(radius, radius, len, 8, 1, false);
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.copy(p1).add(p2).multiplyScalar(0.5);
+      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+      return mesh;
+    }
+
+    function createDualGlowLoop(points2D, zPos, coreR, haloR, coreMat, haloMat) {
+      const grp = new THREE.Group();
+      const n = points2D.length;
+      const jointCoreGeo = new THREE.SphereGeometry(coreR * 1.05, 8, 8);
+      const jointHaloGeo = new THREE.SphereGeometry(haloR * 1.05, 8, 8);
+      for (let i = 0; i < n; i++) {
+        const a = points2D[i];
+        const b = points2D[(i + 1) % n];
+        const p1 = new THREE.Vector3(a.x, a.y, zPos);
+        const p2 = new THREE.Vector3(b.x, b.y, zPos);
+        grp.add(createBeamSegment(p1, p2, coreR, coreMat));
+        grp.add(createBeamSegment(p1, p2, haloR, haloMat));
+        const jc = new THREE.Mesh(jointCoreGeo, coreMat);
+        jc.position.copy(p1);
+        grp.add(jc);
+        const jh = new THREE.Mesh(jointHaloGeo, haloMat);
+        jh.position.copy(p1);
+        grp.add(jh);
+      }
+      return grp;
+    }
+
+    function createExtrudedEmblem(cardDepth) {
+      const group = new THREE.Group();
+      const whiteFaceMat = new THREE.MeshBasicMaterial({ color: hdrColor(0xffffff, 1.55), toneMapped: false });
+      const blackSideMat = new THREE.MeshStandardMaterial({ color: 0x07080c, roughness: 0.55, metalness: 0.35 });
+      const whiteEdgeMat = new THREE.LineBasicMaterial({ color: hdrColor(0xffffff, 1.3), transparent: true, opacity: 0.85, toneMapped: false });
+
+      const logoHolder = new THREE.Group();
+      const targetExtrude = Math.max(0.18, cardDepth * 0.65);
+
+      parsedOpenAISvg.paths.forEach(svgPath => {
+        const shapes = SVGLoader.createShapes(svgPath);
+        shapes.forEach(s => {
+          const geo = new THREE.ExtrudeGeometry(s, {
+            depth: 2.2,
+            bevelEnabled: true,
+            bevelSegments: 1,
+            steps: 1,
+            bevelSize: 0.12,
+            bevelThickness: 0.12,
+            curveSegments: 18,
+          });
+          logoHolder.add(new THREE.Mesh(geo, [whiteFaceMat, blackSideMat]));
+          logoHolder.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 22), whiteEdgeMat));
+        });
+      });
+
+      const box = new THREE.Box3().setFromObject(logoHolder);
+      const center = box.getCenter(new THREE.Vector3());
+      const size = box.getSize(new THREE.Vector3());
+      const xyScale = 2.55 / Math.max(size.x, size.y);
+      const zScale = targetExtrude / Math.max(0.01, size.z);
+
+      logoHolder.position.set(-center.x * xyScale, center.y * xyScale, -center.z * zScale);
+      logoHolder.scale.set(xyScale, -xyScale, zScale);
+      group.add(logoHolder);
+
+      const pinMat = new THREE.MeshStandardMaterial({ color: 0x11141c, roughness: 0.52, metalness: 0.6 });
+      const pinGeo = new THREE.CylinderGeometry(0.025, 0.025, 0.42, 8);
+      for (let i = 0; i < 4; i++) {
+        const a = (Math.PI / 4) + (i * Math.PI / 2);
+        const pin = new THREE.Mesh(pinGeo, pinMat);
+        const dist = HOLE_R - 0.18;
+        pin.position.set(Math.cos(a) * dist, Math.sin(a) * dist, 0);
+        pin.rotation.z = a - Math.PI / 2;
+        group.add(pin);
+      }
+      return group;
+    }
+
+    function drawChamferRect(ctx, x, y, w, h, c) {
+      ctx.beginPath();
+      ctx.moveTo(x + c, y);
+      ctx.lineTo(x + w, y);
+      ctx.lineTo(x + w, y + h - c);
+      ctx.lineTo(x + w - c, y + h);
+      ctx.lineTo(x, y + h);
+      ctx.lineTo(x, y + c);
+      ctx.closePath();
+    }
+
+    function glowText(ctx, text, x, y, fill, glow, blur = 14, maxW = undefined) {
+      ctx.save();
+      ctx.fillStyle = fill;
+      ctx.shadowColor = glow;
+      ctx.shadowBlur = blur;
+      if (maxW) ctx.fillText(text, x, y, maxW);
+      else ctx.fillText(text, x, y);
+      ctx.restore();
+    }
+
+    function disposeGroup(group) {
+      if (!group) return;
+      group.traverse(obj => {
+        if (obj.geometry) obj.geometry.dispose();
+        if (obj.material) {
+          if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
+          else obj.material.dispose();
+        }
+      });
+    }
+
+    // =========================================================================
+    // HoloCardUnit：单张 3D 全息 AI 对话窗口卡片实例（支持场景内多张并存）
+    // =========================================================================
+    class HoloCardUnit {
+      constructor(index) {
+        this.index = index;
+        this.session = null;
+        this.theme = THEMES.cyberCyan;
+        this.isSelected = false;
+
+        this.root = new THREE.Group();
+        this.targetPos = new THREE.Vector3();
+        this.targetRotY = 0;
+        this.targetScale = 1;
+
+        this.hudCanvas = document.createElement('canvas');
+        this.hudCanvas.width = 2048;
+        this.hudCanvas.height = 1170;
+        this.hudCtx = this.hudCanvas.getContext('2d');
+        this.hudTexture = new THREE.CanvasTexture(this.hudCanvas);
+        this.hudTexture.colorSpace = THREE.SRGBColorSpace;
+        this.hudTexture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+
+        this.monolithGroup = null;
+        this.emblemGroup = null;
+        this.glassMaterial = null;
+        this.holoUniforms = null;
+        this.hitMesh = null;
+        this.primaryCoreMats = [];
+        this.primaryHaloMats = [];
+        this.secondaryCoreMats = [];
+        this.secondaryHaloMats = [];
+
+        this.rebuildGeometry();
+      }
+
+      rebuildGeometry() {
+        if (this.monolithGroup) {
+          this.root.remove(this.monolithGroup);
+          disposeGroup(this.monolithGroup);
+        }
+        this.monolithGroup = new THREE.Group();
+        this.primaryCoreMats = [];
+        this.primaryHaloMats = [];
+        this.secondaryCoreMats = [];
+        this.secondaryHaloMats = [];
+
+        const t = this.theme;
+        const depth = state.slabDepth;
+        const bevel = 0.055;
+        const coreDepth = Math.max(0.08, depth - bevel * 2);
+        const halfZ = depth / 2;
+        const { shape, outer, holePts } = buildCardShape();
+
+        // 透明光学玻璃板
+        const slabGeo = new THREE.ExtrudeGeometry(shape, {
+          depth: coreDepth,
+          bevelEnabled: true,
+          bevelSegments: 1,
+          steps: 1,
+          bevelSize: bevel,
+          bevelThickness: bevel,
+          curveSegments: 10,
+        });
+        slabGeo.translate(0, 0, -coreDepth / 2);
+        this.glassMaterial = new THREE.MeshPhysicalMaterial({
+          color: t.glassTint,
+          transparent: true,
+          opacity: Math.max(0.09, 1.0 - state.transparency * 0.85),
+          roughness: 0.18,
+          metalness: 0.04,
+          reflectivity: 0.12,
+          ior: 1.2,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        });
+        const slabMesh = new THREE.Mesh(slabGeo, this.glassMaterial);
+        this.monolithGroup.add(slabMesh);
+
+        // 用于射线拾取点击对焦的透明平面
+        this.hitMesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(CARD_W, CARD_H),
+          new THREE.MeshBasicMaterial({ visible: false }),
+        );
+        this.hitMesh.userData.cardUnit = this;
+        this.monolithGroup.add(this.hitMesh);
+
+        // 双层 HDR 发光线框笼
+        const pCoreMat = new THREE.MeshBasicMaterial({ color: hdrColor(t.primaryHex, this.isSelected ? 2.9 : 2.3), toneMapped: false });
+        const pHaloMat = new THREE.MeshBasicMaterial({ color: t.primaryHex, transparent: true, opacity: this.isSelected ? 0.34 : 0.24, blending: THREE.AdditiveBlending, depthWrite: false });
+        const sCoreMat = new THREE.MeshBasicMaterial({ color: hdrColor(t.secondaryHex, 2.1), toneMapped: false });
+        const sHaloMat = new THREE.MeshBasicMaterial({ color: t.secondaryHex, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false });
+        this.primaryCoreMats.push(pCoreMat);
+        this.primaryHaloMats.push(pHaloMat);
+        this.secondaryCoreMats.push(sCoreMat);
+        this.secondaryHaloMats.push(sHaloMat);
+
+        const frontZ = halfZ + 0.014;
+        const backZ = -(halfZ + 0.014);
+        this.monolithGroup.add(createDualGlowLoop(outer, frontZ, 0.026, 0.068, pCoreMat, pHaloMat));
+        this.monolithGroup.add(createDualGlowLoop(outer, backZ, 0.022, 0.058, sCoreMat, sHaloMat));
+        outer.forEach(pt => {
+          const pFront = new THREE.Vector3(pt.x, pt.y, frontZ);
+          const pBack = new THREE.Vector3(pt.x, pt.y, backZ);
+          this.monolithGroup.add(createBeamSegment(pFront, pBack, 0.020, pCoreMat));
+          this.monolithGroup.add(createBeamSegment(pFront, pBack, 0.050, pHaloMat));
+        });
+
+        // 内部线框与微网格
+        const innerContour = getCardContourPoints(0.24);
+        const innerPts3D = innerContour.map(p => new THREE.Vector3(p.x, p.y, 0));
+        innerPts3D.push(innerPts3D[0].clone());
+        const innerLoopMat = new THREE.LineBasicMaterial({ color: hdrColor(t.primaryHex, 1.3), transparent: true, opacity: 0.5, toneMapped: false });
+        this.primaryCoreMats.push(innerLoopMat);
+        this.monolithGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(innerPts3D), innerLoopMat));
+
+        const gridPts = [];
+        const gx0 = -0.65, gx1 = 5.05, gy0 = -2.65, gy1 = 2.65;
+        for (let x = gx0; x <= gx1; x += 0.57) gridPts.push(x, gy0, -0.10, x, gy1, -0.10);
+        for (let y = gy0; y <= gy1; y += 0.53) gridPts.push(gx0, y, -0.10, gx1, y, -0.10);
+        const deepGridMat = new THREE.LineBasicMaterial({ color: t.primaryHex, transparent: true, opacity: 0.15 });
+        this.primaryHaloMats.push(deepGridMat);
+        const deepGridGeo = new THREE.BufferGeometry();
+        deepGridGeo.setAttribute('position', new THREE.Float32BufferAttribute(gridPts, 3));
+        this.monolithGroup.add(new THREE.LineSegments(deepGridGeo, deepGridMat));
+
+        // 左侧八边形镂空黑曜石套环与 3D 徽标
+        const collarOuter = new THREE.Shape(getOctagonHolePoints(HOLE_X, HOLE_Y, HOLE_R + 0.08).reverse());
+        collarOuter.holes.push(new THREE.Path(getOctagonHolePoints(HOLE_X, HOLE_Y, HOLE_R - 0.01)));
+        const collarGeo = new THREE.ExtrudeGeometry(collarOuter, {
+          depth: depth + 0.03,
+          bevelEnabled: true,
+          bevelSegments: 1,
+          bevelSize: 0.015,
+          bevelThickness: 0.015,
+        });
+        collarGeo.translate(0, 0, -(depth + 0.03) / 2);
+        this.monolithGroup.add(new THREE.Mesh(collarGeo, new THREE.MeshStandardMaterial({ color: 0x0a0d14, roughness: 0.52, metalness: 0.55 })));
+
+        const whiteCoreMat = new THREE.MeshBasicMaterial({ color: hdrColor(0xffffff, 1.85), toneMapped: false });
+        const whiteHaloMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.24, blending: THREE.AdditiveBlending, depthWrite: false });
+        this.monolithGroup.add(createDualGlowLoop(holePts, halfZ + 0.022, 0.018, 0.046, whiteCoreMat, whiteHaloMat));
+        this.monolithGroup.add(createDualGlowLoop(holePts, -(halfZ + 0.022), 0.018, 0.046, whiteCoreMat, whiteHaloMat));
+
+        this.emblemGroup = createExtrudedEmblem(depth);
+        this.emblemGroup.position.set(HOLE_X, HOLE_Y, 0);
+        this.monolithGroup.add(this.emblemGroup);
+
+        // HUD 信息平面
+        const hudPlane = new THREE.Mesh(
+          new THREE.PlaneGeometry(10.6, 6.06),
+          new THREE.MeshBasicMaterial({ map: this.hudTexture, transparent: true, depthWrite: false }),
+        );
+        hudPlane.position.set(0, 0, halfZ + 0.07);
+        this.monolithGroup.add(hudPlane);
+
+        // 前景战术角标
+        const accentZ = halfZ + 0.18;
+        [
+          [new THREE.Vector3(4.55, 2.55, accentZ), new THREE.Vector3(5.05, 2.55, accentZ)],
+          [new THREE.Vector3(5.05, 2.55, accentZ), new THREE.Vector3(5.05, 2.05, accentZ)],
+          [new THREE.Vector3(4.55, -2.55, accentZ), new THREE.Vector3(5.05, -2.55, accentZ)],
+          [new THREE.Vector3(5.05, -2.55, accentZ), new THREE.Vector3(5.05, -2.05, accentZ)],
+          [new THREE.Vector3(-4.95, 2.55, accentZ), new THREE.Vector3(-4.55, 2.55, accentZ)],
+          [new THREE.Vector3(-4.95, -2.55, accentZ), new THREE.Vector3(-4.55, -2.55, accentZ)],
+        ].forEach(([a, b]) => this.monolithGroup.add(createBeamSegment(a, b, 0.016, pCoreMat)));
+
+        // Fresnel 全息扫描层
+        this.holoUniforms = {
+          uTime: { value: 0 },
+          uScanPos: { value: -10.0 },
+          uColorA: { value: new THREE.Color(t.primaryHex) },
+          uColorB: { value: new THREE.Color(t.secondaryHex) },
+        };
+        const holoMesh = new THREE.Mesh(
+          new THREE.ShapeGeometry(shape, 10),
+          new THREE.ShaderMaterial({
+            uniforms: this.holoUniforms,
+            transparent: true,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending,
+            vertexShader: `
+              varying vec3 vWorldPos;
+              varying vec3 vLocalPos;
+              varying vec3 vNormalW;
+              void main() {
+                vLocalPos = position;
+                vec4 wp = modelMatrix * vec4(position, 1.0);
+                vWorldPos = wp.xyz;
+                vNormalW = normalize(mat3(modelMatrix) * normal);
+                gl_Position = projectionMatrix * viewMatrix * wp;
+              }
+            `,
+            fragmentShader: `
+              uniform float uTime;
+              uniform float uScanPos;
+              uniform vec3 uColorA;
+              uniform vec3 uColorB;
+              varying vec3 vWorldPos;
+              varying vec3 vLocalPos;
+              varying vec3 vNormalW;
+              void main() {
+                vec3 viewDir = normalize(cameraPosition - vWorldPos);
+                float ndotv = abs(dot(normalize(vNormalW), viewDir));
+                float fresnel = pow(1.0 - ndotv, 3.0);
+                float autoSweep = exp(-pow(mod(vLocalPos.x * 0.14 - uTime * 0.24, 3.2) - 1.6, 2.0) * 24.0) * 0.12;
+                float manualScan = exp(-pow(vLocalPos.x - uScanPos, 2.0) * 3.2) * 0.65;
+                vec3 col = mix(uColorA, uColorB, 0.5 + 0.5 * sin(vLocalPos.x * 0.22 + uTime * 0.4));
+                vec3 finalCol = mix(col, vec3(1.0), clamp(manualScan * 0.8, 0.0, 0.7));
+                float alpha = fresnel * 0.22 + autoSweep + manualScan;
+                gl_FragColor = vec4(finalCol, clamp(alpha, 0.0, 0.72));
+              }
+            `,
+          }),
+        );
+        holoMesh.position.z = halfZ + 0.018;
+        this.monolithGroup.add(holoMesh);
+
+        this.root.add(this.monolithGroup);
+      }
+
+      applyStyleAndData(session, index, isSelected) {
+        this.session = session;
+        this.index = index;
+        this.isSelected = isSelected;
+        const nextTheme = resolveCardTheme(session, index);
+        this.theme = nextTheme;
+
+        if (this.glassMaterial) {
+          this.glassMaterial.color.setHex(nextTheme.glassTint);
+          this.glassMaterial.opacity = Math.max(0.09, 1.0 - state.transparency * 0.85);
+        }
+        if (this.holoUniforms) {
+          this.holoUniforms.uColorA.value.setHex(nextTheme.primaryHex);
+          this.holoUniforms.uColorB.value.setHex(nextTheme.secondaryHex);
+        }
+        const coreBoost = isSelected ? 2.95 : 2.25;
+        this.primaryCoreMats.forEach(m => {
+          if (m.toneMapped === false) m.color.copy(hdrColor(nextTheme.primaryHex, coreBoost));
+          else m.color.setHex(nextTheme.primaryHex);
+        });
+        this.primaryHaloMats.forEach(m => {
+          m.color.setHex(nextTheme.primaryHex);
+          if (typeof m.opacity === 'number' && m.opacity > 0.2) m.opacity = isSelected ? 0.36 : 0.23;
+        });
+        this.secondaryCoreMats.forEach(m => m.color.copy(hdrColor(nextTheme.secondaryHex, 2.1)));
+        this.secondaryHaloMats.forEach(m => m.color.setHex(nextTheme.secondaryHex));
+
+        this.drawHUD(0);
+      }
+
+      drawHUD(elapsed = 0) {
+        const ctx = this.hudCtx;
+        const W = 2048, H = 1170;
+        const t = this.theme;
+        const session = this.session;
+        const statusKey = mapSessionStatus(session);
+        const st = STATUS_MAP[statusKey] || STATUS_MAP.UNKNOWN;
+
+        ctx.clearRect(0, 0, W, H);
+        const rx = 890;
+        const rw = 1010;
+
+        // 1) 顶部极简大标题 + 状态胶囊（完全对齐原版 3d_ai.html 留白比例）
+        const rawModel = session?.model && session.model !== 'Unknown model' ? session.model : (session?.provider || 'CODEX');
+        const modelTitle = rawModel.length > 15 ? rawModel.slice(0, 14) + '…' : rawModel;
+        ctx.font = '700 104px "Segoe UI", "Microsoft YaHei", sans-serif';
+        glowText(ctx, modelTitle, rx, 224, '#ffffff', t.primary, 24, 650);
+
+        const pillW = 304, pillH = 70, pillX = rx + rw - pillW, pillY = 144;
+        drawChamferRect(ctx, pillX, pillY, pillW, pillH, 16);
+        ctx.fillStyle = 'rgba(4, 10, 20, 0.58)';
+        ctx.fill();
+        ctx.save();
+        ctx.strokeStyle = st.color;
+        ctx.shadowColor = st.color;
+        ctx.shadowBlur = 18;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.restore();
+
+        const pulse = 0.6 + 0.4 * Math.sin(elapsed * 4.2 + this.index);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(pillX + 36, pillY + 35, 9.5, 0, Math.PI * 2);
+        ctx.fillStyle = st.color;
+        ctx.shadowColor = st.color;
+        ctx.shadowBlur = 20 * pulse;
+        ctx.fill();
+        ctx.restore();
+
+        ctx.font = '700 30px "JetBrains Mono", "Consolas", monospace';
+        glowText(ctx, st.badge, pillX + 64, pillY + 46, '#ffffff', st.color, 12, pillW - 76);
+
+        // 细霓虹分割线
+        ctx.save();
+        ctx.strokeStyle = t.primary;
+        ctx.shadowColor = t.primary;
+        ctx.shadowBlur = 12;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(rx, 268);
+        ctx.lineTo(rx + rw, 268);
+        ctx.stroke();
+        ctx.restore();
+
+        // 2) 中部：单行极简大字动态 + 一行清爽副标（留足玻璃通透空间）
+        ctx.font = '700 26px "JetBrains Mono", "Consolas", monospace';
+        glowText(ctx, session?.turnActive ? `ACTIVE TURN · ${session.bufferedFileCount || 0} FILES` : 'RECENT TASK', rx, 340, t.primary, t.primary, 10);
+
+        ctx.font = '700 60px "Microsoft YaHei", "Segoe UI", sans-serif';
+        glowText(ctx, conciseSummary(session?.summary, 16), rx, 440, '#ffffff', t.primary, 16, rw);
+
+        const proj = basename(session?.cwd) || basename(state.workspace?.projectRoot) || 'RepoSpace';
+        const updated = session?.updatedAt ? new Date(session.updatedAt) : null;
+        const timeLabel = updated && !Number.isNaN(updated.getTime())
+          ? updated.toLocaleTimeString('zh-CN', { hour12: false })
+          : 'LIVE';
+        ctx.font = '500 26px "JetBrains Mono", "Consolas", monospace';
+        glowText(ctx, `${proj}   ·   ${timeLabel}`, rx, 514, 'rgba(203,213,225,0.82)', t.primary, 6, rw);
+
+        // 3) SKILL & MCP 两行干净的霓虹线框药丸（最多各 2 枚，绝不拥挤）
+        const skY = 646;
+        ctx.font = '700 28px "JetBrains Mono", "Consolas", monospace';
+        glowText(ctx, 'SKILL', rx, skY + 44, t.primary, t.primary, 10);
+        const cardSkills = (session?.skills?.length ? session.skills : (state.workspace.skills || []).map(s => s.name)).slice(0, 2);
+        let sx = rx + 136;
+        (cardSkills.length ? cardSkills : ['archify']).forEach(skName => {
+          const label = String(skName).slice(0, 18);
+          ctx.font = '700 30px "Segoe UI", sans-serif';
+          const tw = ctx.measureText(label).width;
+          const pw = tw + 56, ph = 66;
+          if (sx + pw > rx + rw) return;
+          drawChamferRect(ctx, sx, skY, pw, ph, 14);
+          ctx.fillStyle = 'rgba(6, 16, 28, 0.52)';
+          ctx.fill();
+          ctx.save();
+          ctx.strokeStyle = t.primary;
+          ctx.shadowColor = t.primary;
+          ctx.shadowBlur = 14;
+          ctx.lineWidth = 2.6;
+          ctx.stroke();
+          ctx.restore();
+          glowText(ctx, label, sx + 28, skY + 45, '#ffffff', t.primary, 10);
+          sx += pw + 22;
+        });
+
+        const mcpY = 758;
+        ctx.font = '700 28px "JetBrains Mono", "Consolas", monospace';
+        glowText(ctx, 'MCP', rx, mcpY + 44, t.secondary, t.secondary, 10);
+        const uniqMcp = [...new Set([...(session?.mcpServers || []), ...(session?.tools || [])].filter(Boolean))].slice(0, 2);
+        let mx = rx + 136;
+        (uniqMcp.length ? uniqMcp : ['archify-live']).forEach(mName => {
+          const label = String(mName).slice(0, 18);
+          ctx.font = '600 29px "JetBrains Mono", "Consolas", monospace';
+          const tw = ctx.measureText(label).width;
+          const pw = tw + 74, ph = 66;
+          if (mx + pw > rx + rw) return;
+          drawChamferRect(ctx, mx, mcpY, pw, ph, 14);
+          ctx.fillStyle = 'rgba(6, 18, 26, 0.52)';
+          ctx.fill();
+          ctx.save();
+          ctx.strokeStyle = '#10ff88';
+          ctx.shadowColor = '#10ff88';
+          ctx.shadowBlur = 12;
+          ctx.lineWidth = 2.4;
+          ctx.stroke();
+          ctx.restore();
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(mx + 26, mcpY + 33, 7, 0, Math.PI * 2);
+          ctx.fillStyle = '#10ff88';
+          ctx.shadowColor = '#10ff88';
+          ctx.shadowBlur = 14;
+          ctx.fill();
+          ctx.restore();
+          glowText(ctx, label, mx + 48, mcpY + 44, '#f0fdfa', '#10ff88', 8);
+          mx += pw + 22;
+        });
+
+        // 4) 底部 CTX 分段霓虹能量条
+        const ctxY = 934;
+        ctx.font = '700 30px "JetBrains Mono", "Consolas", monospace';
+        glowText(ctx, 'CTX', rx, ctxY + 26, 'rgba(226,232,240,0.9)', t.primary, 10);
+
+        const cStats = session?.context || {};
+        const used = Number(cStats.used) || 0;
+        const max = Number(cStats.max) || 0;
+        const pct = max > 0 ? Math.min(100, Math.round((used / max) * 100)) : 0;
+
+        const segX = rx + 106, segWTotal = rw - 248;
+        const segCount = 24;
+        const segW = (segWTotal - (segCount - 1) * 8) / segCount;
+        const activeSegs = Math.round((pct / 100) * segCount);
+        for (let i = 0; i < segCount; i++) {
+          const bx = segX + i * (segW + 8);
+          if (i < activeSegs) {
+            const isWarn = i / segCount > 0.78;
+            ctx.save();
+            ctx.fillStyle = isWarn ? t.secondary : t.primary;
+            ctx.shadowColor = isWarn ? t.secondary : t.primary;
+            ctx.shadowBlur = 12;
+            ctx.fillRect(bx, ctxY + 4, segW, 24);
+            ctx.restore();
+          } else {
+            ctx.fillStyle = 'rgba(255,255,255,0.09)';
+            ctx.fillRect(bx, ctxY + 4, segW, 24);
+          }
+        }
+
+        ctx.textAlign = 'right';
+        ctx.font = '700 44px "JetBrains Mono", "Consolas", monospace';
+        glowText(ctx, `${pct}%`, rx + rw, ctxY + 30, '#ffffff', t.primary, 12);
+        ctx.textAlign = 'left';
+
+        this.hudTexture.needsUpdate = true;
+      }
+
+      dispose() {
+        disposeGroup(this.root);
+        this.hudTexture.dispose();
+      }
+    }
+
+    // =========================================================================
+    // 多卡片阵列管理与空间排布（弧形环绕 / 矩阵墙 / 单卡特写）
+    // =========================================================================
+    const deckGroup = new THREE.Group();
+    scene.add(deckGroup);
+    const cardUnits = [];
+
+    function visibleSessions() {
+      const list = state.sessions.slice(0, state.maxCards);
+      if (list.length > 0) return list;
+      return [{
+        id: 'placeholder-waiting',
+        provider: 'Archify AI Monitor',
+        model: '等待 AI 对话窗口',
+        status: 'idle',
+        summary: '未扫描到近期本机 Codex / Copilot 会话，开启对话或触发 MCP 轮次后自动生成卡片',
+        cwd: state.workspace?.projectRoot || '',
+        updatedAt: new Date().toISOString(),
+        context: { used: 0, max: 256000 },
+        tools: [],
+        skills: ['archify'],
+        mcpServers: ['archify-code-graphs'],
+        recentFiles: [],
+      }];
+    }
+
+    function computeOverviewCamera(count) {
+      if (state.layoutMode === 'focus' || count <= 1) {
+        return { pos: new THREE.Vector3(4.2, 1.9, 13.8), look: new THREE.Vector3(0, 0, 0) };
+      }
+      if (state.layoutMode === 'grid') {
+        const cols = count <= 2 ? 2 : count <= 4 ? 2 : 3;
+        const rows = Math.ceil(count / cols);
+        const z = count === 2 ? 21 : (cols === 2 && rows === 2) ? 23.5 : Math.max(25, cols * 10.2 + rows * 4.2);
+        return { pos: new THREE.Vector3(0, 1.4, z), look: new THREE.Vector3(0, 0, 0) };
+      }
+      // 舒展近景弧形多卡镜头，突出 3D 玻璃厚度与发光线框
+      const z = count === 2 ? 20.5 : count === 3 ? 25.5 : count === 4 ? 24.5 : count <= 6 ? 31 : 36;
+      return { pos: new THREE.Vector3(0, 2.2, z), look: new THREE.Vector3(0, 0, -1.2) };
+    }
+
+    function flyToOverview() {
+      state.focusedCardPinned = false;
+      const list = visibleSessions();
+      const { pos, look } = computeOverviewCamera(list.length);
+      camAnim.targetPos.copy(pos);
+      camAnim.targetLook.copy(look);
+      camAnim.active = true;
+    }
+
+    function flyToCard(unit) {
+      if (!unit) return;
+      state.selectedSessionId = unit.session?.id || '';
+      state.focusedCardPinned = true;
+      syncDeckCards(false);
+      renderUI();
+
+      const normal = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), unit.targetRotY);
+      const right = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), unit.targetRotY);
+      const camPos = unit.targetPos.clone()
+        .addScaledVector(normal, 13.4)
+        .addScaledVector(right, 1.8)
+        .add(new THREE.Vector3(0, 1.1, 0));
+      camAnim.targetPos.copy(camPos);
+      camAnim.targetLook.copy(unit.targetPos);
+      camAnim.active = true;
+    }
+
+    function layoutCards(units) {
+      const n = units.length;
+      if (state.layoutMode === 'focus') {
+        const selectedIdx = Math.max(0, units.findIndex(u => u.session?.id === state.selectedSessionId));
+        units.forEach((u, i) => {
+          if (i === selectedIdx) {
+            u.targetPos.set(0, 0, 0);
+            u.targetRotY = 0;
+            u.targetScale = 1.0;
+          } else {
+            const offset = i < selectedIdx ? (i - selectedIdx) : (i - selectedIdx);
+            u.targetPos.set(offset * 9.5, -2.4, -11.5 - Math.abs(offset) * 2.2);
+            u.targetRotY = -offset * 0.22;
+            u.targetScale = 0.62;
+          }
+        });
+        return;
+      }
+
+      if (state.layoutMode === 'grid' || n <= 1) {
+        const cols = n === 1 ? 1 : n <= 4 ? 2 : 3;
+        const rows = Math.ceil(n / cols);
+        const gapX = 12.8;
+        const gapY = 7.7;
+        units.forEach((u, i) => {
+          const col = i % cols;
+          const row = Math.floor(i / cols);
+          const rowCols = row === rows - 1 ? (n - row * cols) : cols;
+          const x = (col - (rowCols - 1) / 2) * gapX;
+          const y = ((rows - 1) / 2 - row) * gapY;
+          u.targetPos.set(x, y, 0);
+          u.targetRotY = 0;
+          u.targetScale = 1.0;
+        });
+        return;
+      }
+
+      // 默认：赛博弧形环绕多卡阵列（3 张及以下单排弧形，4 张及以上双层大尺寸弧形，保持每张卡硕大清晰）
+      const maxPerRow = n <= 3 ? n : Math.ceil(n / 2);
+      const rows = Math.ceil(n / maxPerRow);
+      units.forEach((u, i) => {
+        const row = Math.floor(i / maxPerRow);
+        const col = i % maxPerRow;
+        const colsInRow = row === rows - 1 ? (n - row * maxPerRow) : maxPerRow;
+        const t = colsInRow === 1 ? 0 : (col - (colsInRow - 1) / 2);
+        const stepAngle = colsInRow <= 2 ? 0.50 : colsInRow === 3 ? 0.44 : 0.36;
+        const radius = colsInRow <= 2 ? 13.8 : 17.5;
+        const x = Math.sin(angleFrom(t, stepAngle)) * radius;
+        const z = (Math.cos(angleFrom(t, stepAngle)) - 1) * radius;
+        const y = rows === 1 ? 0 : ((rows - 1) / 2 - row) * 7.5;
+        u.targetPos.set(x, y, z);
+        u.targetRotY = -angleFrom(t, stepAngle) * 0.85;
+        u.targetScale = 1.0;
+      });
+    }
+
+    function angleFrom(t, step) {
+      return t * step;
+    }
+
+    let initializedCamera = false;
+    function syncDeckCards(rebuildGeom = false) {
+      const list = visibleSessions();
+      if (!state.selectedSessionId || !list.some(s => s.id === state.selectedSessionId)) {
+        state.selectedSessionId = list[0]?.id || '';
+      }
+
+      while (cardUnits.length > list.length) {
+        const removed = cardUnits.pop();
+        deckGroup.remove(removed.root);
+        removed.dispose();
+      }
+      while (cardUnits.length < list.length) {
+        const idx = cardUnits.length;
+        const unit = new HoloCardUnit(idx);
+        unit.root.position.set(0, -3, -8);
+        deckGroup.add(unit.root);
+        cardUnits.push(unit);
+      }
+
+      cardUnits.forEach((unit, idx) => {
+        if (rebuildGeom) unit.rebuildGeometry();
+        const session = list[idx];
+        unit.applyStyleAndData(session, idx, session.id === state.selectedSessionId);
+      });
+
+      layoutCards(cardUnits);
+      if (!initializedCamera) {
+        initializedCamera = true;
+        cardUnits.forEach(u => {
+          u.root.position.copy(u.targetPos);
+          u.root.rotation.y = u.targetRotY;
+        });
+        const { pos, look } = computeOverviewCamera(cardUnits.length);
+        camera.position.copy(pos);
+        controls.target.copy(look);
+        controls.update();
+      }
+    }
+
+    // =========================================================================
+    // 3D 射线拾取：点击任意卡片对焦，双击空白回全景
+    // =========================================================================
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let pointerDownPos = { x: 0, y: 0 };
+
+    renderer.domElement.addEventListener('pointerdown', e => {
+      pointerDownPos = { x: e.clientX, y: e.clientY };
+    });
+    renderer.domElement.addEventListener('pointerup', e => {
+      const moved = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+      if (moved > 6) return;
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hitTargets = cardUnits.map(u => u.hitMesh).filter(Boolean);
+      const hits = raycaster.intersectObjects(hitTargets, false);
+      if (hits.length > 0 && hits[0].object?.userData?.cardUnit) {
+        flyToCard(hits[0].object.userData.cardUnit);
+      }
+    });
+    renderer.domElement.addEventListener('dblclick', e => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(cardUnits.map(u => u.hitMesh).filter(Boolean), false);
+      if (!hits.length) flyToOverview();
+    });
+
+    // =========================================================================
+    // 右侧控制台 UI 与实时数据拉取 / SSE 订阅
+    // =========================================================================
+    function setLayoutMode(mode) {
+      state.layoutMode = mode;
+      const activeCls = 'text-white bg-cyan-500/25 border-cyan-400/70';
+      const idleCls = 'text-cyan-200 border-cyan-400/35';
+      [
+        ['arc', 'btn-layout-arc'],
+        ['grid', 'btn-layout-grid'],
+        ['focus', 'btn-layout-focus'],
+      ].forEach(([m, btnId]) => {
+        const el = document.getElementById(btnId);
+        el.className = `cyber-panel cyber-btn px-2.5 py-1.5 text-[11px] font-mono ${m === mode ? activeCls : idleCls}`;
+      });
+      layoutCards(cardUnits);
+      flyToOverview();
+    }
+
+    function renderUI() {
+      const activeCls = 'bg-cyan-500/20 border-cyan-400 text-white';
+      const idleCls = 'bg-white/5 border-white/10 text-slate-400 hover:text-white';
+      const realCount = state.sessions.length;
+
+      document.getElementById('session-count').textContent = `${Math.min(realCount || 1, state.maxCards)}/${realCount || 1}`;
+      const sessionGrid = document.getElementById('session-grid');
+      sessionGrid.innerHTML = state.sessions.slice(0, 8).map((session, idx) => {
+        const st = STATUS_MAP[mapSessionStatus(session)] || STATUS_MAP.UNKNOWN;
+        return `<button data-session-id="${escapeHtml(session.id)}" class="cyber-btn w-full px-2 py-1.5 text-left text-[11px] font-mono border flex items-center justify-between gap-2 ${state.selectedSessionId === session.id ? activeCls : idleCls}">
+          <span class="truncate text-white">#${idx + 1} ${escapeHtml(session.model || session.provider || 'AI')}</span>
+          <span class="shrink-0" style="color:${st.color}">● ${st.uiLabel}</span>
+        </button>`;
+      }).join('');
+
+      sessionGrid.querySelectorAll('[data-session-id]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.sessionId;
+          const idx = state.sessions.findIndex(s => s.id === id);
+          if (idx >= state.maxCards) {
+            state.maxCards = Math.min(8, idx + 1);
+            document.getElementById('slider-max-cards').value = String(state.maxCards);
+            document.getElementById('val-max-cards').textContent = `${state.maxCards} 张`;
+            syncDeckCards(false);
+          }
+          const unit = cardUnits.find(u => u.session?.id === id);
+          if (unit) flyToCard(unit);
+        });
+      });
+
+      const themeGrid = document.getElementById('theme-grid');
+      const themeOptions = [
+        { id: 'auto', label: '自动分色', primary: '#00f0ff' },
+        ...Object.values(THEMES),
+      ];
+      themeGrid.innerHTML = themeOptions.map(t => `
+        <button data-theme="${t.id}" class="cyber-btn px-2 py-1 text-[11px] border flex items-center gap-1.5 ${state.themeMode === t.id ? activeCls : idleCls}">
+          <span class="w-2 h-2 shrink-0 rotate-45" style="background:${t.primary}; box-shadow:0 0 6px ${t.primary}"></span>
+          <span class="truncate">${t.label}</span>
+        </button>
+      `).join('');
+      themeGrid.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+        state.themeMode = b.dataset.theme;
+        syncDeckCards(false);
+        renderUI();
+      }));
+    }
+
+    async function fetchSessions(forceRefresh = false) {
+      try {
+        const query = forceRefresh ? '/api/session-activity?refresh=1' : '/api/session-activity';
+        const { ok, data } = await client.fetchJson(query);
+        if (!ok || !data) return;
+        const prevCount = cardUnits.length;
+        state.sessions = Array.isArray(data.sessions) ? data.sessions : [];
+        state.workspace = { ...(data.workspace || {}), projectRoot: data.projectRoot || '' };
+        state.turnStatus = data.turnStatus || null;
+        syncDeckCards(false);
+        if (!state.focusedCardPinned && cardUnits.length !== prevCount) {
+          const { pos, look } = computeOverviewCamera(cardUnits.length);
+          camAnim.targetPos.copy(pos);
+          camAnim.targetLook.copy(look);
+          camAnim.active = true;
+        }
+        renderUI();
+      } catch {
+        // Keep 3D deck running smoothly during transient reconnects
+      }
+    }
+
+    // =========================================================================
+    // 控件事件绑定
+    // =========================================================================
+    document.getElementById('btn-layout-arc').addEventListener('click', () => setLayoutMode('arc'));
+    document.getElementById('btn-layout-grid').addEventListener('click', () => setLayoutMode('grid'));
+    document.getElementById('btn-layout-focus').addEventListener('click', () => setLayoutMode('focus'));
+    document.getElementById('btn-scan').addEventListener('click', () => { state.scanPulse = 0.001; });
+    document.getElementById('btn-refresh').addEventListener('click', () => {
+      state.scanPulse = 0.001;
+      fetchSessions(true);
+    });
+    document.getElementById('btn-overview').addEventListener('click', flyToOverview);
+
+    document.getElementById('slider-max-cards').addEventListener('input', e => {
+      state.maxCards = parseInt(e.target.value, 10) || 4;
+      document.getElementById('val-max-cards').textContent = `${state.maxCards} 张`;
+      syncDeckCards(false);
+      flyToOverview();
+      renderUI();
+    });
+    document.getElementById('slider-bloom').addEventListener('input', e => {
+      state.bloomStrength = parseFloat(e.target.value);
+      document.getElementById('val-bloom').textContent = state.bloomStrength.toFixed(2);
+      bloomPass.strength = state.bloomStrength;
+    });
+    document.getElementById('slider-thick').addEventListener('input', e => {
+      state.slabDepth = parseFloat(e.target.value);
+      document.getElementById('val-thick').textContent = state.slabDepth.toFixed(2);
+      syncDeckCards(true);
+    });
+    document.getElementById('slider-trans').addEventListener('input', e => {
+      state.transparency = parseFloat(e.target.value);
+      document.getElementById('val-trans').textContent = `${Math.round(state.transparency * 100)}%`;
+      const nextOpacity = Math.max(0.09, 1.0 - state.transparency * 0.85);
+      cardUnits.forEach(u => { if (u.glassMaterial) u.glassMaterial.opacity = nextOpacity; });
+    });
+
+    document.getElementById('btn-toggle-panel').addEventListener('click', () => {
+      state.panelOpen = !state.panelOpen;
+      const panel = document.getElementById('control-panel');
+      panel.classList.toggle('ui-visible', state.panelOpen);
+      panel.classList.toggle('ui-hidden', !state.panelOpen);
+      document.getElementById('label-toggle-panel').textContent = state.panelOpen ? '收起' : '调参';
+    });
+
+    function setPureMode(enabled) {
+      state.pureMode = enabled;
+      document.getElementById('top-actions').classList.toggle('ui-hidden', enabled);
+      document.getElementById('top-actions').classList.toggle('ui-visible', !enabled);
+      document.getElementById('control-panel').classList.toggle('ui-hidden', enabled || !state.panelOpen);
+      document.getElementById('control-panel').classList.toggle('ui-visible', !enabled && state.panelOpen);
+      document.getElementById('btn-exit-pure').classList.toggle('ui-visible', enabled);
+      document.getElementById('btn-exit-pure').classList.toggle('ui-hidden', !enabled);
+    }
+    document.getElementById('btn-pure').addEventListener('click', () => setPureMode(true));
+    document.getElementById('btn-exit-pure').addEventListener('click', () => setPureMode(false));
+
+    // 初次渲染 + SSE 实时联动 + 定时轻量轮询
+    syncDeckCards(false);
+    renderUI();
+    fetchSessions(true);
+
+    client.connectEvents({
+      since: 0,
+      handlers: {
+        'session-activity'(payload) {
+          if (payload && Array.isArray(payload.sessions)) {
+            state.sessions = payload.sessions;
+            if (payload.workspace) state.workspace = { ...payload.workspace, projectRoot: payload.projectRoot || '' };
+            if (payload.turnStatus) state.turnStatus = payload.turnStatus;
+            state.scanPulse = 0.001;
+            syncDeckCards(false);
+            renderUI();
+          } else {
+            fetchSessions(false);
+          }
+        },
+        turn() {
+          fetchSessions(false);
+        },
+        update() {
+          fetchSessions(false);
+        },
+      },
+      onError() {
+        document.getElementById('badge-sync').textContent = 'POLLING';
+      },
+    });
+    setInterval(() => fetchSessions(false), 6000);
+
+    // =========================================================================
+    // 60fps 动画与平滑飞行插值
+    // =========================================================================
+    const clock = new THREE.Clock();
+    let lastHudTick = 0;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+
+      if (state.scanPulse > 0) {
+        state.scanPulse += dt * 1.15;
+        if (state.scanPulse >= 1.0) state.scanPulse = 0;
+      }
+      const scanPos = state.scanPulse > 0 ? (-6.8 + state.scanPulse * 13.6) : -10.0;
+
+      cardUnits.forEach((unit, idx) => {
+        const floatY = Math.sin(elapsed * 1.18 + idx * 0.9) * 0.14;
+        const desiredY = unit.targetPos.y + floatY;
+        unit.root.position.x += (unit.targetPos.x - unit.root.position.x) * 0.085;
+        unit.root.position.y += (desiredY - unit.root.position.y) * 0.085;
+        unit.root.position.z += (unit.targetPos.z - unit.root.position.z) * 0.085;
+        unit.root.rotation.y += (unit.targetRotY - unit.root.rotation.y) * 0.085;
+        const s = unit.root.scale.x + (unit.targetScale - unit.root.scale.x) * 0.085;
+        unit.root.scale.setScalar(s);
+
+        if (unit.emblemGroup) {
+          unit.emblemGroup.position.z = Math.sin(elapsed * 1.7 + idx) * 0.06;
+        }
+        if (unit.holoUniforms) {
+          unit.holoUniforms.uTime.value = elapsed + idx * 0.5;
+          unit.holoUniforms.uScanPos.value = scanPos;
+        }
+      });
+
+      if (camAnim.active) {
+        camera.position.lerp(camAnim.targetPos, 0.08);
+        controls.target.lerp(camAnim.targetLook, 0.09);
+        if (camera.position.distanceTo(camAnim.targetPos) < 0.06 && controls.target.distanceTo(camAnim.targetLook) < 0.06) {
+          camAnim.active = false;
+        }
+      }
+
+      neonPillars.forEach(({ mesh, spec }, idx) => {
+        mesh.position.x = spec.x + Math.sin(elapsed * 0.28 + idx) * 0.45;
+      });
+      particles.rotation.y = elapsed * 0.014;
+
+      if (elapsed - lastHudTick > 0.35) {
+        lastHudTick = elapsed;
+        cardUnits.forEach(u => u.drawHUD(elapsed));
+      }
+
+      controls.update();
+      composer.render();
+    }
+
+    window.addEventListener('resize', () => {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+      composer.setSize(w, h);
+      bloomPass.resolution.set(w, h);
+    });
+
+    animate();
+  </script>
+</body>
+</html>

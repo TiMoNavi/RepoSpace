@@ -1,17 +1,12 @@
 # Archify 复用核查 · 2026-12-17
 
+> **2026-12-18 注记**：本文记录对 Archify 上游与公开 fork 的技术选型核查。早期用于单点验证的 `history-replay/` 脚本在验证完成后已退役，对应的跨轮增量索引、路径别名解析、按范围更新视图与蓝图对照现已正式实现在 [`incremental-graph/src/lib/`](../incremental-graph/src/lib/) 并由 `cd incremental-graph && npm test` 覆盖。整体现状见 [架构总览与模块完成度报告](architecture-and-status.md)。
+
 **结论**　继续用当前 Archify 提取 TypeScript 事实、构建模块图。RepoSpace 负责跨轮缓存失效、按范围投影视图和计划版本。在本次抽查的默认分支近期提交中，未找到同时提供这三项能力、可直接替换回放层的实现。
 
 ## 先验证一个容易误判的场景
 
-在仓库根目录执行以下命令。只使用仓库自带的分析器与临时合成文件，不需要 GitHub 凭据或网络。
-
-```sh
-node incremental-graph/history-replay/check-upstream.mjs
-node --test incremental-graph/history-replay/test/*.test.mjs
-```
-
-[对照实验](../incremental-graph/history-replay/check-upstream.mjs)用 A → B → C 和独立的 D 建立基线，随后只改 A。
+早期对照实验用 A → B → C 和独立的 D 建立基线，随后只改 A（现行实时增量回归可执行 `cd incremental-graph && npm test`）：
 
 | 操作 | 实测现象 | 实现选择 |
 | --- | --- | --- |

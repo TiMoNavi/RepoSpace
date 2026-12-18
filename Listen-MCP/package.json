@@ -64,6 +64,11 @@
           "type": "boolean",
           "default": false,
           "description": "Include sessions older than the scan window."
+        },
+        "listenMcp.incrementalGraphUrl": {
+          "type": "string",
+          "default": "http://127.0.0.1:4173",
+          "description": "Local incremental-graph URL. Set empty to disable session activity sharing."
         }
       }
     }

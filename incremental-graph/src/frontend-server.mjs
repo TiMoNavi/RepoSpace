@@ -7,6 +7,16 @@ const SRC_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)));
 const WEB_ROOT = path.resolve(SRC_ROOT, '..', 'frontends', 'web');
 const WEB_PAGES_ROOT = path.join(WEB_ROOT, 'pages');
 const WEB_CONNECTION_ROOT = path.join(WEB_ROOT, 'connection');
+const WEB_MEDIA_ROOT = path.join(WEB_ROOT, 'media');
+const WEB_VIEWS_ROOT = path.join(WEB_ROOT, 'views');
+
+const MEDIA_MIME = {
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.json': 'application/json; charset=utf-8',
+};
 
 function normalizeApiBase(value) {
   return String(value || '').trim().replace(/\/+$/, '');
@@ -101,6 +111,29 @@ export async function startFrontendServer({
       return;
     }
 
+    if (url.pathname.startsWith('/media/')) {
+      const rel = url.pathname.slice('/media/'.length);
+      if (!rel || rel.includes('..') || rel.includes('\\')) {
+        res.writeHead(400); res.end('Invalid media path'); return;
+      }
+      const target = path.resolve(WEB_MEDIA_ROOT, rel);
+      if (!target.startsWith(WEB_MEDIA_ROOT + path.sep)) {
+        res.writeHead(403); res.end('Forbidden'); return;
+      }
+      try {
+        const data = await fs.promises.readFile(target);
+        const ext = path.extname(target).toLowerCase();
+        res.writeHead(200, {
+          'Content-Type': MEDIA_MIME[ext] || 'application/octet-stream',
+          'Cache-Control': 'public, max-age=3600',
+        });
+        res.end(req.method === 'HEAD' ? undefined : data);
+      } catch {
+        res.writeHead(404); res.end('Media not found');
+      }
+      return;
+    }
+
     if (url.pathname === '/connection/archify-client.js') {
       try {
         const script = await fs.promises.readFile(path.join(WEB_CONNECTION_ROOT, 'archify-client.js'), 'utf8');
@@ -116,6 +149,19 @@ export async function startFrontendServer({
     const effectiveApiBase = url.searchParams.has('api')
       ? normalizeApiBase(url.searchParams.get('api'))
       : normalizedApiBase;
+
+    if (url.pathname === '/view/ai-windows-3d.html') {
+      try {
+        const raw = await fs.promises.readFile(path.join(WEB_VIEWS_ROOT, 'ai-windows-3d.html'), 'utf8');
+        const body = injectApiMeta(raw, effectiveApiBase);
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(req.method === 'HEAD' ? undefined : body);
+      } catch (error) {
+        res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end('Frontend view load failed: ' + error.message);
+      }
+      return;
+    }
 
     let pageFile = null;
     if (url.pathname === '/' || url.pathname === '/index.html') pageFile = 'dashboard.html';

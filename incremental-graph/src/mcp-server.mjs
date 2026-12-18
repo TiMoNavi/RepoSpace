@@ -272,7 +272,7 @@ async function callTool(name, args = {}) {
   }
   if (name === 'archify_open_dashboard') {
     const view = String(args.view || 'dependency-3d');
-    if (!/^(?:history|reviews|dependency-3d|galaxy-3d|celesketch-3d|functional-architecture|file-tree|local-sequence|custom:[a-z0-9][a-z0-9-]{0,63})$/.test(view)) throw new Error('Unknown Archify view');
+    if (!/^(?:history|reviews|dependency-3d|galaxy-3d|celesketch-3d|ai-windows-3d|functional-architecture|file-tree|local-sequence|custom:[a-z0-9][a-z0-9-]{0,63})$/.test(view)) throw new Error('Unknown Archify view');
     const activeUiPort = Number(latestHealth?.uiPort ?? uiPort ?? 0);
     const uiOrigin = activeUiPort > 0 && activeUiPort !== port ? 'http://127.0.0.1:' + activeUiPort : baseUrl;
     const apiParam = uiOrigin !== baseUrl ? 'api=' + encodeURIComponent(baseUrl) : '';
@@ -285,7 +285,7 @@ async function callTool(name, args = {}) {
       url: uiOrigin + suffix,
       apiUrl: baseUrl,
       uiUrl: uiOrigin,
-      views: ['dependency-3d', 'galaxy-3d', 'celesketch-3d', 'functional-architecture', 'file-tree', 'local-sequence', 'custom:<diagram-id>', 'reviews', 'history'],
+      views: ['dependency-3d', 'galaxy-3d', 'celesketch-3d', 'ai-windows-3d', 'functional-architecture', 'file-tree', 'local-sequence', 'custom:<diagram-id>', 'reviews', 'history'],
     };
   }
   throw new Error('Unknown tool ' + name);

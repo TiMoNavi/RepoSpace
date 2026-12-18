@@ -1,29 +1,36 @@
 # 本地增量代码图产品说明
 
+> 整体架构拓扑与各子系统最新完成度矩阵见 [架构总览与模块完成度报告](architecture-and-status.md)。
+
 ## 产品定位
 
-`incremental-graph/` 是一个面向本地开发工作区的增量代码图原型。它监听已经写入磁盘的源码变更，把静态代码事实汇入共享索引，再按影响范围更新多个交互视图。开发者可以在 VS Code 中查看项目结构，也可以登记一条关注的局部流程并观察相关代码变化。
+`incremental-graph/` 是 `RepoSpace` 的核心本地增量代码图服务、MCP 编排层与跨平台多前端工程。它监听已写入磁盘的源码变更或按 AI 对话轮次（Turn）原子归并改动，将静态代码事实汇入共享索引（`CodeGraph`），并按影响范围向 **Web 仪表盘、VS Code 扩展、Android 客户端与 PICO OS 6 空间客户端** 同步更新多个 2D/3D 交互视图。
 
-该目录是一个独立 Node.js 项目。实时监听、共享索引、多图刷新和历史回放由同一个服务提供。`history-replay/` 是此前留下的合成样例与验证工作台，它模拟小型工程，不承载产品运行时的数据。
+早期的合成回放工作台（`history-replay/`）与旧静态 PICO 示例已完成历史验证使命并退役；实时监听、轮次编排、理想蓝图对照、历史快照回放、AI 窗口状态融合及跨端同步现均由 `incremental-graph/` 统一承载，并与同仓库的 [`Listen-MCP/`](../Listen-MCP/README.md) VS Code 扩展协同工作。
 
 ## 目标用户和主要场景
 
-- 开发者或 AI 助手在本地修改代码后，自动刷新受影响的图表。
-- 在多个视图间查看同一份静态代码事实，包括 3D 依赖图、功能架构图、精选文件树和已登记局部流程时序图。
-- 查看图表随代码变化的历史快照和结构差异。
-- 由宿主 AI 根据变更证据提出功能归类或语义复核建议，再由用户检查和确认。
+- **AI 轮次级原子看图**：开发者在 VS Code / Codex / GitHub Copilot 中让 AI 连续修改多份文件，每轮对话结束（或平时手动保存）后，自动刷新受影响的 2D/3D 图表并生成单条带对话摘要的演化记录。
+- **同一代码事实的多维投影**：围绕同一份共享 `CodeGraph`，同时提供 **4 类 3D 视图**（`dependency-3d` 整体代码依赖图、`galaxy-3d` 星系知识图谱、`celesketch-3d` 空间架构工作台、`ai-windows-3d` AI 对话窗口全息多卡阵列）与 **3 类 2D 视图**（`functional-architecture` 功能架构图、`file-tree` 精选源码目录树、`local-sequence` 已登记局部业务时序图）。
+- **理想规划蓝图与实际代码对照**：挂载 `mode: "plan"` 的理想架构蓝图（可绑定目标源码路径与函数），随时对照模块落地覆盖率、未落地设计与未规划新增模块，且实际代码变更不会冲掉原规划版本。
+- **全周期演化回放与语义复核**：从 `#0 初始基线` 与置顶里程碑出发回放任意历史快照与结构差异；当受追踪的业务流程发生结构变动时自动标记“待语义复核”，由宿主 AI 结合源码证据提出提案、用户人工确认。
+- **多屏与 PICO 空间协同**：后端数据/SSE 端口（默认 `:4173`）与前端 Web UI 端口（如 `:4174`）解耦，支持桌面浏览器、VS Code Webview、Android 平板及局域网内的 PICO 头显同时订阅同一实时后端。
 
-## 更新方式
+## 更新与同步方式
 
-首次运行会建立文件清单并解析支持的 JS/TS 源码。运行期间通过本地文件事件监听落盘变化，以哈希筛选实际变更文件，并把受影响源码解析结果更新到共享 `CodeGraph`。各视图从同一份代码事实中计算，摘要未变化时跳过发布。浏览器端通过 SSE 收到已生成视图的更新。
+1. **增量解析与别名支持**：首次运行建立文件清单、解析支持的 JS/TS 源码（原生支持 `tsconfig.json` / `jsconfig.json` 的 `baseUrl` 与 `paths` 如 `@/*` 路径别名）并写入 `data/facts/` 磁盘缓存。运行期间通过本地文件事件与 SHA-256 哈希筛选实质修改的文件，仅重解析变更文件并增量更新 `CodeGraph`；各视图摘要未变化时跳过发布。
+2. **三种同步触发模式（`TurnCoordinator`）**：
+   - `hybrid`（默认）：有活跃 AI 对话事务（`archify_begin_turn` → `archify_end_turn`）时暂存中途多文件写入，轮次结束时一次性原子重算并合并历史；平时无活跃 AI 事务时保持文件保存防抖同步。
+   - `turn`：严格在 AI 轮次提交（`archify_end_turn` / `archify_commit_turn`）或仪表盘手动点击“立即同步缓冲”时触发。
+   - `save`：每次文件落盘防抖后立即增量更新。
+3. **局部追踪与人工复核**：局部流程按配置的文件、函数和调用关系确定影响范围。与函数指纹或导入结构相关的变化会被标记为“待语义复核”，监听器不会自行调用模型猜测业务语义，只能由用户在仪表盘 `/reviews` 页检查后确认清除。
+4. **本机 AI 会话融合（`AiWindowsMonitor` & `Listen-MCP`）**：服务可扫描本机 `~/.codex/sessions` 与 `~/.copilot/session-state` 的近期会话元数据，接收 `Listen-MCP` 推送的会话线索，并与 `TurnCoordinator` 中正在进行的轮次缓冲状态融合，通过 `/api/session-activity` 和 SSE `session-activity` 事件驱动 `ai-windows-3d` 全息卡片与历史时间轴会话线索。
 
-局部流程按配置的文件、函数和调用关系确定影响范围。没有追踪的业务想法不会被监听器自行理解。需要新增流程时，宿主 AI 可依据用户请求和源码证据创建图表定义。与函数或导入结构相关的变化可以标为“待语义复核”，监听器不会自行调用模型或判断业务语义。
+## AI、静态分析与成本
 
-## AI、CocoIndex 与成本
+核心后端使用文件事件、SHA-256、TypeScript AST 静态分析、磁盘缓存和本地 Archify 渲染，不依赖 CocoIndex、图数据库或外部云服务。**文件监听、增量索引、蓝图对齐计算、历史快照差分和视图生成本身完全不调用大模型，消耗 0 模型 Token。**
 
-当前原型使用文件事件、SHA-256、TypeScript 静态分析、磁盘缓存和 Archify 渲染，不使用 CocoIndex、图数据库或模型服务。监听、索引、增量计算、历史快照和渲染本身不消耗模型 token。
-
-AI 只在宿主对话中被要求创建局部图、解释变更或提出语义归类时参与。此类请求使用宿主 AI 的正常 token。监听器只暴露有限的变更摘要和证据，不会保存完整对话或自动唤起 AI。
+AI 仅在宿主对话中被要求调用 Archify Skill 创作新图、登记追踪流程、管理对话轮次或解释待复核变更证据时参与，使用宿主 AI 自身的正常对话额度。监听器只暴露有限的变更摘要和结构证据，不持久化完整对话原文，也不会后台自动唤起模型。
 
 ## 安装与验证
 
@@ -34,29 +41,41 @@ npm ci
 npm start
 ```
 
-服务就绪后访问 `http://127.0.0.1:4173/`。通过 VS Code 安装扩展时可在此目录执行 `npm run vscode:package`，再从 VSIX 安装。端到端和单元测试命令为：
+服务就绪后访问 `http://127.0.0.1:4173/`。如需拆分后端 API 端口与前端 UI 端口并开放局域网供 PICO 头显直连，可运行：
+
+```powershell
+node src/cli.mjs watch --source ./fixtures/checkout-app --flow ./flows/checkout.json --out ./data-checkout --host 0.0.0.0 --port 4173 --ui-port 4174 --sync-mode hybrid
+```
+
+打包 VS Code 扩展（含 `archify` 与 `archify-live` 两个 Skill 及一键配置 `.vscode/mcp.json` / `.codex/config.toml` 命令）：
+
+```powershell
+npm run vscode:package
+```
+
+单元与端到端验收测试：
 
 ```powershell
 npm test
 npm run test:e2e
 ```
 
-服务将确实变化的图表前后快照和结构差异保存在 `data/history/`。`/api/history?after=<游标>` 可读取增量事件，`/events` 使用 SSE 推送历史记录并在重连后补齐遗漏。仪表盘时间轴和历史回放页共用该服务数据，局部刷新受影响的时间点。回放只读，不会把源码恢复到过去状态。
+Android 与 PICO Spatial 原生客户端位于 `incremental-graph/frontends/{android,pico}`，构建命令见 [`frontends/README.md`](../incremental-graph/frontends/README.md)。
+
+服务在初始化时自动写入永不淘汰的 `#0 初始基线`（`data/history/baseline.json`），并将每次实际变化的图表前后 Gzip 快照与结构差异保存在 `data/history/`（支持 `pinned` 里程碑置顶保护）。`/api/history?after=<游标>` 支持按游标增量读取，`/events` 使用 SSE 推送实时更新与断线补发。回放页为只读复盘，不会回滚磁盘源码。
 
 ## 当前边界
 
-- 只观察已落盘文件。编辑器未保存缓冲区和 AI 对话文本不会触发更新。
-- 默认索引和示例流程主要面向 JS/TS。动态加载、别名、回调、运行时分支和跨语言调用可能不完整。
-- 功能分组依赖目录规则和已提供的配置。模型没有自动理解或保证业务语义正确。
-- 局部时序图是静态源码推导，不能替代运行时追踪。
-- 文件事件有合并和缓存，但目录事件、监听丢失恢复及部分索引操作仍可能扫描较大范围。受影响图表的 HTML 仍会整体生成，尚未实现浏览器节点级更新。
-- 定位为单机本地开发原型。服务只绑定本机回环地址，没有用户身份认证，不应暴露到公网。多用户并发、服务监控、崩溃事务和大型仓库负载尚未完成生产验收。
-- `PICO/` 内保留了静态空间视图的 Kotlin 工程源码。为避免把数 GB 的 PICO Editor 资源与缓存提交到 GitHub，打包副本不含 `PICO/editor-asset/` 和生成的 `editor-asset.bundle`。空间界面是静态视觉示例，没有连接实时索引；完整安装运行可能需要单独准备该资源包。
+- **只以已落盘源码为代码事实**：编辑器未保存缓冲区不会触发代码图重算；AI 对话仅作为轮次同步信号与历史辅助线索，不会被当作真实代码依赖。
+- **语言与静态推导范围**：当前深度 AST 分析面向 JS/TS（含 `tsconfig` 路径别名）。动态拼接导入、运行时回调分支、反射和跨语言调用无法完全由静态推导覆盖；局部时序图不能替代运行时 Profiler。
+- **视图重绘粒度**：后台已做到按文件增量解析与按受影响视图跳过无变化渲染，但 Web 端有变化的单张图表仍按视图级重新生成产物，尚未做浏览器内单节点热补丁。
+- **安全与网络范围**：定位为单机/可信局域网开发辅助工具。默认绑定 `127.0.0.1`（显式传 `--host 0.0.0.0` 时供局域网头显访问），具备路径穿越防护、Host/Origin 校验与 `expectedDigest` 并发写保护，但无多租户身份鉴权，不应暴露到公网。
+- **PICO 空间端状态**：`frontends/pico/` 已通过 `shared-kotlin-client` 实现 `:4173` 实时拉取、SSE 自动刷新与内置离线快照回退，包含暗雾工作台锚点、3D 树状依赖（3DGS + RawMesh 点云双模）、3D 星系星云、Celesketch 工作台及 2D 平面图；大规模仓库在头显真机上的长时间帧率与 `ai-windows-3d` 原生空间面板化仍属后续增强项。
 
-## 目录
+## 目录索引
 
-- [`incremental-graph/README.md`](../incremental-graph/README.md) 介绍监听器、视图、历史、接口和限制。
-- [`src/lib/diagram-history.mjs`](../incremental-graph/src/lib/diagram-history.mjs) 和 [`src/history.html`](../incremental-graph/src/history.html) 实现服务端历史快照、差异及回放页面。
-- [`history-replay/`](../incremental-graph/history-replay/README.md) 保存合成工程样例、增量对照和验证代码，不作为实时服务入口。
-- [`history-replay-simulation/`](../incremental-graph/history-replay-simulation/) 是早期独立复制的模拟样例，保留用于对照。
-- [RepoSpace 回放清单](incremental-graph-checklist.md) 记录合成验证与服务端到端验收证据。
+- [`incremental-graph/README.md`](../incremental-graph/README.md)：监听服务参数、7 类视图触发规则、Turn 同步、MCP 工具与安全边界。
+- [`incremental-graph/frontends/README.md`](../incremental-graph/frontends/README.md)：Web、共享 Kotlin 客户端、Android 与 PICO Spatial 四端统一分层架构说明。
+- [`incremental-graph/src/lib/`](../incremental-graph/src/lib/)：核心增量索引（`incremental-index.mjs`）、轮次编排（`turn-coordinator.mjs`）、蓝图对照（`blueprint-alignment.mjs`）、演化历史（`diagram-history.mjs`）与本机 AI 窗口监控（`ai-windows-monitor.mjs`）。
+- [`Listen-MCP/README.md`](../Listen-MCP/README.md)：VS Code 本地 Codex 会话活动面板及向增量图后端推送会话线索的扩展工程。
+- [架构总览与模块完成度报告](architecture-and-status.md) · [RepoSpace 任务验收清单](incremental-graph-checklist.md) · [Archify 复用核查](archify-reuse.md)。

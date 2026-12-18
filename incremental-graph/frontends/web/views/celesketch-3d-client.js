@@ -501,8 +501,10 @@
       }
     }
     for (const w of animatedWisps) {
-      w.phase = (w.phase + dt * w.speed) % 1;
-      w.mesh.position.copy(w.curve.getPointAt(w.phase));
+      const rawPhase = (w.phase + Math.max(0, dt) * w.speed) % 1;
+      w.phase = Number.isFinite(rawPhase) ? Math.min(0.9999, Math.max(0, (rawPhase + 1) % 1)) : 0;
+      const pt = w.curve?.getPointAt?.(w.phase);
+      if (pt) w.mesh.position.copy(pt);
     }
 
     renderer.render(scene, camera);
