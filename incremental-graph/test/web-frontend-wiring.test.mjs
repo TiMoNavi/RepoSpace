@@ -7,7 +7,10 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parseSourceFile, CodeGraph, buildArchitectureDiagram, functionalComponentOfModule } from '../src/lib/source-index.mjs';
-import { tintForFunctionalArchitecture, tintForDiagram } from '../src/lib/view-tint.mjs';
+import { tintForFunctionalArchitecture, tintForDiagram, tintForTree, driftFindingsForAtlas } from '../src/lib/view-tint.mjs';
+import vm from 'node:vm';
+import { buildTreeDiagram } from '../src/lib/source-index.mjs';
+import { createHash } from 'node:crypto';
 import { IncrementalIndex } from '../src/lib/incremental-index.mjs';
 
 const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -164,4 +167,66 @@ test('E2E web wiring: classification renames the views, drift is red on exactly 
   await until(async () => (await getJson(base + '/api/drift')).summary?.alert === 0, 'the drift to resolve');
   const quiet = overlayOf(await (await fetch(base + '/view/functional-architecture.html')).text());
   assert.deepEqual(quiet.tint, { nodes: {}, edges: {} });
+});
+
+
+test('file tree: the directories above a violating file, the file and the lines down to them are red; the rest is not', () => {
+  const paths = [
+    'src/ui/cart.ts', 'src/ui/home.ts', 'src/data/db.ts', 'src/api/orders.ts', 'src/util/a.ts', 'docs/readme.md', 'docs/guide.md', 'README.md',
+  ];
+  const diagram = buildTreeDiagram(paths, { projectName: 'demo' });
+  const id = (prefix, text) => prefix + createHash('sha256').update(text).digest('hex').slice(0, 16);
+  const present = new Set(diagram.nodes.map(node => node.id));
+  const overlays = overlayFor({ 'src/ui': 'red', 'src/data': 'red' }, { 'src/ui/cart.ts': 'red', 'src/data/db.ts': 'red' });
+  overlays.byFile = Object.fromEntries(['src/ui/cart.ts', 'src/data/db.ts'].map(f => [f, { visualState: 'red' }]));
+  const tint = tintForTree(diagram, overlays);
+
+  assert.ok(tint.nodes[id('dir-', 'src/ui')] === 'red' && tint.nodes[id('dir-', 'src/data')] === 'red');
+  assert.ok(tint.nodes[id('dir-', 'src')] === 'red', 'the directory above both');
+  assert.equal(tint.nodes.root, undefined, 'the project root would be red for any drift at all');
+  for (const clean of ['src/api', 'src/util', 'docs']) assert.equal(tint.nodes[id('dir-', clean)], undefined, clean + ' stays clean');
+  if (present.has(id('file-', 'src/ui/cart.ts'))) assert.equal(tint.nodes[id('file-', 'src/ui/cart.ts')], 'red');
+  assert.equal(tint.nodes[id('file-', 'src/ui/home.ts')], undefined, 'a sibling file is not named by the violation');
+  // every red node has the line from its parent
+  for (const nodeId of Object.keys(tint.nodes)) {
+    const parent = diagram.nodes.find(n => n.id === nodeId).parent;
+    if (parent !== 'root') assert.equal(tint.edges[`${parent}\0${nodeId}`], 'red');
+  }
+  assert.ok(Object.keys(tint.nodes).every(n => present.has(n)), 'only nodes the diagram really has');
+
+  // a drift that names a module and no file: the module directory is the evidence
+  const bare = tintForTree(diagram, overlayFor({ 'src/api': 'light_red' }));
+  assert.equal(bare.nodes[id('dir-', 'src/api')], 'light_red');
+  assert.equal(bare.nodes[id('dir-', 'src')], 'light_red');
+});
+
+
+test('3D dependency page: a drift becomes a boundary finding that cites the real imports; buffered and deferred ones are handled', () => {
+  const graph = graphOf(SAMPLE);
+  const entry = (status, extra = {}) => ({
+    id: 'drift-1', status, title: '禁止依赖违规：src/ui -> src/data', reason: 'UI 不能直连数据层',
+    affectedEdges: [{ from: 'src/ui', to: 'src/data' }], ...extra,
+  });
+  const red = driftFindingsForAtlas(graph, { entries: [entry('alert')] });
+  assert.equal(red.length, 1);
+  assert.equal(red[0].code, 'architecture/boundary');
+  assert.equal(red[0].severity, 'error');
+  assert.deepEqual(red[0].subject.boundary, { from: 'src/ui', to: 'src/data' });
+  assert.deepEqual(red[0].evidence.imports.map(i => [i.file, i.to]), [['src/ui/cart.ts', 'src/data/db.ts']]);
+
+  const deferred = driftFindingsForAtlas(graph, { entries: [entry('deferred')] });
+  assert.equal(deferred[0].severity, 'warning');
+  assert.match(deferred[0].message, /已暂缓/);
+  assert.equal(driftFindingsForAtlas(graph, { entries: [entry('grace'), entry('resolved')] }).length, 0, 'the buffer and resolved drifts are not shown');
+  // a drift without module edges is still listed, just without edges to draw
+  const bare = driftFindingsForAtlas(graph, { entries: [entry('alert', { affectedEdges: [] })] });
+  assert.equal(bare[0].code, 'architecture/drift');
+  assert.deepEqual(bare[0].evidence.imports, []);
+});
+
+test('the galaxy client still parses, and drifting stars glow red instead of getting a solid sphere', async () => {
+  const source = await fs.readFile(path.join(appRoot, 'frontends', 'web', 'views', 'galaxy-3d-client.js'), 'utf8');
+  assert.doesNotThrow(() => new vm.Script(source), 'a syntax error here blanks the whole 3D page');
+  assert.ok(!source.includes('driftHalo'), 'the opaque halo sphere is gone');
+  assert.ok(source.includes('DRIFT_GLOW_RED') && source.includes('driftGrowth') && source.includes('driftWeight'));
 });

@@ -23,6 +23,13 @@
       const DIM_COLOR = new THREE.Color('#b8c6d8');
       const AMBER_COLOR = new THREE.Color('#f59e0b');
       const RED_COLOR = new THREE.Color('#ef4444');
+      // RepoSpace 偏离告警：恒星自己的辉光变红变亮（不再叠加实心球）。深红=未暂缓，浅红=用户已暂缓
+      const DRIFT_GLOW_RED = new THREE.Color('#ff1414');
+      const DRIFT_GLOW_LIGHT = new THREE.Color('#ff9a9a');
+      // 没人处理的时间越长，红色恒星越大（3 分钟 ×1.55，9 分钟 ×2.1，一小时封顶 ×3）；暂缓后不再长大
+      const driftGrowth = (since) => (since ? Math.min(3.0, 1 + 0.55 * Math.log2(1 + Math.max(0, Date.now() - since) / 180000)) : 1.0);
+      // 下层红星越多，上层（星团、星系）越红；一颗约 0.4，三颗约 0.75，更多趋近 1
+      const driftWeight = (red, light) => 1 - Math.exp(-((red || 0) + 0.4 * (light || 0)) / 2.2);
 
       // =========================================================================
       // 1. 通用工具函数与程序化柔光贴图
@@ -1493,20 +1500,17 @@
                   || cDef.driftState
                   || null;
                 if (starDrift === 'red' || starDrift === 'light_red') {
-                  const driftColor = starDrift === 'red' ? 0xef4444 : 0xfca5a5;
-                  const driftHalo = new THREE.Mesh(
-                    new THREE.SphereGeometry(Math.max(sDef.size * 1.65, 0.52), 20, 20),
-                    new THREE.MeshBasicMaterial({
-                      color: driftColor,
-                      transparent: true,
-                      opacity: starDrift === 'red' ? 0.42 : 0.24,
-                      wireframe: starDrift === 'light_red',
-                      depthWrite: false,
-                    })
-                  );
-                  sysGroup.add(driftHalo);
+                  // 颜色与亮度在每帧的点源层里处理：见 sys.driftState
                   sysObj.driftState = starDrift;
-                  sysObj.driftHalo = driftHalo;
+                  if (starDrift === 'red' && overlay && Array.isArray(overlay.entries)) {
+                    const ids = (overlay.byFile && overlay.byFile[sDef.star] && overlay.byFile[sDef.star].driftIds) || overlay.entries.map((e) => e.id);
+                    let since = null;
+                    overlay.entries.forEach((e) => {
+                      const at = Date.parse(e.alertedAt || e.firstSeenAt || '');
+                      if (e.status === 'alert' && ids.indexOf(e.id) >= 0 && at && (since === null || at < since)) since = at;
+                    });
+                    sysObj.driftSince = since;
+                  }
                 }
 
                 // 恒星系拾取热区
@@ -1680,6 +1684,14 @@
                 sysObj.dustScale = 1.0;
                 subObj.directSystems.push(sysObj);
                 subObj.chainSubs.forEach((cs) => cs.allSystems.push(sysObj));
+                if (sysObj.driftState) {
+                  const dk = sysObj.driftState === 'red' ? 'driftRed' : 'driftLight';
+                  const upper = [clusterObj].concat(subObj.chainSubs);
+                  upper.forEach((u) => {
+                    u[dk] = (u[dk] || 0) + 1;
+                    if (sysObj.driftSince && (!u.driftSince || sysObj.driftSince < u.driftSince)) u.driftSince = sysObj.driftSince;
+                  });
+                }
                 clusterObj.systems.push(sysObj);
                 systems.push(sysObj);
                 systemById.set(sDef.id, sysObj);
@@ -4186,13 +4198,15 @@
               const cs = c.group.scale.x;
               const centerEnergy = (isL1 ? 0.95 : (isActiveGalaxy ? 0.85 : 0.42)) * bloomG;
               tmpV.copy(c.group.position);
+              const upW = driftWeight(c.driftRed, c.driftLight);
               pointLayer.add(
                 tmpV,
-                c.baseColor.clone().lerp(DIM_COLOR, (1 - vis) * 0.88),
-                new THREE.Color('#fff1d6').lerp(DIM_COLOR, (1 - vis) * 0.8),
-                1.5 * (c.scaleFactor || 1.0) * Math.sqrt(cs),
-                THREE.MathUtils.lerp(0.10 * hemi, centerEnergy, vis),
-                0.55, 0.6, 360, seededRand(c.id)
+                upW > 0 ? c.baseColor.clone().lerp(DRIFT_GLOW_RED, 0.25 + 0.7 * upW) : c.baseColor.clone().lerp(DIM_COLOR, (1 - vis) * 0.88),
+                upW > 0 ? new THREE.Color('#fff1d6').lerp(DRIFT_GLOW_RED, 0.3 + 0.65 * upW) : new THREE.Color('#fff1d6').lerp(DIM_COLOR, (1 - vis) * 0.8),
+                1.5 * (c.scaleFactor || 1.0) * Math.sqrt(cs) * (1 + 0.8 * upW * driftGrowth(c.driftSince)),
+                THREE.MathUtils.lerp(0.10 * hemi, centerEnergy * (1 + 0.9 * upW), upW > 0 ? Math.max(vis, 0.8) : vis),
+                0.55, 0.6, 360, seededRand(c.id),
+                upW > 0 ? 0.15 : undefined
               );
 
               // 星系/星团内部关系连线：当存在 containerId 时，严格只显示“当前激活容器”直接子级之间的主干弧，杜绝跨层线团叠加
@@ -4238,13 +4252,17 @@
               const vis = clamp01(Math.max(0.05, sc.wCur) * hemi);
 
               // 星团中心：柔和的暖白点源（无星芒），标示“这里是一个星团”；忽略层级与背面的星团不画
-              if (sc.wCur * hemi > 0.02) pointLayer.add(
+              const subW = driftWeight(sc.driftRed, sc.driftLight);
+              if (sc.wCur * hemi > 0.02 || subW > 0) pointLayer.add(
                 sc.currentPos,
-                sc.cluster.baseColor.clone().lerp(DIM_COLOR, (1 - vis) * 0.88),
-                new THREE.Color('#fff3dc').lerp(DIM_COLOR, (1 - vis) * 0.8),
-                0.62 * sc.subScale * (isInActiveL2 ? Math.min(GAL_L2 * 0.9 * 1.6, sc.cloudScale) : (inFocus ? Math.sqrt(sc.cloudScale) * 0.7 : 1.0)),
-                THREE.MathUtils.lerp(0.05 * hemi, isL1 ? 0.62 : 0.70, vis) * (0.6 + dustG * 0.5) * (inFocus ? 0.35 : 1.0),
-                0.28, 0.5, 300, 0.5
+                subW > 0 ? sc.cluster.baseColor.clone().lerp(DRIFT_GLOW_RED, 0.3 + 0.65 * subW) : sc.cluster.baseColor.clone().lerp(DIM_COLOR, (1 - vis) * 0.88),
+                subW > 0 ? new THREE.Color('#fff3dc').lerp(DRIFT_GLOW_RED, 0.35 + 0.6 * subW) : new THREE.Color('#fff3dc').lerp(DIM_COLOR, (1 - vis) * 0.8),
+                0.62 * sc.subScale * (isInActiveL2 ? Math.min(GAL_L2 * 0.9 * 1.6, sc.cloudScale) : (inFocus ? Math.sqrt(sc.cloudScale) * 0.7 : 1.0)) * (1 + 1.1 * subW * driftGrowth(sc.driftSince)),
+                subW > 0
+                  ? (isL1 ? 0.75 : 0.85) * (0.8 + 0.6 * subW)
+                  : THREE.MathUtils.lerp(0.05 * hemi, isL1 ? 0.62 : 0.70, vis) * (0.6 + dustG * 0.5) * (inFocus ? 0.35 : 1.0),
+                0.28, 0.5, 300, 0.5,
+                subW > 0 ? 0.0 : undefined
               );
 
               // 星团点云的扩散尺度：当前容器内的星团随展开系数变化；容器自身整体撑大
@@ -4372,13 +4390,26 @@
                 const spike = isL1
                   ? ((!denseGalaxy || isTopRep) ? 0.50 : 0.12)
                   : (inSubActive ? 0.82 : (inL2Active ? (isDirectStar ? 0.75 : (isNextTierStar ? 0.35 : 0.10)) : 0.85));
-                if ((!hideDeep || isAiTarget) && (presence > 0.02 || vis > 0.02)) pointLayer.add(
+                // 偏离告警：红色本体 + 红色辉光（核心也是红的，不是白热），没人处理的时间越长越大，
+                // 并且突破递归层级的折叠：任何层级、任何焦点下都看得见
+                const driftRed = sys.driftState === 'red';
+                const drifting = driftRed || sys.driftState === 'light_red';
+                const driftColor = driftRed ? DRIFT_GLOW_RED : DRIFT_GLOW_LIGHT;
+                const glowColor = drifting ? driftColor : displayColor;
+                const glowTint = drifting ? driftColor : sys.starTint.clone().lerp(DIM_COLOR, (1 - vis) * 0.85);
+                const glowVis = drifting ? 1.0 : vis;
+                const growth = driftRed ? driftGrowth(sys.driftSince) : (drifting ? 1.1 : 1.0);
+                const glowEnergy = drifting
+                  ? Math.max(energy, driftRed ? 0.85 : 0.55) * (driftRed ? 1.45 * (0.92 + 0.14 * Math.sin(t * 2.4)) : 1.15)
+                  : energy;
+                if (drifting || ((!hideDeep || isAiTarget) && (presence > 0.02 || vis > 0.02))) pointLayer.add(
                   sys.currentPos,
-                  displayColor,
-                  sys.starTint.clone().lerp(DIM_COLOR, (1 - vis) * 0.85),
-                  opticalDiameter * starBodyScale * (0.50 + 0.50 * nearFade),
-                  THREE.MathUtils.lerp(0.12 * presence, energy, vis) * (0.45 + 0.55 * nearFade),
-                  spike * vis, isL3Focus ? 0.8 : 0.55, 520, sys.seed
+                  glowColor,
+                  glowTint,
+                  opticalDiameter * starBodyScale * (drifting ? 1.0 : (0.50 + 0.50 * nearFade)) * (drifting ? 1.3 * growth : 1.0),
+                  drifting ? glowEnergy : THREE.MathUtils.lerp(0.12 * presence, glowEnergy, glowVis) * (0.45 + 0.55 * nearFade),
+                  spike * glowVis, drifting ? 1.0 : (isL3Focus ? 0.8 : 0.55), 520, sys.seed,
+                  drifting ? 0.0 : undefined
                 );
               }
 

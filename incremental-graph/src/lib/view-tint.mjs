@@ -4,6 +4,7 @@
 // keyed by the diagram's own ids. The functional architecture uses opaque hashed ids, so text
 // matching on labels cannot find them; the server knows which modules each component stands for
 // and says so explicitly.
+import { createHash } from 'node:crypto';
 import { applyDriftOverlayToDiagram } from './drift-engine.mjs';
 import { functionalComponentOfModule } from './source-index.mjs';
 
@@ -48,6 +49,72 @@ export function tintForDiagram(diagram, overlays) {
     put(tint.edges, edgeKey(conn.from, conn.to), conn.driftState);
   }
   return tint;
+}
+
+// The source tree has no paths on its nodes, only ids built from them: 'dir-' / 'file-' + a hash of
+// the path. A file that is named by a drift reddens its own node and every directory above it (the
+// project root is left out: it would be red for any drift at all), and the line down to each of them.
+const hashId = (prefix, text) => prefix + createHash('sha256').update(text).digest('hex').slice(0, 16);
+const ancestorsOf = file => {
+  const parts = String(file).split('/');
+  const dirs = [];
+  for (let depth = parts.length - 1; depth >= 1; depth--) dirs.push(parts.slice(0, depth).join('/'));
+  return dirs;
+};
+
+export function tintForTree(diagram, overlays) {
+  const tint = { nodes: {}, edges: {} };
+  if (!Array.isArray(diagram?.nodes) || !overlays) return tint;
+  const present = new Map(diagram.nodes.map(node => [node.id, node]));
+  const mark = (id, state) => { if (present.has(id)) put(tint.nodes, id, state); };
+
+  const fileEvidence = new Set(Object.keys(overlays.byFile || {}));
+  for (const [file, info] of Object.entries(overlays.byFile || {})) {
+    mark(hashId('file-', file), info?.visualState);
+    for (const dir of ancestorsOf(file)) mark(hashId('dir-', dir), info?.visualState);
+  }
+  // A drift that names modules but no file of one: the module directory itself is the evidence.
+  for (const [moduleId, info] of Object.entries(overlays.byModule || {})) {
+    const hasFiles = [...fileEvidence].some(file => file === moduleId || file.startsWith(moduleId + '/'));
+    if (hasFiles) continue;
+    mark(hashId('dir-', moduleId), info?.visualState);
+    for (const dir of ancestorsOf(moduleId + '/x')) mark(hashId('dir-', dir), info?.visualState);
+  }
+  for (const [id, state] of Object.entries(tint.nodes)) {
+    const parent = present.get(id)?.parent;
+    if (parent && parent !== 'root') put(tint.edges, edgeKey(parent, id), state);
+  }
+  return tint;
+}
+
+// Drift as Archify "findings": the 3D dependency page already knows how to list a finding and draw the
+// import edges it cites. An un-deferred drift is an error (red), a deferred one a warning. Drifts that
+// are still in the buffer are not shown.
+export function driftFindingsForAtlas(graph, overlays) {
+  const findings = [];
+  for (const entry of overlays?.entries || []) {
+    if (entry.status !== 'alert' && entry.status !== 'deferred') continue;
+    const imports = [];
+    for (const edge of entry.affectedEdges || []) {
+      for (const [file, links] of graph.links || []) {
+        if (graph.moduleOf(file) !== edge.from) continue;
+        for (const link of links) {
+          if (link.to && graph.moduleOf(link.to) === edge.to && imports.length < 80) imports.push({ file, to: link.to, ...(link.line ? { line: link.line } : {}) });
+        }
+      }
+    }
+    const first = (entry.affectedEdges || [])[0];
+    findings.push({
+      id: entry.id,
+      code: imports.length ? 'architecture/boundary' : 'architecture/drift',
+      severity: entry.status === 'alert' ? 'error' : 'warning',
+      message: String(entry.reason || entry.title || '') + (entry.status === 'deferred' ? '（已暂缓）' : ''),
+      subject: { boundary: { from: first?.from || entry.from || '', to: first?.to || entry.to || '' } },
+      evidence: { imports },
+      supportedFixes: [],
+    });
+  }
+  return findings;
 }
 
 export const emptyTint = () => ({ nodes: {}, edges: {} });

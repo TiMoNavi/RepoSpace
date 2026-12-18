@@ -19,7 +19,7 @@ import { explainArchitecture } from './lib/archify-explainer.mjs';
 import { buildDriftRemediationTask, buildEntryQuestion } from './lib/remediation-task.mjs';
 import { buildIncrementalScope, buildWatchFocusDiagram } from './lib/incremental-scope.mjs';
 import { enrichGalaxyWithFunctionalLayer } from './lib/galaxy-3d.mjs';
-import { tintForDiagram, tintForFunctionalArchitecture, emptyTint } from './lib/view-tint.mjs';
+import { tintForDiagram, tintForFunctionalArchitecture, tintForTree, driftFindingsForAtlas, emptyTint } from './lib/view-tint.mjs';
 import { resolveDrill, tintForDrill } from './lib/drill-diagrams.mjs';
 import { SessionActivityStore } from './lib/session-activity.mjs';
 import { AiWindowsMonitor } from './lib/ai-windows-monitor.mjs';
@@ -118,8 +118,10 @@ async function tintForView(name) {
     return tintForFunctionalArchitecture({ graph: index.graph, features: index.effectiveFeatures(), overlays });
   }
   if (name === 'file-tree' || name === 'local-sequence') {
-    try { return tintForDiagram(JSON.parse(await fs.promises.readFile(path.join(dataRoot, 'diagrams', name + '.json'), 'utf8')), overlays); }
-    catch { return emptyTint(); }
+    try {
+      const diagram = JSON.parse(await fs.promises.readFile(path.join(dataRoot, 'diagrams', name + '.json'), 'utf8'));
+      return name === 'file-tree' ? tintForTree(diagram, overlays) : tintForDiagram(diagram, overlays);
+    } catch { return emptyTint(); }
   }
   return emptyTint();
 }
@@ -1494,7 +1496,7 @@ function injectDriftOverlayIntoHtml(html, overlays, tint = null) {
     // Compact detail for side panels: where it is, why, and whether the user deferred it.
     entries: (overlays.entries || []).map(e => ({
       id: e.id, status: e.status, visualState: e.visualState, severity: e.severity, kind: e.kind,
-      title: e.title, reason: String(e.reason || '').slice(0, 200),
+      title: e.title, reason: String(e.reason || '').slice(0, 200), alertedAt: e.alertedAt || null, firstSeenAt: e.firstSeenAt || null,
       files: (e.affectedFiles || []).slice(0, 4), modules: (e.affectedModules || []).slice(0, 4),
       ...(e.deferReason ? { deferReason: String(e.deferReason).slice(0, 120) } : {}),
     })),
@@ -1590,6 +1592,13 @@ const drillMatch = /^\/view\/(drill-[gm]-[a-f0-9]{12}\.html)$/.exec(url.pathname
         if (match[1] === 'galaxy-3d') {
           try { body = await buildGalaxy3dHtml(await decoratedDiagram('galaxy-3d')); }
           catch (error) { console.error(`Galaxy drift render failed, serving stored page: ${error.stack || error}`); }
+        }
+        // Same for the 3D dependency page: drift is shown as findings the page already knows how to draw.
+        if (match[1] === 'dependency-3d') {
+          try {
+            const findings = driftFindingsForAtlas(index.graph, driftEngine.getOverlays());
+            if (findings.length) body = await build3dHtml({ ...index.atlasModel(), findings });
+          } catch (error) { console.error(`Dependency 3D drift render failed, serving stored page: ${error.stack || error}`); }
         }
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
         res.end(injectDriftOverlayIntoHtml(body, driftEngine.getOverlays(), await tintForView(match[1])));

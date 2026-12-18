@@ -10,7 +10,9 @@ import { DriftEngine } from '../src/lib/drift-engine.mjs';
 
 const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MIN = 60_000;
-const T0 = Date.parse('2026-12-18T10:00:00.000Z');
+// defer() stamps the real clock, so the fake clock starts an hour in the past and the later
+// steps land after it, whatever day the test runs on.
+const T0 = Date.now() - 60 * MIN;
 const at = minutes => new Date(T0 + minutes * MIN);
 const iso = minutes => at(minutes).toISOString();
 
@@ -33,7 +35,7 @@ test('the ledger remembers each step, so any past moment can be reconstructed', 
   const id = engine.getOverlays().entries[0].id;
   engine.defer(id, { reason: '先做别的' });             // deferred "now"
   const deferredAt = engine.getOverlays().entries[0].deferredAt;
-  engine.evaluate({ reports: [{ violations: [] }], turn: { turnId: 't2' }, now: at(40) }); // fixed
+  engine.evaluate({ reports: [{ violations: [] }], turn: { turnId: 't2' }, now: at(80) }); // fixed
 
   const steps = engine.timeline();
   assert.deepEqual(steps.map(s => s.status), ['grace', 'alert', 'deferred', 'resolved']);
@@ -47,7 +49,7 @@ test('the ledger remembers each step, so any past moment can be reconstructed', 
   assert.equal(red.items[0].title, 'UI 直连数据层');
   assert.equal(engine.stateAt(deferredAt).deferred, 1, 'light red after the user deferred it');
   assert.equal(engine.stateAt(deferredAt).alert, 0);
-  assert.deepEqual({ ...engine.stateAt(iso(41)), items: [] }, { alert: 0, deferred: 0, grace: 0, items: [] }, 'nothing left after the fix');
+  assert.deepEqual({ ...engine.stateAt(iso(81)), items: [] }, { alert: 0, deferred: 0, grace: 0, items: [] }, 'nothing left after the fix');
 
   // a new engine reading the saved ledger sees the same history
   const reloaded = new DriftEngine({ workspaceStore: new WorkspaceStore({ projectRoot: workspace }), gracePeriodMs: 10 * MIN, graceTurns: 0 });

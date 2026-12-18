@@ -47,7 +47,7 @@ export async function build3dHtml(model) {
   const mount = atlas.files.length
     ? 'window.__archifyAtlas3d.mount(document.getElementById("atlas3d-host"));'
     : 'document.getElementById("atlas3d-host").textContent="暂无 JS 或 TS 源文件";';
-  return '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>整体代码 3D 依赖图</title><style>html,body,#atlas3d-host{width:100%;height:100%;margin:0;background:#08111f;color:#e8f0fb;font:14px system-ui,sans-serif}#atlas3d-host{min-height:620px} ' + css + '</style></head><body><div id="atlas3d-host"></div><script id="bauify-analysis" type="application/json">' + safeJson({ ui: { locale: 'zh-CN', messages: messagesFor('zh-CN') } }) + '</script><script id="bauify-atlas-data" type="application/json">' + safeJson(atlas) + '</script><script id="bauify-atlas3d-data" type="application/json">' + safeJson(atlasModule.buildAtlas3dDetail({})) + '</script><script id="bauify-three" type="text/plain">' + three + '</script><script>' + translator + '</script><script>' + script + '\n' + mount + '</script></body></html>';
+  return '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>整体代码 3D 依赖图</title><style>html,body,#atlas3d-host{width:100%;height:100%;margin:0;background:#08111f;color:#e8f0fb;font:14px system-ui,sans-serif}#atlas3d-host{min-height:620px} ' + css + '</style></head><body><div id="atlas3d-host"></div><script id="bauify-analysis" type="application/json">' + safeJson({ ui: { locale: 'zh-CN', messages: messagesFor('zh-CN') } }) + '</script><script id="bauify-atlas-data" type="application/json">' + safeJson(atlas) + '</script><script id="bauify-atlas3d-data" type="application/json">' + safeJson(atlasModule.buildAtlas3dDetail({ findings: model.findings || [] })) + '</script><script id="bauify-three" type="text/plain">' + three + '</script><script>' + translator + '</script><script>' + script + '\n' + mount + '</script></body></html>';
 }
 
 function semanticSignature(fact) {
@@ -725,6 +725,9 @@ export class IncrementalIndex {
       fs.rmSync(stage, { recursive: true, force: true });
     }
   }
+
+  // The model the 3D dependency page is built from (the served page adds drift findings to it).
+  atlasModel() { return this.graph.atlasInput(); }
 
   // Render one diagram on demand (drill-down pages are generated per request, not stored).
   async renderDiagramHtml(type, diagram) {
