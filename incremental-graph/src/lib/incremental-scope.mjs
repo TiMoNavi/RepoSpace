@@ -1,11 +1,11 @@
 import path from 'node:path';
 
-function moduleOf(file) {
-  const parts = String(file || '').replaceAll('\\', '/').split('/');
-  return parts.length > 1 ? parts.slice(0, -1).slice(0, 2).join('/') : '(root)';
-}
+import { legacyModuleOf } from './module-resolver.mjs';
+
+const moduleFn = graph => (typeof graph?.moduleOf === 'function' ? file => graph.moduleOf(file) : legacyModuleOf);
 
 function summarizeModuleForScope(modId, graph, driftOverlays) {
+  const moduleOf = moduleFn(graph);
   const files = [];
   const functions = [];
   const callers = new Set();
@@ -65,6 +65,7 @@ export async function buildIncrementalScope({
   const branchInfo = workspaceStore ? workspaceStore.currentBranch() : { branch: 'default', branchSlug: 'default' };
   const classifiedFeatures = workspaceStore ? workspaceStore.readFeatures(branchInfo) : [];
   const driftOverlays = driftEngine ? driftEngine.getOverlays() : null;
+  const moduleOf = moduleFn(graph);
   const allModules = [...(graph?.modules?.keys() || [])].sort();
 
   const knownPrefixes = [
@@ -146,6 +147,7 @@ export async function buildIncrementalScope({
  * Automatically carries red/light_red driftState on every node and edge.
  */
 export function buildWatchFocusDiagram(watch, graph, driftOverlays = null) {
+  const moduleOf = moduleFn(graph);
   const byModule = driftOverlays?.byModule || {};
   const byFile = driftOverlays?.byFile || {};
   const byEdge = driftOverlays?.byEdge || {};

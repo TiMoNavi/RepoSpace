@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { legacyModuleOf } from './module-resolver.mjs';
 
 const ITEM_COLLECTIONS = ['components', 'nodes', 'participants', 'steps', 'types', 'states', 'entities', 'events', 'spans'];
 const CONNECTION_COLLECTIONS = ['connections', 'messages', 'edges', 'flows', 'transitions', 'relationships'];
@@ -45,10 +46,6 @@ function slugTokens(value) {
     .filter(token => token.length >= 2);
 }
 
-function moduleOfFile(file) {
-  const parts = file.split('/');
-  return parts.length > 1 ? parts.slice(0, -1).slice(0, 2).join('/') : '(root)';
-}
 
 function extractSublabelPaths(sublabel) {
   if (typeof sublabel !== 'string' || !sublabel.trim()) return [];
@@ -150,6 +147,8 @@ export function extractAndStripBlueprintMetadata(diagram, explicitBindings = nul
 }
 
 function collectCodeIndex(graph, treeFiles = []) {
+  // Modules come from the graph so Kotlin/Java package layers are separate modules.
+  const moduleOfFile = file => (typeof graph?.moduleOf === 'function' ? graph.moduleOf(file) : legacyModuleOf(file));
   const graphFiles = graph?.files instanceof Map ? [...graph.files.keys()] : [];
   const allTreeFiles = Array.isArray(treeFiles) ? treeFiles.map(normalizePosixPath).filter(Boolean) : [];
   const allFilesSet = new Set([...graphFiles, ...allTreeFiles]);
@@ -233,6 +232,7 @@ function collectCodeIndex(graph, treeFiles = []) {
     fileEdges,
     moduleEdges,
     fileMeta,
+    moduleOf: moduleOfFile,
   };
 }
 
@@ -341,7 +341,7 @@ function evaluateItem(item, codeIndex) {
     if (hits.length) {
       for (const file of hits) {
         matchedFiles.add(file);
-        matchedModules.add(moduleOfFile(file));
+        matchedModules.add(codeIndex.moduleOf(file));
       }
       if (codeIndex.modules.has(rawPath)) matchedModules.add(rawPath);
       matchReasons.add(item.explicitPaths.includes(rawPath) ? 'targetPath' : 'sublabelPath');
@@ -369,7 +369,7 @@ function evaluateItem(item, codeIndex) {
       for (const file of codeIndex.functionsByName.get(fnName)) {
         matchedFunctions.add(`${file}#${fnName}`);
         matchedFiles.add(file);
-        matchedModules.add(moduleOfFile(file));
+        matchedModules.add(codeIndex.moduleOf(file));
       }
       found = true;
     }
@@ -385,7 +385,7 @@ function evaluateItem(item, codeIndex) {
         const hits = matchTargetPath(cleanPath, codeIndex);
         for (const file of hits) {
           matchedFiles.add(file);
-          matchedModules.add(moduleOfFile(file));
+          matchedModules.add(codeIndex.moduleOf(file));
           matchReasons.add('pathLabel');
         }
       }
@@ -436,7 +436,7 @@ function evaluateItem(item, codeIndex) {
           const [file] = qualified.split('#');
           matchedFunctions.add(qualified);
           matchedFiles.add(file);
-          matchedModules.add(moduleOfFile(file));
+          matchedModules.add(codeIndex.moduleOf(file));
           matchReasons.add('functionName');
         }
       }
@@ -562,8 +562,8 @@ function collectActualEdgesBetween(sourceItem, targetItem, codeIndex) {
       if (fromFile === toFile) continue;
       if (codeIndex.fileEdges.has(`${fromFile}\0${toFile}`)) {
         fileEdges.push({ from: fromFile, to: toFile });
-        const fromMod = moduleOfFile(fromFile);
-        const toMod = moduleOfFile(toFile);
+        const fromMod = codeIndex.moduleOf(fromFile);
+        const toMod = codeIndex.moduleOf(toFile);
         if (fromMod !== toMod && !seenMod.has(`${fromMod}\0${toMod}`)) {
           seenMod.add(`${fromMod}\0${toMod}`);
           moduleEdges.push({ from: fromMod, to: toMod });
@@ -659,7 +659,7 @@ export function evaluateStructuralViolations({ blueprintId, planDiagram, evaluat
           to: toItem.id,
           affectedModules,
           affectedFiles,
-          affectedEdges: moduleEdges.length ? moduleEdges : fileEdges.map(e => ({ from: moduleOfFile(e.from), to: moduleOfFile(e.to) })),
+          affectedEdges: moduleEdges.length ? moduleEdges : fileEdges.map(e => ({ from: codeIndex.moduleOf(e.from), to: codeIndex.moduleOf(e.to) })),
         });
       }
     }
@@ -677,8 +677,8 @@ export function evaluateStructuralViolations({ blueprintId, planDiagram, evaluat
       const seenMod = new Set();
       for (const pair of codeIndex.fileEdges) {
         const [fromFile, toFile] = pair.split('\0');
-        const fromMod = moduleOfFile(fromFile);
-        const toMod = moduleOfFile(toFile);
+        const fromMod = codeIndex.moduleOf(fromFile);
+        const toMod = codeIndex.moduleOf(toFile);
         if (matchesScope(rule.from, fromMod, fromFile) && matchesScope(rule.to, toMod, toFile)) {
           matchedFileEdges.push({ from: fromFile, to: toFile });
           if (fromMod !== toMod && !seenMod.has(`${fromMod}\0${toMod}`)) {
@@ -688,7 +688,7 @@ export function evaluateStructuralViolations({ blueprintId, planDiagram, evaluat
         }
       }
       if (matchedFileEdges.length) {
-        const affectedModules = [...new Set(matchedFileEdges.flatMap(e => [moduleOfFile(e.from), moduleOfFile(e.to)]))].sort();
+        const affectedModules = [...new Set(matchedFileEdges.flatMap(e => [codeIndex.moduleOf(e.from), codeIndex.moduleOf(e.to)]))].sort();
         const affectedFiles = [...new Set(matchedFileEdges.flatMap(e => [e.from, e.to]))].sort();
         addViolation({
           blueprintId,
@@ -700,7 +700,7 @@ export function evaluateStructuralViolations({ blueprintId, planDiagram, evaluat
           to: rule.to,
           affectedModules,
           affectedFiles,
-          affectedEdges: matchedModEdges.length ? matchedModEdges : matchedFileEdges.map(e => ({ from: moduleOfFile(e.from), to: moduleOfFile(e.to) })),
+          affectedEdges: matchedModEdges.length ? matchedModEdges : matchedFileEdges.map(e => ({ from: codeIndex.moduleOf(e.from), to: codeIndex.moduleOf(e.to) })),
         });
       }
     }
@@ -720,8 +720,8 @@ export function evaluateStructuralViolations({ blueprintId, planDiagram, evaluat
     };
     for (const pair of codeIndex.fileEdges) {
       const [fromFile, toFile] = pair.split('\0');
-      const fromMod = moduleOfFile(fromFile);
-      const toMod = moduleOfFile(toFile);
+      const fromMod = codeIndex.moduleOf(fromFile);
+      const toMod = codeIndex.moduleOf(toFile);
       const fromLayer = layerOf(fromMod, fromFile);
       const toLayer = layerOf(toMod, toFile);
       if (fromLayer < 0 || toLayer < 0 || fromLayer === toLayer) continue;
@@ -796,7 +796,7 @@ export function compareBlueprintWithCode(planEntry, planDiagram, graph, treeFile
   const coveredModules = new Set();
   for (const item of evaluatedItems) {
     for (const mod of item.matchedModules) coveredModules.add(mod);
-    for (const file of item.matchedFiles) coveredModules.add(moduleOfFile(file));
+    for (const file of item.matchedFiles) coveredModules.add(codeIndex.moduleOf(file));
   }
 
   const unplannedModules = [];

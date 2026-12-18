@@ -34,11 +34,11 @@ function moduleOfFile(file) {
 const normalizeFile = file => String(file || '').replaceAll('\\', '/').replace(/^\.\//, '');
 
 // Does any touched file lie inside what this drift is about?
-function touchesEntry(entry, touched) {
+function touchesEntry(entry, touched, moduleOf = moduleOfFile) {
   if (!touched?.size) return false;
   const files = new Set(entry.affectedFiles || []);
   const modules = new Set(entry.affectedModules || []);
-  for (const file of touched) if (files.has(file) || modules.has(moduleOfFile(file))) return true;
+  for (const file of touched) if (files.has(file) || modules.has(moduleOf(file))) return true;
   return false;
 }
 
@@ -230,7 +230,7 @@ export class DriftEngine {
       existing.affectedEdges = violation.affectedEdges || [];
       const newTurn = Boolean(turnId && existing.lastTurnId !== turnId);
       if (existing.status === 'grace') {
-        if (touchesEntry(existing, touched)) {
+        if (touchesEntry(existing, touched, file => (typeof graph?.moduleOf === 'function' ? graph.moduleOf(file) : moduleOfFile(file)))) {
           existing.lastTouchedAt = nowIso;
           existing.quietTurns = 0;
           changed = true;

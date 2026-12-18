@@ -518,8 +518,11 @@ function adjust(counts, key, difference) {
   else counts.delete(key);
 }
 
+import { ModuleResolver } from './module-resolver.mjs';
+
 export class CodeGraph {
   constructor(files = {}, { aliases = null, projectRoot = null } = {}) {
+    this.resolver = new ModuleResolver();
     this.aliases = normalizeAliasConfig(aliases) || (projectRoot ? loadPathAliases(projectRoot) : null);
     this.files = new Map();
     this.users = new Map();
@@ -530,6 +533,30 @@ export class CodeGraph {
     this.kotlinPackages = new Map();
     this.kotlinUsers = new Map();
     this.apply(files, Object.keys(files));
+  }
+
+  moduleOf(file) { return this.resolver.moduleOf(file); }
+
+  // Module ids can change when files appear or disappear (the shared package prefix moves),
+  // so rebuild the per-module tallies from the files and links instead of patching them.
+  #rebuildModules() {
+    this.modules.clear();
+    this.edges.clear();
+    for (const [file, fact] of this.files) {
+      const id = this.moduleOf(file);
+      const group = this.modules.get(id) || { id, path: id === '(root)' ? '' : id, label: id, files: 0, loc: 0 };
+      group.files += 1;
+      group.loc += fact.loc;
+      this.modules.set(id, group);
+    }
+    for (const [file, links] of this.links) {
+      const from = this.moduleOf(file);
+      for (const edge of links) {
+        if (!edge.to) continue;
+        const to = this.moduleOf(edge.to);
+        if (to !== from) adjust(this.edges, from + '\0' + to, 1);
+      }
+    }
   }
 
   #adjustSetMap(map, key, value, sign) {
@@ -579,7 +606,7 @@ export class CodeGraph {
   }
 
   track(file, fact, sign) {
-    const id = moduleOf(file);
+    const id = this.moduleOf(file);
     const group = this.modules.get(id) || { id, path: id === '(root)' ? '' : id, label: id, files: 0, loc: 0 };
     group.files += sign;
     group.loc += sign * fact.loc;
@@ -627,9 +654,9 @@ export class CodeGraph {
       } else this.files.delete(file);
     }
     for (const file of affected) {
-      const from = moduleOf(file);
+      const from = this.moduleOf(file);
       const tally = (to, n) => {
-        if (to && moduleOf(to) !== from) adjust(this.edges, from + '\0' + moduleOf(to), n);
+        if (to && this.moduleOf(to) !== from) adjust(this.edges, from + '\0' + this.moduleOf(to), n);
       };
       for (const edge of this.links.get(file) || []) tally(edge.to, -1);
       if (!this.files.has(file)) { this.links.delete(file); continue; }
@@ -655,6 +682,7 @@ export class CodeGraph {
       }
       this.links.set(file, links);
     }
+    if (this.resolver.rebuild(this.files.keys())) this.#rebuildModules();
     return affected;
   }
 
@@ -679,7 +707,7 @@ export class CodeGraph {
     const hasJsTs = paths.some(p => !KOTLIN_SOURCE.test(p));
     const language = hasKotlin && hasJsTs ? 'ts+kotlin' : hasKotlin ? 'kotlin' : 'ts';
     return {
-      graph: { modules: [...modules.values()], fileModules: Object.fromEntries(paths.map(p => [p, moduleOf(p)])) },
+      graph: { modules: [...modules.values()], fileModules: Object.fromEntries(paths.map(p => [p, this.moduleOf(p)])) },
       facts: {
         repository: { language }, imports, unresolved,
         files: paths.map(path => ({ path, loc: this.files.get(path).loc, role: 'source' })),
