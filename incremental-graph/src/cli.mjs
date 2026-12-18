@@ -407,9 +407,9 @@ function startServer(onShutdown = () => {}) {
         return;
       }
       const status = index.aiStatus();
-      const modules = index.ai ? Object.values(index.ai.load().modules) : [];
+      const records = index.ai ? Object.values(index.ai.load().modules) : [];
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-      res.end(JSON.stringify({ ...status, modules }));
+      res.end(JSON.stringify({ ...status, records }));
       return;
     }
     if (url.pathname === '/api/catalog') {

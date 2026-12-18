@@ -122,7 +122,7 @@ async function callTool(name, args = {}) {
   }
   if (name === 'archify_understanding') {
     const value = await getJson('/api/understanding');
-    if (args.module) return { ...value, modules: (value.modules || []).filter(item => item.id === args.module) };
+    if (args.module) return { ...value, records: (value.records || []).filter(item => item.id === args.module) };
     return value;
   }
   if (name === 'archify_list_diagrams') {
