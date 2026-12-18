@@ -1236,7 +1236,8 @@
             const pitch = 0.27 + seededRand(cDef.id + 'pitch') * 0.10;
             return {
               arms, b: Math.tan(pitch), phase: seededRand(cDef.id + 'arm') * Math.PI * 2,
-              r0: 0.12 * Rd, Rd, diskX, diskZ, diskN,
+              // 只取旋涡星系靠中心的一段并放大到星系尺寸：r0 相对 Rd 放大约 2.2 倍，外圈大环不出现
+              r0: 0.26 * Rd, Rd, diskX, diskZ, diskN,
               // 盘面局部 (r, 臂序, 角度偏移, 盘面高度) → 相对星系中心的世界偏移
               at(r, arm, dTheta, y, out) {
                 const th = this.phase + arm * Math.PI * 2 / this.arms + Math.log(Math.max(r, 1e-3) / this.r0) / this.b + (dTheta || 0);
@@ -1665,7 +1666,7 @@
               { r: R0 * 1.00, sigma: R0 * 0.060, share: 0.44, spin: -0.0028 },
               { r: R0 * 1.28, sigma: R0 * 0.070, share: 0.30, spin: 0.0016 }
             ];
-            const SHELL_BUDGET = Math.round(BUDGET * 0.20);
+            const SHELL_BUDGET = Math.round(BUDGET * 0.26);
             const CELL = 0.30, CAP = 5;
             const grid = new Map();
             const cellKey = (x, y, z) => ((Math.floor(x / CELL) + 512) * 1024 + (Math.floor(y / CELL) + 512)) * 1024 + (Math.floor(z / CELL) + 512);
@@ -1761,27 +1762,27 @@
               }
               return null;
             };
-            // 星系三成分：核球 22%（暖白、致密）/ 旋臂 56%（主题色、沿对数螺旋）/ 盘面 22%（暗弱、指数盘）
+            // 星系三成分（相当于旋涡星系中心区域的特写）：核球 26%（暖白、饱满）/ 内段旋臂 56%（宽、团块感）/ 盘面 18%
             const SV = new THREE.Vector3();
             const sampleGalaxy = (n) => {
               const sp = n.ref.spiral;
               const Rd = sp.Rd;
               const u = rnd();
-              if (u < 0.20) {
-                const o = sampleOffset({ h: Rd * 0.11, flat: false });
+              if (u < 0.26) {
+                const o = sampleOffset({ h: Rd * 0.20, flat: false });
                 if (!o) return null;
                 SV.copy(sp.diskX).multiplyScalar(o.dx).addScaledVector(sp.diskZ, o.dz).addScaledVector(sp.diskN, o.dy * 0.6);
                 return { x: SV.x, y: SV.y, z: SV.z, comp: 0, rn: o.r / Rd };
               }
               if (u < 0.82) {
-                const rn = 0.10 + 0.95 * Math.pow(rnd(), 0.85);
-                const r = rn * Rd + gauss() * Rd * 0.022;
-                const spread = 0.07 + 0.09 * rn;
-                sp.at(Math.max(0.02, r), Math.floor(rnd() * sp.arms), gauss() * spread, gauss() * Rd * 0.03 * (1.1 - 0.6 * rn), SV);
+                const rn = 0.16 + 0.86 * Math.pow(rnd(), 0.9);
+                const r = rn * Rd + gauss() * Rd * 0.05;
+                const spread = 0.13 + 0.08 * rn;
+                sp.at(Math.max(0.02, r), Math.floor(rnd() * sp.arms), gauss() * spread, gauss() * Rd * 0.06 * (1.1 - 0.5 * rn), SV);
                 return { x: SV.x, y: SV.y, z: SV.z, comp: 1, rn };
               }
-              const rn = Math.min(1.15, -Math.log(Math.max(1e-4, rnd())) * 0.36);
-              sp.flat(rn * Rd, rnd() * Math.PI * 2, gauss() * Rd * 0.04, SV);
+              const rn = Math.min(1.05, -Math.log(Math.max(1e-4, rnd())) * 0.42);
+              sp.flat(rn * Rd, rnd() * Math.PI * 2, gauss() * Rd * 0.07, SV);
               return { x: SV.x, y: SV.y, z: SV.z, comp: 2, rn };
             };
             const ARM_TINT = new THREE.Color('#d8e8ff');
@@ -1796,7 +1797,7 @@
                   let bright;
                   if (o.comp === 0) {
                     col.copy(n.col).lerp(WARM, 0.78);
-                    bright = 0.85 + 0.3 * (1 - Math.min(1, o.rn / 0.3));
+                    bright = 0.80 + 0.35 * (1 - Math.min(1, o.rn / 0.45));
                   } else if (o.comp === 1) {
                     col.copy(n.col).lerp(ARM_TINT, 0.18).lerp(WARM, Math.max(0, 0.45 - o.rn) * 0.9);
                     bright = 0.85 + 0.45 * (1 - Math.min(1, o.rn));
@@ -1868,7 +1869,7 @@
                 }
                 const mag = magnitude();
                 const depthK = li === 0 ? 0.55 : (li === 2 ? 0.75 : 1.0);
-                push(P.x, P.y, P.z, owner, (0.16 + mag.size * 0.7) * (li === 2 ? 1.15 : 1.0), palette[Math.floor(rnd() * palette.length)], mag.bright * 0.7 * depthK);
+                push(P.x, P.y, P.z, owner, (0.20 + mag.size * 0.75) * (li === 2 ? 1.15 : 1.0), palette[Math.floor(rnd() * palette.length)], mag.bright * 0.8 * depthK);
               }
             });
 
@@ -1882,21 +1883,21 @@
                 for (let k = 0; k < 4; k++) {
                   haze.push({
                     x: gauss() * Rd * 0.05, y: gauss() * Rd * 0.03, z: gauss() * Rd * 0.05,
-                    owner: ni, size: Rd * (0.75 + rnd() * 0.3),
-                    col: n.col.clone().lerp(WARM, 0.7), a: 0.26
+                    owner: ni, size: Rd * (0.80 + rnd() * 0.30),
+                    col: n.col.clone().lerp(WHITE, 0.35).lerp(WARM, 0.3), a: 0.24
                   });
                 }
                 // 沿旋臂的星云：连续的柔光带勾出旋臂形状
-                const perArm = 30;
+                const perArm = 22;
                 for (let arm = 0; arm < sp.arms; arm++) {
                   for (let k = 0; k < perArm; k++) {
-                    const rn = 0.14 + 0.82 * (k + rnd() * 0.8) / perArm;
-                    const v = sp.at(rn * Rd, arm, gauss() * 0.05, gauss() * Rd * 0.02);
+                    const rn = 0.18 + 0.80 * (k + rnd() * 0.8) / perArm;
+                    const v = sp.at(rn * Rd, arm, gauss() * 0.10, gauss() * Rd * 0.04);
                     haze.push({
                       x: v.x, y: v.y, z: v.z, owner: ni,
-                      size: Rd * (0.42 + 0.22 * (1 - rn) + rnd() * 0.10),
+                      size: Rd * (0.36 + 0.20 * (1 - rn) + rnd() * 0.10),
                       col: n.col.clone().lerp(WARM, Math.max(0, 0.4 - rn) * 0.8),
-                      a: 0.15 * (1.15 - 0.6 * rn)
+                      a: 0.13 * (1.15 - 0.6 * rn)
                     });
                   }
                 }
@@ -1993,7 +1994,8 @@
                     a = (0.06 * mix(0.35, 1.0, vHemi) + 0.84 * wp.w) * aA * uCloudGain;
                   } else {
                     float f = dot(normalize(wp.xyz), uCamDir);
-                    a = (0.16 + 0.36 * smoothstep(-0.28, 0.35, f)) * aA * uDustG * uAmbient;
+                    // 占位星尘：正面更亮；球面轮廓处（f≈0）再加一圈，让空白区域也能看出球面
+                    a = (0.26 + 0.55 * smoothstep(-0.28, 0.35, f) + 0.22 * (1.0 - abs(f))) * aA * uDustG * uAmbient;
                   }
                   float dn = depthN(wp.xyz);
                   a *= mix(1.18, 0.42, dn);
