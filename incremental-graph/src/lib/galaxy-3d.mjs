@@ -41,6 +41,10 @@ const SHIP_PALETTE = [
   { name: 'Aider-05', color: '#818cf8', speed: 0.15 },
 ];
 
+// 测试目录（test/tests/__tests__/spec/fixtures/e2e 任一级）与 *.test.* / *.spec.* 文件
+const TEST_PATH = /(^|\/)(tests?|__tests__|specs?|fixtures?|e2e)(\/|$)|\.(test|spec)\.[cm]?[jt]sx?$/i;
+export const isTestPath = filePath => TEST_PATH.test(String(filePath || ''));
+
 function safeJsonForHtml(value) {
   return JSON.stringify(value)
     .replace(/</g, '\\u003c')
@@ -151,50 +155,6 @@ function slugKey(text) {
     .replace(/^-+|-+$/g, '') || createHash('sha1').update(String(text)).digest('hex').slice(0, 6);
 }
 
-function pickTopBackboneLinks(weightMap, nodeIds, maxLinks = 6) {
-  const entries = [...weightMap.entries()]
-    .map(([key, weight]) => {
-      const [a, b] = key.split('|');
-      return { a, b, weight };
-    })
-    .sort((x, y) => (y.weight - x.weight) || x.a.localeCompare(y.a) || x.b.localeCompare(y.b));
-
-  if (entries.length <= maxLinks) {
-    return entries.map(e => [e.a, e.b]);
-  }
-
-  // Maximum-weight spanning forest first so clusters stay connected cleanly, then top remaining links up to maxLinks
-  const parent = new Map(nodeIds.map(id => [id, id]));
-  const find = x => {
-    let cur = x;
-    while (parent.get(cur) !== cur) cur = parent.get(cur);
-    return cur;
-  };
-  const chosen = [];
-  const chosenKeys = new Set();
-  for (const e of entries) {
-    if (chosen.length >= maxLinks) break;
-    if (!parent.has(e.a)) parent.set(e.a, e.a);
-    if (!parent.has(e.b)) parent.set(e.b, e.b);
-    const ra = find(e.a);
-    const rb = find(e.b);
-    if (ra !== rb) {
-      parent.set(ra, rb);
-      chosen.push([e.a, e.b]);
-      chosenKeys.add(`${e.a}|${e.b}`);
-    }
-  }
-  for (const e of entries) {
-    if (chosen.length >= maxLinks) break;
-    const k = `${e.a}|${e.b}`;
-    if (!chosenKeys.has(k)) {
-      chosen.push([e.a, e.b]);
-      chosenKeys.add(k);
-    }
-  }
-  return chosen;
-}
-
 /**
  * Build a deterministic, serializable Galaxy 3D diagram JSON from CodeGraph.atlasInput() + optional flow/features/turn context.
  */
@@ -214,8 +174,11 @@ export function buildGalaxyDiagram(atlasModel, options = {}) {
   const activeTurn = options.turn || null;
 
   const fileModules = graph.fileModules || {};
+  // 测试文件自动忽略：测试目录、夹具、*.test.* / *.spec.* 不进入星系图（它们 import 一切，会淹没真实结构）
   const filesMap = new Map();
+  let ignoredTestFiles = 0;
   for (const file of facts.files || []) {
+    if (isTestPath(file.path)) { ignoredTestFiles++; continue; }
     filesMap.set(file.path, {
       path: file.path,
       loc: Number(file.loc) || 1,
@@ -244,7 +207,93 @@ export function buildGalaxyDiagram(atlasModel, options = {}) {
     Math.min(fEntry.loc / 40, 6) +
     Math.min(fEntry.functions.length * 0.4, 3);
 
-  // Classify files into balanced top-level elliptical galaxies (5~8 domains like Nebula 3d.html)
+  // ===========================================================================
+  // 分区与层级 v2：目录结构为骨架，import 关系为粘合剂
+  //   · 每个文件都有归属：没有被提升为恒星的文件记入所在星团的 hiddenCount，并挂到关系最紧的恒星上做伴星；
+  //   · 星系数随仓库规模自适应（√(文件数/9)，4~9 个）：过大的域沿目录树拆开，过碎的域按 import 亲和度并入；
+  //   · 容器的子节点超过上限时，小目录按 import 亲和度并入关系最紧的兄弟（保留为它的子目录），
+  //     与谁都没有关系的收进显式的「其余 N 个目录」，不再硬塞给最后一个兄弟；
+  //   · 平铺目录按目录内 import 连通分量拆分，其次按文件名前缀，最后才留作直属文件；
+  //   · 所有连线来自真实 import：带权重与主方向（from 依赖 to），不再编造“主干”连线。
+  // ===========================================================================
+  const fileImports = [];
+  for (const edge of resolvedImports) {
+    if (!edge.to || edge.to === edge.from || !filesMap.has(edge.from) || !filesMap.has(edge.to)) continue;
+    fileImports.push(edge);
+  }
+  const neighbors = new Map();
+  for (const f of filesMap.keys()) neighbors.set(f, new Map());
+  for (const e of fileImports) {
+    const a = neighbors.get(e.from);
+    const b = neighbors.get(e.to);
+    a.set(e.to, (a.get(e.to) || 0) + 1);
+    b.set(e.from, (b.get(e.from) || 0) + 1);
+  }
+  // 一组文件与若干候选组之间的 import 亲和度（双向计数），返回最强者下标，-1 表示毫无关系
+  const affinityIndex = (filePaths, candidateSets) => {
+    const own = new Set(filePaths);
+    const score = new Array(candidateSets.length).fill(0);
+    for (const p of own) {
+      for (const [q, w] of neighbors.get(p) || []) {
+        if (own.has(q)) continue;
+        for (let i = 0; i < candidateSets.length; i++) if (candidateSets[i].has(q)) score[i] += w;
+      }
+    }
+    let best = -1;
+    let bestW = 0;
+    score.forEach((w, i) => { if (w > bestW) { bestW = w; best = i; } });
+    return best;
+  };
+  const stripRel = (dirPath, stripPrefixes) => {
+    for (const pre of stripPrefixes) {
+      if (dirPath === pre) return '';
+      if (dirPath.startsWith(pre + '/')) return dirPath.slice(pre.length + 1);
+    }
+    return dirPath;
+  };
+  const toItems = (files, stripPrefixes) => files.map(f => ({ file: f, segs: stripRel(f.dirPath, stripPrefixes).split('/').filter(Boolean) }));
+  // 去掉所有条目共享的单一目录前缀，返回被折叠的前缀标签
+  const collapseCommon = items => {
+    const label = [];
+    while (items.length > 0 && items.every(it => it.segs.length > 0 && it.segs[0] === items[0].segs[0])) {
+      label.push(items[0].segs[0]);
+      for (const it of items) it.segs = it.segs.slice(1);
+    }
+    return label.join('/');
+  };
+  const groupByHead = items => {
+    const parts = new Map();
+    const direct = [];
+    for (const it of items) {
+      if (it.segs.length > 0) {
+        const head = it.segs[0];
+        if (!parts.has(head)) parts.set(head, []);
+        parts.get(head).push({ file: it.file, segs: it.segs.slice(1) });
+      } else {
+        direct.push(it);
+      }
+    }
+    return { parts, direct };
+  };
+  const pathsOf = list => list.map(it => it.file.path);
+  // 一个子目录占了容器 ≥70% 的文件时，它只是“包装层”：把它的子目录提升一级（可反复），避免 L2 只有一个空壳
+  const unwrapDominant = (parts, total) => {
+    let list = [...parts];
+    for (let guard = 0; guard < 4; guard++) {
+      list.sort((a, b) => b[1].length - a[1].length);
+      const [topName, topItems] = list[0] || [];
+      if (!topItems || topItems.length < total * 0.7) break;
+      const inner = groupByHead(topItems);
+      if (inner.parts.size + (inner.direct.length ? 1 : 0) < 2) break;
+      const names = new Set(list.slice(1).map(([n]) => n));
+      const lifted = [...inner.parts.entries()].map(([n, l]) => [names.has(n) ? `${topName}/${n}` : n, l]);
+      if (inner.direct.length) lifted.push([`${topName} 根文件`, inner.direct.map(it => ({ file: it.file, segs: [] }))]);
+      list = [...lifted, ...list.slice(1)];
+    }
+    return list;
+  };
+
+  // ---- 1) 星系：按功能配置/顶层目录播种，再按规模拆分与合并 --------------------------
   const classifyFileGalaxy = fileEntry => {
     const relPath = fileEntry.path;
     const modId = fileEntry.moduleId;
@@ -252,115 +301,95 @@ export function buildGalaxyDiagram(atlasModel, options = {}) {
       f.paths.some(p => relPath === p || relPath.startsWith(p + '/') || modId === p || modId.startsWith(p + '/'))
     );
     if (matched) {
-      return {
-        id: 'gal-' + matched.id,
-        name: matched.label,
-        stripPrefixes: matched.paths,
-        order: features.indexOf(matched),
-      };
+      return { id: 'gal-' + matched.id, name: matched.label, stripPrefixes: matched.paths, order: features.indexOf(matched) };
     }
     const parts = relPath.split('/').filter(Boolean);
     if (parts.length >= 3 && ['src', 'lib', 'packages', 'modules', 'vendor', 'apps'].includes(parts[0])) {
       const key = parts.slice(0, 2).join('/');
-      return {
-        id: 'gal-' + slugKey(key),
-        name: `${parts[1]} 星系`,
-        stripPrefixes: [key],
-        order: 100,
-      };
+      return { id: 'gal-' + slugKey(key), name: `${parts[1]} 星系`, stripPrefixes: [key], order: 100 };
     }
     const top = parts.length > 1 ? parts[0] : 'core';
-    return {
-      id: 'gal-' + slugKey(top),
-      name: `${top} 星系`,
-      stripPrefixes: parts.length > 1 ? [top] : [],
-      order: 200,
-    };
+    return { id: 'gal-' + slugKey(top), name: `${top} 星系`, stripPrefixes: parts.length > 1 ? [top] : [], order: 200 };
   };
 
-  const rawBuckets = new Map();
-  for (const fileEntry of filesMap.values()) {
-    const gal = classifyFileGalaxy(fileEntry);
-    if (!rawBuckets.has(gal.id)) {
-      rawBuckets.set(gal.id, {
-        id: gal.id,
-        name: gal.name,
-        stripPrefixes: gal.stripPrefixes,
-        order: gal.order,
-        files: [],
-        totalLoc: 0,
-      });
-    }
-    const bucket = rawBuckets.get(gal.id);
-    bucket.files.push(fileEntry);
-    bucket.totalLoc += fileEntry.loc;
-  }
-
-  // Auto-split oversized catch-all galaxy (> 48% of repo & >= 40 files) when total galaxies < 6 so L1 looks balanced
-  const expandedBuckets = [];
-  const totalRepoFiles = Math.max(1, filesMap.size);
-  for (const bucket of rawBuckets.values()) {
-    if (rawBuckets.size < 7 && bucket.files.length >= 45 && bucket.files.length / totalRepoFiles > 0.45) {
-      const subDomainMap = new Map();
-      for (const f of bucket.files) {
-        let rel = f.dirPath;
-        for (const pre of bucket.stripPrefixes) {
-          if (rel === pre) { rel = ''; break; }
-          if (rel.startsWith(pre + '/')) { rel = rel.slice(pre.length + 1); break; }
-        }
-        const segs = rel.split('/').filter(Boolean);
-        // Skip single shared umbrella segment (e.g. modules/code-analysis -> split into code-analysis/<sub-domain>)
-        const subKey = segs.length >= 2 ? `${segs[0]}/${segs[1]}` : (segs[0] || 'core');
-        if (!subDomainMap.has(subKey)) subDomainMap.set(subKey, []);
-        subDomainMap.get(subKey).push(f);
+  let buckets = [];
+  {
+    const byId = new Map();
+    for (const fileEntry of filesMap.values()) {
+      const gal = classifyFileGalaxy(fileEntry);
+      if (!byId.has(gal.id)) {
+        byId.set(gal.id, { ...gal, files: [] });
+        buckets.push(byId.get(gal.id));
       }
-      if (subDomainMap.size >= 3) {
-        // Partition sub-domains into 2~3 balanced sibling galaxies (e.g. 分析提取 / 规则与图谱 / 视图与测试)
-        const testFiles = [];
-        const coreFiles = [];
-        for (const [k, list] of subDomainMap.entries()) {
-          if (/(^|\/)test(s)?($|\/)/i.test(k)) testFiles.push(...list);
-          else coreFiles.push(...list);
-        }
-        if (testFiles.length >= 12 && coreFiles.length >= 12) {
-          expandedBuckets.push({
-            id: bucket.id,
-            name: bucket.name,
-            stripPrefixes: bucket.stripPrefixes,
-            order: bucket.order,
-            files: coreFiles,
-            totalLoc: coreFiles.reduce((s, x) => s + x.loc, 0),
-          });
-          expandedBuckets.push({
-            id: `${bucket.id}-verify`,
-            name: `${bucket.name}·验证域`,
-            stripPrefixes: bucket.stripPrefixes,
-            order: bucket.order + 0.5,
-            files: testFiles,
-            totalLoc: testFiles.reduce((s, x) => s + x.loc, 0),
-          });
-          continue;
-        }
-      }
+      byId.get(gal.id).files.push(fileEntry);
     }
-    expandedBuckets.push(bucket);
   }
+  const totalFiles = Math.max(1, filesMap.size);
+  const TARGET_GALAXIES = Math.max(4, Math.min(9, Math.round(Math.sqrt(totalFiles / 9))));
+  const MAX_GALAXIES = 9;
 
-  const sortedGalaxies = expandedBuckets
-    .sort((a, b) => (b.files.length - a.files.length) || (a.order - b.order) || a.id.localeCompare(b.id))
-    .slice(0, 8);
-  // Merge any tiny tail (> 8th galaxy) into the last galaxy so L1 remains crisp (max 8 galaxies)
-  if (expandedBuckets.length > 8) {
-    const tail = expandedBuckets.slice(8);
-    const last = sortedGalaxies[sortedGalaxies.length - 1];
-    for (const tb of tail) {
-      last.files.push(...tb.files);
-      last.totalLoc += tb.totalLoc;
+  // 1a) 拆分：最大的域若明显超过平均规模，沿目录树把主要子目录拆成独立星系，小子目录按亲和度跟随
+  for (let guard = 0; guard < 12 && buckets.length < MAX_GALAXIES; guard++) {
+    const avg = totalFiles / TARGET_GALAXIES;
+    // 未达目标数时拆“明显偏大”的域；已达目标但某个域仍占全仓 35% 以上时继续拆
+    const big = [...buckets]
+      .filter(b => !b.unsplittable && b.files.length >= 30 &&
+        (buckets.length < TARGET_GALAXIES ? b.files.length > avg * 1.45 : b.files.length > totalFiles * 0.35))
+      .sort((a, b) => b.files.length - a.files.length)[0];
+    if (!big) break;
+    const items = toItems(big.files, big.stripPrefixes);
+    collapseCommon(items);
+    const headSplit = groupByHead(items);
+    const parts = new Map(unwrapDominant([...headSplit.parts.entries()], items.length));
+    const direct = headSplit.direct;
+    const minPart = Math.max(8, big.files.length * 0.12);
+    const room = Math.max(TARGET_GALAXIES, buckets.length + 1) - buckets.length + 1;
+    const major = [...parts.entries()]
+      .filter(([, list]) => list.length >= minPart)
+      .sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]))
+      .slice(0, Math.max(2, room));
+    if (major.length < 2) { big.unsplittable = true; continue; }
+    const majorSets = major.map(([, list]) => new Set(pathsOf(list)));
+    const majorFiles = major.map(([, list]) => list.map(it => it.file));
+    const minorGroups = [...parts.entries()].filter(([name]) => !major.some(([m]) => m === name)).map(([, list]) => list);
+    if (direct.length) minorGroups.push(direct);
+    for (const list of minorGroups) {
+      const idx = affinityIndex(pathsOf(list), majorSets);
+      const target = idx >= 0 ? idx : 0;
+      majorFiles[target].push(...list.map(it => it.file));
+      for (const p of pathsOf(list)) majorSets[target].add(p);
     }
+    const replacement = major.map(([name], i) => ({
+      id: `${big.id}-${slugKey(name)}`,
+      name: `${big.baseName || big.name}·${name}`,
+      baseName: big.baseName || big.name,
+      stripPrefixes: big.stripPrefixes,
+      order: big.order + i * 0.01,
+      files: majorFiles[i],
+    }));
+    buckets = buckets.flatMap(b => (b === big ? replacement : [b]));
   }
+  // 1b) 合并：过碎的域（< 1.5% 且 < 6 个文件）或超过上限时，最小的域并入与它 import 关系最紧的域
+  for (let guard = 0; guard < 64; guard++) {
+    const sorted = [...buckets].sort((a, b) => a.files.length - b.files.length);
+    const tiny = sorted.find(b => b.files.length < 6 && b.files.length < totalFiles * 0.015);
+    const victim = buckets.length > MAX_GALAXIES ? sorted[0] : tiny;
+    if (!victim || buckets.length <= 1) break;
+    const others = buckets.filter(b => b !== victim);
+    const idx = affinityIndex(victim.files.map(f => f.path), others.map(b => new Set(b.files.map(f => f.path))));
+    const host = idx >= 0 ? others[idx] : others.sort((a, b) => b.files.length - a.files.length)[0];
+    host.files.push(...victim.files);
+    host.adopted = [...(host.adopted || []), victim.name];
+    buckets = others;
+  }
+  const sortedGalaxies = buckets
+    .sort((a, b) => (b.files.length - a.files.length) || (a.order - b.order) || a.id.localeCompare(b.id));
+  const galaxyOfFile = new Map();
+  for (const g of sortedGalaxies) for (const f of g.files) galaxyOfFile.set(f.path, g.id);
 
   const maxFilesInGalaxy = Math.max(1, ...sortedGalaxies.map(g => g.files.length));
   const fileToSystemId = new Map();
+  const fileToGroupChain = new Map(); // 所有文件（含未提升为恒星的）→ [galId, grp1, grp2, ...]
   const systemToChainIds = new Map(); // sysId -> [galId, topSubId, childSubId, ..., sysId]
   const allSystems = [];
 
@@ -384,7 +413,7 @@ export function buildGalaxyDiagram(atlasModel, options = {}) {
     }
   }
 
-  const createStarSystemDef = (fEntry, sIdx, siblingCount, overflowFiles, galaxyId, chainIds) => {
+  const createStarSystemDef = (fEntry, sIdx, siblingCount, companionFiles, galaxyId, chainIds) => {
     const isBlackhole = blackholeFile === fEntry.path;
     const rawSysId = 'sys-' + createHash('sha1').update(fEntry.path).digest('hex').slice(0, 10);
     const sysId = isBlackhole ? 'sys-blackhole' : rawSysId;
@@ -398,20 +427,19 @@ export function buildGalaxyDiagram(atlasModel, options = {}) {
     const baseName = path.posix.basename(fEntry.path);
     const stemName = baseName.replace(/\.[^.]+$/, '');
 
-    const companions = sIdx === 0 ? overflowFiles.slice(0, 3).map(of => path.posix.basename(of.path)) : [];
-    for (const ofFile of (sIdx === 0 ? overflowFiles : [])) {
-      fileToSystemId.set(ofFile.path, sysId);
-    }
+    for (const cf of companionFiles) fileToSystemId.set(cf.path, sysId);
+    const companions = companionFiles.slice(0, 3).map(of => path.posix.basename(of.path));
     const fnPlanets = fEntry.functions.slice(0, Math.max(1, 4 - companions.length)).map(fn => fn + '()');
     const planets = [...companions, ...fnPlanets];
-    if (planets.length === 0) {
-      planets.push(baseName);
-    }
+    if (planets.length === 0) planets.push(baseName);
 
+    // 行星连线只来自真实 import：伴星文件 ↔ 主星文件之间（行星 0..k-1 为伴星）
     const planetLinks = [];
-    for (let i = 0; i + 1 < Math.min(planets.length, 4); i++) {
-      planetLinks.push([i, i + 1]);
-    }
+    companions.forEach((_, ci) => {
+      const cPath = companionFiles[ci].path;
+      const w = (neighbors.get(fEntry.path) || new Map()).get(cPath) || 0;
+      if (w > 0 && fnPlanets.length > 0) planetLinks.push([ci, companions.length]);
+    });
 
     const deg = (inDegree.get(fEntry.path) || 0) + (outDegree.get(fEntry.path) || 0);
     const size = Number(Math.min(0.56, Math.max(0.34, 0.34 + Math.log10(fEntry.loc + 10) * 0.075 + Math.min(deg, 10) * 0.012)).toFixed(2));
@@ -426,9 +454,11 @@ export function buildGalaxyDiagram(atlasModel, options = {}) {
       star: fEntry.path,
       planets,
       planetLinks,
+      companionCount: companionFiles.length,
       skills: [
         `${fEntry.loc} 行代码`,
         `入度 ${inDegree.get(fEntry.path) || 0} / 出度 ${outDegree.get(fEntry.path) || 0}`,
+        ...(companionFiles.length ? [`另含 ${companionFiles.length} 个关联文件`] : []),
       ],
       ...(isBlackhole ? { isBlackhole: true } : {}),
     };
@@ -437,242 +467,187 @@ export function buildGalaxyDiagram(atlasModel, options = {}) {
     return sysDef;
   };
 
-  // Build recursive directory/prefix star cluster hierarchy: Galaxy -> Cluster -> Sub-cluster -> ... -> Star Systems
-  const MAX_CLUSTER_DEPTH = 3;
-  const buildRecursiveClusterTree = (files, stripPrefixes, galaxyId) => {
-    // Compute clean relative segments inside this galaxy
-    const items = files.map(f => {
-      let rel = f.dirPath;
-      for (const pre of stripPrefixes) {
-        if (rel === pre) { rel = ''; break; }
-        if (rel.startsWith(pre + '/')) { rel = rel.slice(pre.length + 1); break; }
-      }
-      const segs = rel.split('/').filter(Boolean);
-      return { file: f, segs };
-    });
-
-    // Strip single-child common root directory so L2 doesn't wrap the whole galaxy in 1 redundant folder
-    while (items.length > 0 && items.every(it => it.segs.length > 0 && it.segs[0] === items[0].segs[0])) {
-      for (const it of items) it.segs = it.segs.slice(1);
+  // 选出要提升为恒星的文件；其余文件按 import 亲和度挂到某颗恒星上（无关系则挂到第一颗）
+  const promoteStars = (files, budget, galaxyId, chain) => {
+    const ranked = [...files].sort((a, b) => fileScore(b) - fileScore(a) || a.path.localeCompare(b.path));
+    if (blackholeFile) {
+      const bhIdx = ranked.findIndex(f => f.path === blackholeFile);
+      if (bhIdx >= budget) ranked.unshift(...ranked.splice(bhIdx, 1));
     }
+    const primary = ranked.slice(0, Math.max(1, Math.min(budget, ranked.length)));
+    const rest = ranked.slice(primary.length);
+    const companions = primary.map(() => []);
+    const primarySets = primary.map(f => new Set([f.path]));
+    for (const f of rest) {
+      const idx = affinityIndex([f.path], primarySets);
+      companions[idx >= 0 ? idx : 0].push(f);
+    }
+    for (const f of files) fileToGroupChain.set(f.path, chain);
+    return {
+      systems: primary.map((f, i) => createStarSystemDef(f, i, primary.length, companions[i], galaxyId, chain)),
+      hidden: rest.length,
+    };
+  };
 
-    const subdivideNode = (nodeItems, label, keyPath, depth, siblingIdx, siblingTotal, chainAncestors) => {
+  // ---- 2) 星系内递归星团树 -------------------------------------------------------
+  const MAX_CLUSTER_DEPTH = 4;
+  const MAX_KIDS = 6;
+  const LEAF_MAX = 7;
+  const groupPosition = (grpId, siblingIdx, siblingTotal, depth) => {
+    const gAngle = (siblingIdx / Math.max(1, siblingTotal)) * Math.PI * 2 + seededFloat(grpId) * 0.65;
+    const radialSpan = depth === 1 ? 0.165 : (depth === 2 ? 0.155 : 0.135);
+    return {
+      dx: Number((Math.cos(gAngle) * radialSpan).toFixed(3)),
+      dy: Number((Math.sin(gAngle) * (radialSpan * 0.86)).toFixed(3)),
+      dr: Number((((siblingIdx % 2 === 0 ? 1 : -1) * (0.34 + seededFloat(grpId + ':dr') * 0.28))).toFixed(2)),
+    };
+  };
+  // 平铺目录：先按目录内 import 连通分量拆，其次按文件名前缀，剩下的留作直属文件
+  const splitFlat = list => {
+    const parent = new Map(list.map(it => [it.file.path, it.file.path]));
+    const find = x => { while (parent.get(x) !== x) { parent.set(x, parent.get(parent.get(x))); x = parent.get(x); } return x; };
+    for (const it of list) {
+      for (const q of (neighbors.get(it.file.path) || new Map()).keys()) {
+        if (parent.has(q)) parent.set(find(it.file.path), find(q));
+      }
+    }
+    const comps = new Map();
+    for (const it of list) {
+      const r = find(it.file.path);
+      if (!comps.has(r)) comps.set(r, []);
+      comps.get(r).push(it);
+    }
+    const parts = [];
+    const singles = [];
+    for (const comp of comps.values()) {
+      if (comp.length >= 2 && comp.length < list.length) {
+        const hub = [...comp].sort((a, b) => fileScore(b.file) - fileScore(a.file) || a.file.path.localeCompare(b.file.path))[0];
+        const stem = path.posix.basename(hub.file.path).replace(/\.[^.]+$/, '');
+        parts.push([`${stem} 关联组`, comp]);
+      } else {
+        singles.push(...comp);
+      }
+    }
+    const prefixMap = new Map();
+    for (const it of singles) {
+      const stem = path.posix.basename(it.file.path).replace(/\.[^.]+$/, '');
+      const token = stem.split(/[-_.]/)[0];
+      if (!prefixMap.has(token)) prefixMap.set(token, []);
+      prefixMap.get(token).push(it);
+    }
+    const direct = [];
+    for (const [token, arr] of prefixMap) {
+      if (arr.length >= 2 && arr.length < list.length) parts.push([`${token}-*`, arr]);
+      else direct.push(...arr);
+    }
+    return { parts, direct };
+  };
+
+  const buildClusterTree = (files, stripPrefixes, galaxyId) => {
+    const items = toItems(files, stripPrefixes);
+    collapseCommon(items);
+
+    const subdivide = (nodeItems, label, keyPath, depth, siblingIdx, siblingTotal, chainAncestors, extra = {}) => {
       const grpId = 'grp-' + createHash('sha1').update(`${galaxyId}:${keyPath}:${depth}`).digest('hex').slice(0, 9);
-      const nextChain = [...chainAncestors, grpId];
+      const pos = groupPosition(grpId, siblingIdx, siblingTotal, depth);
+      const curItems = nodeItems.map(it => ({ file: it.file, segs: it.segs }));
+      const collapsed = collapseCommon(curItems);
+      const curLabel = [label, collapsed].filter(Boolean).join('/') || '核心星团';
+      const fileCount = curItems.length;
+      const loc = curItems.reduce((s, it) => s + it.file.loc, 0);
 
-      // Collapse single-child intermediate directory chains (e.g. a/b/c -> "a/b/c")
-      let curItems = nodeItems;
-      let curLabel = label;
-      while (
-        curItems.length > 0 &&
-        curItems.every(it => it.segs.length > 0 && it.segs[0] === curItems[0].segs[0])
-      ) {
-        const nextSeg = curItems[0].segs[0];
-        curLabel = curLabel ? `${curLabel}/${nextSeg}` : nextSeg;
-        curItems = curItems.map(it => ({ file: it.file, segs: it.segs.slice(1) }));
-      }
-
-      // Group by next directory segment, or if flat & large (>= 7 files), split by file stem prefix (e.g. workflow-*, visual-check-*)
-      const childBuckets = new Map();
-      const directFiles = [];
-      for (const it of curItems) {
-        if (it.segs.length > 0) {
-          const head = it.segs[0];
-          if (!childBuckets.has(head)) childBuckets.set(head, []);
-          childBuckets.get(head).push({ file: it.file, segs: it.segs.slice(1) });
-        } else {
-          directFiles.push(it.file);
+      let parts = [];
+      let direct = [];
+      let flatSplit = false;
+      if (fileCount > LEAF_MAX && depth < MAX_CLUSTER_DEPTH) {
+        const byHead = groupByHead(curItems);
+        parts = unwrapDominant([...byHead.parts.entries()], fileCount);
+        direct = byHead.direct;
+        if (parts.length === 0) {
+          const flat = splitFlat(direct);
+          parts = flat.parts;
+          direct = flat.direct;
+          flatSplit = true;
+        }
+        if (parts.length > 0 && direct.length > 0 && (depth === 0 || direct.length > 3)) {
+          // 星系根的直属文件包成「入口与公共」；目录直属文件较多时包成「根文件」；平铺拆分剩下的叫「零散文件」
+          const wrapName = depth === 0 ? '入口与公共' : (flatSplit ? '零散文件' : `${curLabel.split('/').pop()} 根文件`);
+          parts.push([wrapName, direct.map(it => ({ file: it.file, segs: [] }))]);
+          direct = [];
         }
       }
 
-      // If a flat folder has many files (>= 7) and depth < MAX_CLUSTER_DEPTH, auto-group by hyphen/underscore prefix into sub-clusters!
-      if (childBuckets.size === 0 && directFiles.length >= 7 && depth < MAX_CLUSTER_DEPTH) {
-        const prefixMap = new Map();
-        for (const f of directFiles) {
-          const stem = path.posix.basename(f.path).replace(/\.[^.]+$/, '');
-          const token = stem.includes('-') ? stem.split('-')[0] : (stem.includes('_') ? stem.split('_')[0] : 'core');
-          if (!prefixMap.has(token)) prefixMap.set(token, []);
-          prefixMap.get(token).push({ file: f, segs: [] });
-        }
-        // Only adopt prefix clustering if at least 2 meaningful multi-file prefix groups emerge
-        const multiPrefix = [...prefixMap.entries()].filter(([, arr]) => arr.length >= 2);
-        if (multiPrefix.length >= 2) {
-          const misc = [];
-          for (const [tk, arr] of prefixMap.entries()) {
-            if (arr.length >= 2) childBuckets.set(`${tk} 子团`, arr);
-            else misc.push(...arr);
-          }
-          if (misc.length > 0) {
-            if (misc.length >= 2) childBuckets.set('基础与入口', misc);
-            else multiPrefix[0][1].push(...misc);
-          }
-          directFiles.length = 0;
-        }
-      }
-
-      // Position relative to parent container (well-separated golden-angle offsets matching 3d.html)
-      const gAngle = (siblingIdx / Math.max(1, siblingTotal)) * Math.PI * 2 + seededFloat(grpId) * 0.65;
-      const radialSpan = depth === 1 ? 0.165 : (depth === 2 ? 0.155 : 0.135);
-      const dx = Number((Math.cos(gAngle) * radialSpan).toFixed(3));
-      const dy = Number((Math.sin(gAngle) * (radialSpan * 0.86)).toFixed(3));
-      const dr = Number((((siblingIdx % 2 === 0 ? 1 : -1) * (0.34 + seededFloat(grpId + ':dr') * 0.28))).toFixed(2));
-
-      const canRecurse = depth < MAX_CLUSTER_DEPTH && childBuckets.size >= 2;
-      if (canRecurse) {
-        // Cap child sub-clusters to max 5 per container, merging tiny overflow folders cleanly
-        const sortedChildren = [...childBuckets.entries()].sort(
-          (a, b) => (b[1].length - a[1].length) || a[0].localeCompare(b[0])
-        );
-        const maxKids = 5;
-        const kept = sortedChildren.slice(0, maxKids);
-        if (sortedChildren.length > maxKids) {
-          const extra = sortedChildren.slice(maxKids).flatMap(([, list]) => list);
-          kept[kept.length - 1][1].push(...extra);
-        }
-        // If there are direct root files alongside sub-folders, either keep 1~2 gateway stars or wrap as entry sub-cluster
-        let directSystems = [];
-        if (directFiles.length >= 3 && kept.length < maxKids) {
-          kept.unshift(['核心入口', directFiles.map(f => ({ file: f, segs: [] }))]);
-        } else if (directFiles.length > 0) {
-          const sortedDirect = [...directFiles].sort((a, b) => fileScore(b) - fileScore(a) || a.path.localeCompare(b.path));
-          const pickDirect = sortedDirect.slice(0, Math.min(2, sortedDirect.length));
-          const overDirect = sortedDirect.slice(pickDirect.length);
-          directSystems = pickDirect.map((f, idx) =>
-            createStarSystemDef(f, idx, pickDirect.length, overDirect, galaxyId, nextChain)
-          );
-        }
-
-        const childGroups = kept.map(([childName, childList], cIdx) =>
-          subdivideNode(
-            childList,
-            childName,
-            `${keyPath}/${childName}`,
-            depth + 1,
-            cIdx,
-            kept.length,
-            nextChain
-          )
-        );
-
+      const isLeaf = parts.length + (direct.length ? 1 : 0) < 2;
+      // 星系根作为容器时不单独成层：它的子级直接是 L2 星团
+      const chain = (depth === 0 && !isLeaf) ? chainAncestors : [...chainAncestors, grpId];
+      if (isLeaf) {
+        // 叶子星团：最多提升 5 颗恒星，其余作为伴星挂在关系最紧的恒星上，并计入 hiddenCount
+        const leafFiles = curItems.map(it => it.file);
+        const { systems, hidden } = promoteStars(leafFiles, leafFiles.length >= 8 ? 5 : 4, galaxyId, chain);
         return {
-          id: grpId,
-          name: curLabel || '核心星团',
-          dx,
-          dy,
-          dr,
-          subScale: Number((depth === 1 ? 0.78 : 0.66).toFixed(2)),
-          miniStars: Math.min(92, 58 + kept.length * 7 + directSystems.length * 4),
-          systems: directSystems,
-          groups: childGroups,
+          id: grpId, name: curLabel, ...pos,
+          subScale: Number((0.66 + Math.min(0.18, systems.length * 0.04)).toFixed(2)),
+          miniStars: Math.min(90, 50 + Math.round(Math.sqrt(fileCount) * 8)),
+          fileCount, loc, hiddenCount: hidden,
+          systems,
+          ...extra,
         };
       }
 
-      // Leaf star cluster: rank all files inside and promote top 2~4 stars (rest enter the 90-rock asteroid belt)
-      const allLeafFiles = curItems.map(it => it.file).sort((a, b) => fileScore(b) - fileScore(a) || a.path.localeCompare(b.path));
-      // Ensure blackhole file is always promoted if it resides in this leaf cluster
-      if (blackholeFile) {
-        const bhIdx = allLeafFiles.findIndex(f => f.path === blackholeFile);
-        if (bhIdx > 2) {
-          const [bhEntry] = allLeafFiles.splice(bhIdx, 1);
-          allLeafFiles.unshift(bhEntry);
+      // 子节点超过上限：小目录按 import 亲和度并入兄弟（作为其子目录保留），无关系的收进「其余 N 个目录」
+      parts.sort((a, b) => (b[1].length - a[1].length) || a[0].localeCompare(b[0]));
+      let kept = parts;
+      if (parts.length > MAX_KIDS) {
+        kept = parts.slice(0, MAX_KIDS - 1).map(([n, l]) => [n, [...l], []]);
+        const keptSets = kept.map(([, l]) => new Set(pathsOf(l)));
+        const others = [];
+        for (const [name, list] of parts.slice(MAX_KIDS - 1)) {
+          const idx = affinityIndex(pathsOf(list), keptSets);
+          const wrapped = list.map(it => ({ file: it.file, segs: [name, ...it.segs] }));
+          if (idx >= 0) {
+            kept[idx][1].push(...wrapped);
+            kept[idx][2].push(name);
+            for (const p of pathsOf(list)) keptSets[idx].add(p);
+          } else {
+            others.push(...wrapped);
+          }
+        }
+        if (others.length) {
+          const dirs = new Set(others.map(it => it.segs[0]));
+          if (dirs.size === 1) {
+            const only = [...dirs][0];
+            kept.push([only, others.map(it => ({ file: it.file, segs: it.segs.slice(1) })), []]);
+          } else {
+            kept.push([flatSplit ? `其余 ${dirs.size} 组` : `其余 ${dirs.size} 个目录`, others, [], { isMisc: true }]);
+          }
         }
       }
-      const leafBudget = Math.min(allLeafFiles.length, allLeafFiles.length >= 6 ? 4 : 3);
-      const primaryFiles = allLeafFiles.slice(0, Math.max(1, leafBudget));
-      const overflowFiles = allLeafFiles.slice(primaryFiles.length);
-      const systems = primaryFiles.map((f, sIdx) =>
-        createStarSystemDef(f, sIdx, primaryFiles.length, overflowFiles, galaxyId, nextChain)
-      );
 
+      const directFiles = direct.map(it => it.file);
+      const promoted = directFiles.length
+        ? promoteStars(directFiles, 2, galaxyId, chain)
+        : { systems: [], hidden: 0 };
+      const childGroups = kept.map(([childName, childList, adopted, meta], cIdx) =>
+        subdivide(childList, childName, `${keyPath}/${childName}`, depth + 1, cIdx, kept.length, chain, {
+          ...(adopted && adopted.length ? { adoptedDirs: adopted } : {}),
+          ...(meta || {}),
+        })
+      );
       return {
-        id: grpId,
-        name: curLabel || '核心星团',
-        dx,
-        dy,
-        dr,
-        subScale: Number((0.66 + Math.min(0.18, systems.length * 0.045)).toFixed(2)),
-        miniStars: Math.min(86, 56 + systems.length * 7),
-        systems,
+        id: grpId, name: curLabel, ...pos,
+        subScale: Number((depth === 1 ? 0.78 : 0.66).toFixed(2)),
+        miniStars: Math.min(92, 50 + kept.length * 6 + promoted.systems.length * 4),
+        fileCount, loc, hiddenCount: promoted.hidden,
+        systems: promoted.systems,
+        groups: childGroups,
+        ...extra,
       };
     };
 
-    // Partition top-level of this galaxy into 2~5 L2 clusters
-    const topBuckets = new Map();
-    const rootFiles = [];
-    for (const it of items) {
-      if (it.segs.length > 0) {
-        const head = it.segs[0];
-        if (!topBuckets.has(head)) topBuckets.set(head, []);
-        topBuckets.get(head).push({ file: it.file, segs: it.segs.slice(1) });
-      } else {
-        rootFiles.push({ file: it.file, segs: [] });
-      }
-    }
-
-    // If all files sit directly in one flat folder, split by file prefix or balanced chunks so L2 still has clean star clusters
-    if (topBuckets.size === 0 && rootFiles.length > 0) {
-      if (rootFiles.length <= 4) {
-        topBuckets.set('核心星团', rootFiles);
-      } else {
-        const prefixMap = new Map();
-        for (const it of rootFiles) {
-          const stem = path.posix.basename(it.file.path).replace(/\.[^.]+$/, '');
-          const tk = stem.includes('-') ? stem.split('-')[0] : 'core';
-          if (!prefixMap.has(tk)) prefixMap.set(tk, []);
-          prefixMap.get(tk).push(it);
-        }
-        if (prefixMap.size >= 2) {
-          for (const [tk, list] of prefixMap.entries()) topBuckets.set(`${tk} 星团`, list);
-        } else {
-          const mid = Math.ceil(rootFiles.length / 2);
-          topBuckets.set('主干星团', rootFiles.slice(0, mid));
-          topBuckets.set('协作星团', rootFiles.slice(mid));
-        }
-      }
-    } else if (rootFiles.length > 0) {
-      topBuckets.set('入口与公共星团', rootFiles);
-    }
-
-    // Unwrap a dominant single wrapper folder (e.g. code-analysis wrapping extract/lib/overlay/evaluate)
-    // so L2 immediately opens into 3~5 balanced primary star clusters while keeping deeper sub-clusters intact
-    if (topBuckets.size <= 2 && items.length >= 8) {
-      const entries = [...topBuckets.entries()].sort((a, b) => b[1].length - a[1].length);
-      const [domName, domItems] = entries[0] || [];
-      if (domItems && domItems.length >= items.length * 0.65) {
-        const innerHeads = new Set(domItems.filter(it => it.segs.length > 0).map(it => it.segs[0]));
-        if (innerHeads.size >= 2) {
-          topBuckets.delete(domName);
-          const domDirect = [];
-          for (const it of domItems) {
-            if (it.segs.length > 0) {
-              const h = it.segs[0];
-              const key = topBuckets.has(h) ? `${domName}/${h}` : h;
-              if (!topBuckets.has(key)) topBuckets.set(key, []);
-              topBuckets.get(key).push({ file: it.file, segs: it.segs.slice(1) });
-            } else {
-              domDirect.push({ file: it.file, segs: [] });
-            }
-          }
-          if (domDirect.length > 0) {
-            topBuckets.set(`${domName} 核心`, domDirect);
-          }
-        }
-      }
-    }
-
-    const sortedTop = [...topBuckets.entries()].sort(
-      (a, b) => (b[1].length - a[1].length) || a[0].localeCompare(b[0])
-    );
-    const maxTopClusters = 5;
-    const keptTop = sortedTop.slice(0, maxTopClusters);
-    if (sortedTop.length > maxTopClusters) {
-      const overflowTop = sortedTop.slice(maxTopClusters).flatMap(([, list]) => list);
-      keptTop[keptTop.length - 1][1].push(...overflowTop);
-    }
-
-    return keptTop.map(([topName, topList], tIdx) =>
-      subdivideNode(topList, topName, topName, 1, tIdx, keptTop.length, [galaxyId])
-    );
+    // 星系根当作一个容器递归，它的子级就是 L2 星团
+    const root = subdivide(items, '', 'root', 0, 0, 1, [galaxyId]);
+    if (root.groups && root.groups.length) return root.groups;
+    return [{ ...root, ...groupPosition(root.id, 0, 1, 1) }];
   };
 
   const clustersDef = sortedGalaxies.map((gal, gIdx) => {
@@ -681,7 +656,7 @@ export function buildGalaxyDiagram(atlasModel, options = {}) {
     const isGrand = gIdx === 0 && sortedGalaxies.length > 2;
     const color = GALAXY_COLORS[gIdx % GALAXY_COLORS.length];
 
-    const groups = buildRecursiveClusterTree(gal.files, gal.stripPrefixes || [], gal.id);
+    const groups = buildClusterTree(gal.files, gal.stripPrefixes || [], gal.id);
 
     // Inject missing flow blueprint node into the first galaxy if present
     if (gIdx === 0 && missingFlowFiles.length > 0 && groups.length > 0) {
@@ -713,78 +688,111 @@ export function buildGalaxyDiagram(atlasModel, options = {}) {
       lat,
       lon,
       ...(isGrand ? { isGrand: true } : {}),
-      scaleFactor: Number((1.00 + ratio * 0.34 + (isGrand ? 0.12 : 0)).toFixed(2)),
+      fileCount: gal.files.length,
+      loc: gal.files.reduce((s, f) => s + f.loc, 0),
+      ...(gal.adopted ? { adoptedDomains: gal.adopted } : {}),
+      scaleFactor: Number((0.92 + Math.sqrt(ratio) * 0.42 + (isGrand ? 0.08 : 0)).toFixed(2)),
       ellipticity: Number((1.18 + seededFloat(gal.id + ':e') * 0.18).toFixed(2)),
       tilt: Number(((seededFloat(gal.id + ':t') - 0.5) * 0.85).toFixed(2)),
-      starCount: Math.round(300 + ratio * 150 + (isGrand ? 70 : 0)),
+      starCount: Math.round(260 + Math.sqrt(ratio) * 220 + (isGrand ? 50 : 0)),
       groups,
       internalLinks: [],
       containerLinks: {},
     };
   });
 
-  // Build strictly level-scoped containerLinks for every Galaxy and every Sub-cluster!
-  // At any active container C, we ONLY aggregate & cap links (max 5~6) between C's immediate children (sub-cluster <-> sub-cluster or star <-> star).
-  const collectContainerChildren = (containerId, groups, systems, outMap) => {
-    const childIds = [
-      ...(groups || []).map(g => g.id),
-      ...(systems || []).map(s => s.id),
-    ];
-    outMap.set(containerId, childIds);
-    for (const g of groups || []) {
-      collectContainerChildren(g.id, g.groups, g.systems, outMap);
+  // ---- 3) 关系：所有文件级 import 聚合到最近公共容器的直接子级之间（带权重与主方向） ----------
+  // 选边：先最大权重生成森林保证连通，再补充权重 ≥ 最大值 25% 的边；没有 import 的容器不画线
+  const pickWeightedLinks = (dirMap, nodeIds, cap) => {
+    const undirected = new Map();
+    for (const [key, w] of dirMap) {
+      const [a, b] = key.split('>');
+      const k = a < b ? `${a}|${b}` : `${b}|${a}`;
+      undirected.set(k, (undirected.get(k) || 0) + w);
     }
+    if (undirected.size === 0) return [];
+    const entries = [...undirected.entries()]
+      .map(([k, w]) => { const [a, b] = k.split('|'); return { a, b, w }; })
+      .sort((x, y) => (y.w - x.w) || x.a.localeCompare(y.a) || x.b.localeCompare(y.b));
+    const maxW = entries[0].w;
+    const parent = new Map(nodeIds.map(id => [id, id]));
+    const find = x => { while (parent.get(x) !== x) x = parent.get(x); return x; };
+    const chosen = [];
+    const used = new Set();
+    for (const e of entries) {                       // 最大权重生成森林
+      if (chosen.length >= cap) break;
+      if (!parent.has(e.a) || !parent.has(e.b)) continue;
+      const ra = find(e.a);
+      const rb = find(e.b);
+      if (ra === rb) continue;
+      parent.set(ra, rb);
+      chosen.push(e);
+      used.add(e);
+    }
+    for (const e of entries) {                       // 再补充足够强的边
+      if (chosen.length >= cap) break;
+      if (!used.has(e) && e.w >= maxW * 0.25) chosen.push(e);
+    }
+    return chosen.map(({ a, b, w }) => {
+      const ab = dirMap.get(`${a}>${b}`) || 0;
+      const ba = dirMap.get(`${b}>${a}`) || 0;
+      return ab >= ba ? [a, b, w] : [b, a, w];
+    });
+  };
+
+  const collectContainerChildren = (containerId, groups, systems, outMap) => {
+    outMap.set(containerId, [...(groups || []).map(g => g.id), ...(systems || []).map(s => s.id)]);
+    for (const g of groups || []) collectContainerChildren(g.id, g.groups, g.systems, outMap);
+  };
+  // 文件 → 完整链（星系、各级星团、恒星）；未提升的文件只到星团层
+  const fullChain = filePath => {
+    const sysId = fileToSystemId.get(filePath);
+    if (sysId && systemToChainIds.has(sysId)) return systemToChainIds.get(sysId);
+    return fileToGroupChain.get(filePath) || null;
   };
 
   for (const cDef of clustersDef) {
     const containerChildren = new Map();
     collectContainerChildren(cDef.id, cDef.groups, [], containerChildren);
-    const perContainerWeights = new Map();
-    for (const cid of containerChildren.keys()) perContainerWeights.set(cid, new Map());
+    const perContainer = new Map();
+    for (const cid of containerChildren.keys()) perContainer.set(cid, new Map());
 
-    // Aggregate all resolved file-to-file imports up to their lowest common container inside this galaxy
-    for (const edge of resolvedImports) {
-      const sysA = fileToSystemId.get(edge.from);
-      const sysB = edge.to ? fileToSystemId.get(edge.to) : null;
-      if (!sysA || !sysB || sysA === sysB) continue;
-      const chainA = systemToChainIds.get(sysA);
-      const chainB = systemToChainIds.get(sysB);
+    for (const edge of fileImports) {
+      const chainA = fullChain(edge.from);
+      const chainB = fullChain(edge.to);
       if (!chainA || !chainB || chainA[0] !== cDef.id || chainB[0] !== cDef.id) continue;
-
-      // Find Lowest Common Ancestor container index k where chainA[k] === chainB[k] and chainA[k+1] !== chainB[k+1]
       let k = 0;
-      while (k + 1 < chainA.length && k + 1 < chainB.length && chainA[k + 1] === chainB[k + 1]) {
-        k++;
-      }
-      const containerId = chainA[k];
+      while (k + 1 < chainA.length && k + 1 < chainB.length && chainA[k + 1] === chainB[k + 1]) k++;
       const childA = chainA[k + 1];
       const childB = chainB[k + 1];
       if (!childA || !childB || childA === childB) continue;
-      const wMap = perContainerWeights.get(containerId);
-      if (!wMap) continue;
-      const pairKey = childA < childB ? `${childA}|${childB}` : `${childB}|${childA}`;
-      wMap.set(pairKey, (wMap.get(pairKey) || 0) + 1);
+      const dirMap = perContainer.get(chainA[k]);
+      if (!dirMap) continue;
+      const key = `${childA}>${childB}`;
+      dirMap.set(key, (dirMap.get(key) || 0) + 1);
     }
 
     const containerLinks = {};
     for (const [cid, childIds] of containerChildren.entries()) {
       if (childIds.length < 2) continue;
-      const wMap = perContainerWeights.get(cid) || new Map();
-      // Cap strictly to max 5 links at Galaxy level, max 6 inside a focused Sub-cluster -> airy, zero white tangle!
-      const cap = cid === cDef.id ? 5 : 6;
-      let picked = pickTopBackboneLinks(wMap, childIds, cap);
-      // Subtle structural spine fallback (max 3 links) only if a container has >=2 children with indirect external couplings
-      if (picked.length === 0 && childIds.length >= 2) {
-        for (let i = 0; i + 1 < Math.min(childIds.length, 4); i++) {
-          picked.push([childIds[i], childIds[i + 1]]);
-        }
-      }
-      containerLinks[cid] = picked;
+      const cap = Math.min(cid === cDef.id ? 6 : 8, childIds.length + 2);
+      const picked = pickWeightedLinks(perContainer.get(cid) || new Map(), childIds, cap);
+      if (picked.length) containerLinks[cid] = picked;
     }
     cDef.containerLinks = containerLinks;
-    // Keep top-level internalLinks lightweight for backwards diff/metadata compatibility
     cDef.internalLinks = containerLinks[cDef.id] || [];
   }
+
+  // 星系之间的依赖（L1 主干）：跨星系 import 聚合，最多 8 条
+  const galaxyDir = new Map();
+  for (const edge of fileImports) {
+    const ga = galaxyOfFile.get(edge.from);
+    const gb = galaxyOfFile.get(edge.to);
+    if (!ga || !gb || ga === gb) continue;
+    const key = `${ga}>${gb}`;
+    galaxyDir.set(key, (galaxyDir.get(key) || 0) + 1);
+  }
+  const galaxyLinks = pickWeightedLinks(galaxyDir, clustersDef.map(c => c.id), 8).filter(([, , w]) => w >= 2);
 
   // Build cross-galaxy / cycle red violations (strictly cap to top 4 highest-severity cycles so L1 stays clean like 3d.html's 3 red lines)
   const redViolations = [];
@@ -898,12 +906,15 @@ export function buildGalaxyDiagram(atlasModel, options = {}) {
       fileCount: filesMap.size,
       galaxyCount: clustersDef.length,
       starCount: allSystems.length,
+      hiddenFileCount: Math.max(0, filesMap.size - allSystems.length),
+      ignoredTestFiles,
       cycleCount: redViolations.length,
     },
     liveDataset: {
       label: `实时仓库 (${filesMap.size} 文件)`,
       initialAgents,
       clustersDef,
+      galaxyLinks,
       redViolations,
       queryPresets,
       aiFleetDefs,

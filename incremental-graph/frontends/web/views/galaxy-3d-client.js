@@ -118,56 +118,6 @@
       // 2. 自定义 GPU 着色器集合（WebGL1 兼容，纯数学无低清色带）
       // =========================================================================
 
-      // 反向稀疏分布的球面占位星尘着色器
-      // 引力场占位点云着色器：所有占位星（外围球面、星系、星团、恒星周围）共用一个 THREE.Points。
-      // 位置与亮度由 CPU 每帧按“归属节点的位置/缩放/权重”写入；这里只负责把每个点画成“亮核 + 紧凑光晕”。
-      function createFieldMaterial(pixelRatio) {
-        return new THREE.ShaderMaterial({
-          transparent: true,
-          depthWrite: false,
-          blending: THREE.AdditiveBlending,
-          uniforms: { uTime: { value: 0 }, uPixelRatio: { value: pixelRatio } },
-          vertexShader: `
-            attribute vec3 aCol;
-            attribute float aSize;
-            attribute float aA;
-            attribute float aPhase;
-            uniform float uTime;
-            uniform float uPixelRatio;
-            varying vec3 vColor;
-            varying float vAlpha;
-            void main() {
-              vec4 mv = modelViewMatrix * vec4(position, 1.0);
-              vColor = aCol;
-              float twinkle = 0.86 + 0.14 * sin(uTime * 1.6 + aPhase);
-              float px = aSize * uPixelRatio * (175.0 / max(-mv.z, 1.0));
-              float minPx = 1.7 * uPixelRatio;
-              float maxPx = 7.5 * uPixelRatio;
-              float a = aA * twinkle;
-              a *= clamp(px / minPx, 0.0, 1.0);
-              // 近处的点限制最大像素并按面积补偿亮度，避免放大后变成一团团糊斑
-              a *= mix(1.0, min(1.0, maxPx / max(px, 0.001)), 0.7);
-              vAlpha = a;
-              gl_PointSize = clamp(px, minPx, maxPx);
-              gl_Position = projectionMatrix * mv;
-            }
-          `,
-          fragmentShader: `
-            varying vec3 vColor;
-            varying float vAlpha;
-            void main() {
-              vec2 q = gl_PointCoord - vec2(0.5);
-              float d = length(q);
-              if (d > 0.5) discard;
-              float core = exp(-d * d * 34.0);
-              float glow = pow(max(0.0001, 1.0 - d * 2.0), 2.6);
-              vec3 col = mix(vColor, vec3(1.0), core * 0.22);
-              gl_FragColor = vec4(col, (core * 0.80 + glow * 0.34) * vAlpha);
-            }
-          `
-        });
-      }
-
       // 点源渲染层：整个场景的恒星、行星、卫星、小行星、星系中心亮星共用一个 THREE.Points（一次绘制）。
       // 不使用任何球体/网格：每个点是一张解析着色的发光精灵（白热内核 + 平滑晕 + 衍射十字星芒），
       // 屏幕大小 = 世界直径 × 焦距 / 距离，所以放大时自然变大、缩小时变小，不再需要把恒星“缩得非常小”。
@@ -1627,6 +1577,8 @@
                 const qRing = createCircleRing(sDef.size * 2.1, '#38bdf8', 0.0, 48);
                 sysGroup.add(qRing);
                 sysObj.queryRingMat = qRing.material;
+                sysObj.queryRing = qRing;
+                qRing.visible = false;
 
                 const tetherGeo = new THREE.BufferGeometry().setFromPoints([homePos.clone(), homePos.clone()]);
                 const tetherMat = new THREE.LineDashedMaterial({
@@ -1642,11 +1594,14 @@
                 scene.add(tetherLine);
                 sysObj.tetherLine = tetherLine;
                 sysObj.tetherMat = tetherMat;
+                tetherLine.visible = false;
 
                 // 多 Agent 写冲突红色警戒圈
                 const conflictRing = createCircleRing(sDef.size * 2.8, '#ef4444', 0.0, 48);
                 sysGroup.add(conflictRing);
                 sysObj.conflictRingMat = conflictRing.material;
+                sysObj.conflictRing = conflictRing;
+                conflictRing.visible = false;
 
                 sysObj.chainSubs = subObj.chainSubs;
                 sysObj.wCur = 0.5;
@@ -1666,16 +1621,29 @@
 
 
           // =====================================================================
-          // 引力场占位点云（统一所有占位星：外围球面 / 星系 / 星团 / 恒星周围）
-          //   密度 ρ(x) = min( ρ_cap , ρ_均匀 + Σ_i m_i · Plummer(|x − x_i| ; h_i) )
-          //   · 每个节点（星系、星团、恒星，以及星系里的星云团块）有“质量”m（决定点数）和“半径”h；
-          //   · 均匀部分铺在大球面上，质量再把附近的点“拉”向自己，因此只有少数地方集中；
-          //   · 密度上限：空间格子里最多容纳 K 个点，核心因此成为平台，不会糊成一个白团；
-          //   · 每个点只归属一个节点（引力最强者），随该节点移动/缩放；嵌套的星团因此不会重复叠加点云；
-          //   · 增删模块 = 改节点列表（质量、半径），重新采样即可。
+          // 引力场占位点云 v2（三端统一的数据模型：节点 + 静态点）
+          //   · 点只在建场时采样一次：每个点存“归属节点下标 + 相对偏移 + 颜色/大小/亮度”，之后永不改写；
+          //   · 每帧 CPU 只写 ≈ 节点数 × 8 个浮点到一张小 Float 纹理（位置、缩放、权重），
+          //     顶点着色器按归属下标取节点变换 → 无逐点 CPU 循环、无大缓冲上传；
+          //     PICO / Android 同构：每个节点 = 一个实体（或一段 drawRange），点云是静态子网格，只动 transform；
+          //   · 总点数有预算（桌面 ≈ 2.4 万 / 移动 ≈ 1.4 万），按质量的平方根分配，大模块不会把画面淹没；
+          //   · 亮度分布服从幂律：大多数是暗弱细尘，少数是亮星；星系核偏暖白、外晕回到主题色并略去饱和，
+          //     读起来是“核 + 晕 + 团块”，而不是一团均匀噪点；
+          //   · 外围星尘分 3 层厚壳（0.80R / 1.00R / 1.28R，按厚度高斯分布），各层缓慢反向自转产生视差；
+          //   · 景深：按点到相机的距离（不是球面半径）近暖亮、远冷暗；
+          //   · LOD：权重低的节点只保留一小部分点作为暗淡背景（在顶点着色器里直接丢弃，零片元开销）；
+          //   · 体积感：每个星系 / 顶层星团额外有少量大号柔光“星云雾”精灵（PICO 对应 3DGS 体积星核）。
           // =====================================================================
           const gravityField = (function buildGravityField() {
-            const CELL = 0.30, CAP = 6;
+            const lowPower = /Android|iPhone|iPad|Mobile|PICO/i.test(navigator.userAgent || '');
+            const BUDGET = lowPower ? 14000 : 24000;
+            const SHELL_LAYERS = [
+              { r: R0 * 0.80, sigma: R0 * 0.045, share: 0.26, spin: 0.0045 },
+              { r: R0 * 1.00, sigma: R0 * 0.060, share: 0.44, spin: -0.0028 },
+              { r: R0 * 1.28, sigma: R0 * 0.070, share: 0.30, spin: 0.0016 }
+            ];
+            const SHELL_BUDGET = Math.round(BUDGET * 0.20);
+            const CELL = 0.30, CAP = 5;
             const grid = new Map();
             const cellKey = (x, y, z) => ((Math.floor(x / CELL) + 512) * 1024 + (Math.floor(y / CELL) + 512)) * 1024 + (Math.floor(z / CELL) + 512);
             const tryPlace = (x, y, z) => {
@@ -1685,79 +1653,84 @@
               grid.set(k, n + 1);
               return true;
             };
+            // 确定性随机：同一份数据每次加载点云完全一致（三端可复现）
+            let rs = 0x9e3779b9 ^ (CLUSTERS_DEF.length * 2654435761);
+            const rnd = () => {
+              rs ^= rs << 13; rs >>>= 0; rs ^= rs >>> 17; rs ^= rs << 5; rs >>>= 0;
+              return rs / 4294967296;
+            };
+            const gauss = () => {
+              let u = 0;
+              while (u === 0) u = rnd();
+              return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * rnd());
+            };
 
-            // 1) 节点表
+            // 1) 节点表（星系 g / 星团 s / 恒星系 y），质量 → 点数，h → Plummer 半径
             const nodes = [];
-            const nodeOf = new Map();
-            const addNode = (kind, ref, home, h, pts, col, warm, flat, owner, axes) => {
-              const idx = nodes.length;
-              nodes.push({ kind, ref, home, h, pts, col, warm, flat, owner: owner === undefined ? idx : owner, axes });
-              if (owner === undefined) nodeOf.set(ref, idx);
-              return idx;
+            const addNode = (kind, ref, home, h, mass, col, flat, axes) => {
+              nodes.push({ kind, ref, home, h, mass, col, flat, axes, pts: 0 });
+              return nodes.length - 1;
             };
             clusters.forEach((c) => {
-              const gi = addNode('g', c, c.centerPos.clone(), c.Rd * 0.36, Math.round((c.starCount || 340) * 3.4), c.baseColor, 1.0, true, undefined, c);
-              // 星云团块：星系里的低质量小团（体积质感），归属星系，随星系移动
-              for (let k = 0; k < 12; k++) {
-                const f = SHELL_R[k % 3] + (seededRand(c.id + 'cl' + k) - 0.5) * 0.12;
-                const u = seededRand(c.id + 'cu' + k) * 2 - 1, a = seededRand(c.id + 'ca' + k) * Math.PI * 2, r = Math.sqrt(1 - u * u);
-                const home = c.centerPos.clone()
-                  .addScaledVector(c.axX, Math.cos(a) * r * f * c.Rd)
-                  .addScaledVector(c.homeUnit, u * f * c.Rd * FLAT_Y)
-                  .addScaledVector(c.axZ, Math.sin(a) * r * f * c.Rd);
-                addNode('c', c, home, c.Rd * (0.05 + seededRand(c.id + 'ch' + k) * 0.04), 26, c.baseColor, 0.2, false, gi);
-              }
+              addNode('g', c, c.centerPos.clone(), c.Rd * 0.40, c.starCount || 340, c.baseColor, true, c);
             });
             subClusters.forEach((sc) => {
-              const kids = sc.children.length;
-              const pts = Math.round(((sc.miniStars || 65) + kids * 30) * 8);
-              addNode('s', sc, sc.homePos.clone(), (0.52 + kids * 0.15) * (sc.subScale || 0.72), pts, sc.cluster.baseColor, 0.35, false);
+              const kids = sc.children.length + sc.directSystems.length;
+              const h = (0.30 + 0.07 * Math.sqrt(kids)) * (sc.subScale || 0.72) * (sc.parent ? 0.8 : 1.0);
+              addNode('s', sc, sc.homePos.clone(), h, (sc.miniStars || 65) + kids * 18, sc.cluster.baseColor, false);
             });
             systems.forEach((sys) => {
-              addNode('y', sys, sys.homePos.clone(), 0.20 + 0.30 * sys.size, Math.round(sys.size * 90), sys.cluster.baseColor, 0.2, false);
+              addNode('y', sys, sys.homePos.clone(), 0.16 + 0.22 * sys.size, 20 + sys.size * 40, sys.cluster.baseColor, false);
+            });
+            // 预算按 √质量 分配：星系 46%、星团 36%、恒星系 18%
+            const SHARE = { g: 0.52, s: 0.32, y: 0.16 };
+            const LIMITS = { g: [900, 4200], s: [40, 520], y: [6, 60] };
+            ['g', 's', 'y'].forEach((kind) => {
+              const list = nodes.filter((n) => n.kind === kind);
+              const tot = list.reduce((a, n) => a + Math.sqrt(n.mass), 0) || 1;
+              const pool = (BUDGET - SHELL_BUDGET) * SHARE[kind];
+              list.forEach((n) => {
+                n.pts = Math.round(THREE.MathUtils.clamp(pool * Math.sqrt(n.mass) / tot, LIMITS[kind][0], LIMITS[kind][1]));
+              });
             });
 
-            // 2) 采样
-            const BASE = 5600;
-            const maxN = BASE + nodes.reduce((a, n) => a + n.pts, 0) + 16;
+            // 2) 采样缓冲（主点云 + 星云雾）
+            const maxN = nodes.reduce((a, n) => a + n.pts, 0) + SHELL_BUDGET + 16;
             const posArr = new Float32Array(maxN * 3);
             const colArr = new Float32Array(maxN * 3);
             const sizeArr = new Float32Array(maxN);
             const aArr = new Float32Array(maxN);
             const phaseArr = new Float32Array(maxN);
-            const ownerArr = new Int16Array(maxN);      // 节点下标，-1 = 静止的外围球面
-            const offArr = new Float32Array(maxN * 3);   // 相对归属节点 home 的偏移（静止时的世界系）
-            const unitArr = new Float32Array(maxN * 3);  // 静止点的单位方向（用于背面渐隐）
-            const baseF = new Float32Array(maxN);        // 亮度系数（大点更亮）
+            const ownerArr = new Float32Array(maxN);   // ≥0 节点下标；-1/-2/-3 外围壳层
             let N = 0;
-            const WARM = new THREE.Color(1.0, 0.78, 0.44);
+            const WARM = new THREE.Color('#fff2dc');
+            const DUSK = new THREE.Color('#7f8fa8');
             const col = new THREE.Color();
-            const push = (x, y, z, owner, home, size, color, bright) => {
+            const push = (x, y, z, owner, size, color, alpha) => {
               const i = N++;
               posArr[i * 3] = x; posArr[i * 3 + 1] = y; posArr[i * 3 + 2] = z;
-              colArr[i * 3] = color.r * bright; colArr[i * 3 + 1] = color.g * bright; colArr[i * 3 + 2] = color.b * bright;
+              colArr[i * 3] = color.r; colArr[i * 3 + 1] = color.g; colArr[i * 3 + 2] = color.b;
               sizeArr[i] = size;
-              phaseArr[i] = Math.random() * Math.PI * 2;
+              aArr[i] = alpha;
+              phaseArr[i] = rnd() * Math.PI * 2;
               ownerArr[i] = owner;
-              if (owner >= 0) {
-                offArr[i * 3] = x - home.x; offArr[i * 3 + 1] = y - home.y; offArr[i * 3 + 2] = z - home.z;
-              } else {
-                const L = Math.hypot(x, y, z) || 1;
-                unitArr[i * 3] = x / L; unitArr[i * 3 + 1] = y / L; unitArr[i * 3 + 2] = z / L;
-              }
-              baseF[i] = 0.55 + 0.45 * THREE.MathUtils.smoothstep(size, 0.20, 0.70) + 0.5 * THREE.MathUtils.smoothstep(size, 0.70, 1.10);
+            };
+            // 恒星“星等”：幂律，绝大多数暗弱，极少数明亮
+            const magnitude = () => {
+              const m = Math.pow(rnd(), 4.2);
+              return { size: 0.12 + m * 0.95, bright: 0.45 + 0.55 * Math.pow(rnd(), 1.3) + m * 0.7 };
             };
 
-            // 2a) 质量点：Plummer 球（归属各自节点）；随机顺序交错放置，让密度上限对所有节点公平
+            // 2a) 节点质量点：Plummer 球（星系压扁成椭球），偏移相对节点 home 存储
             const order = [];
             nodes.forEach((n, i) => { for (let k = 0; k < n.pts; k++) order.push(i); });
-            for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = order[i]; order[i] = order[j]; order[j] = t; }
+            for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); const t = order[i]; order[i] = order[j]; order[j] = t; }
             const sampleOffset = (n) => {
               for (let tries = 0; tries < 8; tries++) {
-                const u = Math.max(0.02, Math.random());
+                const u = Math.max(0.02, rnd());
                 const r = n.h / Math.sqrt(Math.pow(u, -2 / 3) - 1);
-                if (r > 3.2 * n.h) continue;
-                const a = Math.random() * Math.PI * 2, v = Math.random() * 2 - 1, rr = Math.sqrt(1 - v * v);
+                if (r > 3.0 * n.h) continue;
+                const a = rnd() * Math.PI * 2, v = rnd() * 2 - 1, rr = Math.sqrt(1 - v * v);
                 let dx = Math.cos(a) * rr * r, dy = v * r, dz = Math.sin(a) * rr * r;
                 if (n.flat) dy *= FLAT_Y;
                 return { r, dx, dy, dz };
@@ -1766,122 +1739,322 @@
             };
             order.forEach((ni) => {
               const n = nodes[ni];
-              const own = nodes[n.owner];
               for (let attempt = 0; attempt < 6; attempt++) {
                 const o = sampleOffset(n);
                 if (!o) return;
-                let x = n.home.x, y = n.home.y, z = n.home.z;
-                if (n.axes) {      // 星系：椭球局部坐标 → 世界
-                  x += n.axes.axX.x * o.dx + n.axes.homeUnit.x * o.dy + n.axes.axZ.x * o.dz;
-                  y += n.axes.axX.y * o.dx + n.axes.homeUnit.y * o.dy + n.axes.axZ.y * o.dz;
-                  z += n.axes.axX.z * o.dx + n.axes.homeUnit.z * o.dy + n.axes.axZ.z * o.dz;
-                } else if (n.kind === 'c') {
-                  const g = n.axes || own;
-                  x += o.dx; y += o.dy; z += o.dz;
-                } else { x += o.dx; y += o.dy; z += o.dz; }
-                if (!tryPlace(x, y, z)) continue;
-                const core = Math.exp(-Math.pow(o.r / n.h, 2) * 1.2);
-                col.copy(n.col).lerp(WARM, n.warm * core * 0.8).lerp(WHITE, Math.random() * 0.12);
-                const size = (0.14 + Math.pow(Math.random(), 3.4) * 0.85) * (n.kind === 's' ? 1.7 : (n.kind === 'y' ? 1.0 : 1.0));
-                push(x, y, z, n.owner, own.home, size, col, 0.55 + 0.45 * Math.random());
+                let dx = o.dx, dy = o.dy, dz = o.dz;
+                if (n.axes) {      // 星系：椭球局部坐标 → 世界朝向（偏移仍相对 home）
+                  const A = n.axes;
+                  const wx = A.axX.x * dx + A.homeUnit.x * dy + A.axZ.x * dz;
+                  const wy = A.axX.y * dx + A.homeUnit.y * dy + A.axZ.y * dz;
+                  const wz = A.axX.z * dx + A.homeUnit.z * dy + A.axZ.z * dz;
+                  dx = wx; dy = wy; dz = wz;
+                }
+                if (!tryPlace(n.home.x + dx, n.home.y + dy, n.home.z + dz)) continue;
+                const core = Math.exp(-Math.pow(o.r / n.h, 2) * 1.1);
+                const mag = magnitude();
+                if (n.kind === 'g') {
+                  // 核：暖白；外晕：主题色并稍向冷灰去饱和
+                  col.copy(n.col).lerp(DUSK, (1 - core) * 0.28).lerp(WARM, core * 0.72);
+                } else if (n.kind === 's') {
+                  col.copy(n.col).lerp(WARM, core * 0.45);
+                } else {
+                  col.copy(n.col).lerp(WARM, 0.25);
+                }
+                const radial = 0.42 + 0.58 * core;                       // 外晕整体更暗
+                const kindK = n.kind === 's' ? 1.15 : (n.kind === 'y' ? 0.9 : 1.0);
+                push(dx, dy, dz, ni, mag.size * (n.kind === 's' ? 1.1 : 1.0), col, mag.bright * radial * kindK);
                 return;
               }
             });
 
-            // 2b) 均匀球面 + 引力吸引：均匀铺在大球面上，质量把附近的点拉向自己（引力越强拉得越多）
-            const heavy = nodes.map((n, i) => ({ n, i })).filter((e) => e.n.kind === 'g' || e.n.kind === 's');
-            const palette = ['#94a3b8', '#8fd8ff', '#ffd9a0', '#c4b5fd', '#9be8c8'].map((c) => new THREE.Color(c));
-            const golden = Math.PI * (3 - Math.sqrt(5));
+            // 2b) 3 层厚壳星尘 + 引力吸引：均匀铺在各层，附近的重节点把点拉向自己
+            const heavy = nodes.map((n, i) => ({ n, i })).filter((e) => e.n.kind === 'g' || (e.n.kind === 's' && !e.n.ref.parent));
+            const palette = ['#8b99b0', '#9fd4f5', '#f3d9ad', '#b9b2ee', '#a6dcc6'].map((c) => new THREE.Color(c));
             const P = new THREE.Vector3();
-            for (let k = 0; k < BASE; k++) {
-              const yy = 1 - ((k + 0.5) / BASE) * 2;
-              const rr = Math.sqrt(Math.max(0, 1 - yy * yy));
-              const th = golden * k;
-              const jit = 0.035;
-              P.set(Math.cos(th) * rr + (Math.random() - 0.5) * jit, yy + (Math.random() - 0.5) * jit, Math.sin(th) * rr + (Math.random() - 0.5) * jit)
-                .normalize().multiplyScalar(R0 + randGauss() * 0.42);
-              // 引力：找拉力最强的节点
-              let best = -1, bestW = 0;
-              for (let e = 0; e < heavy.length; e++) {
-                const hn = heavy[e].n;
-                const d = P.distanceTo(hn.home);
-                const mass = Math.min(1, hn.pts / 2200);
-                const w = mass * 0.62 * Math.exp(-Math.pow(d / (3.2 * hn.h), 2));
-                if (w > bestW) { bestW = w; best = heavy[e].i; }
+            SHELL_LAYERS.forEach((L, li) => {
+              const count = Math.round(SHELL_BUDGET * L.share);
+              for (let k = 0; k < count; k++) {
+                const u = rnd() * 2 - 1, a = rnd() * Math.PI * 2, rr = Math.sqrt(1 - u * u);
+                P.set(Math.cos(a) * rr, u, Math.sin(a) * rr).multiplyScalar(L.r + gauss() * L.sigma);
+                let owner = -(li + 1);
+                if (li === 1) {     // 只有与星系同层的壳参与引力吸引
+                  let best = -1, bestW = 0;
+                  for (let e = 0; e < heavy.length; e++) {
+                    const hn = heavy[e].n;
+                    const d = P.distanceTo(hn.home);
+                    const w = Math.min(1, hn.pts / 1800) * 0.55 * Math.exp(-Math.pow(d / (3.0 * hn.h), 2));
+                    if (w > bestW) { bestW = w; best = heavy[e].i; }
+                  }
+                  if (best >= 0 && bestW > 0.05) {
+                    const hn = nodes[best];
+                    P.lerp(hn.home, bestW);
+                    if (bestW > 0.14) {
+                      owner = best;
+                      P.sub(hn.home);
+                    }
+                  }
+                }
+                const mag = magnitude();
+                const depthK = li === 0 ? 0.55 : (li === 2 ? 0.75 : 1.0);
+                push(P.x, P.y, P.z, owner, (0.16 + mag.size * 0.7) * (li === 2 ? 1.15 : 1.0), palette[Math.floor(rnd() * palette.length)], mag.bright * 0.7 * depthK);
               }
-              let owner = -1, home = null;
-              if (best >= 0 && bestW > 0.04) {
-                const hn = nodes[best];
-                P.lerp(hn.home, bestW);
-                if (bestW > 0.14) { owner = best; home = hn.home; }
-              }
-              if (!tryPlace(P.x, P.y, P.z)) continue;
-              const size = 0.30 + Math.pow(Math.random(), 2.6) * 0.90;
-              push(P.x, P.y, P.z, owner, home, size, palette[Math.floor(Math.random() * palette.length)], 0.40 + 0.60 * Math.random());
-            }
+            });
 
-            // 3) 几何与材质
+            // 2c) 星云雾：大号柔光精灵（数量极少，只给星系与顶层星团），提供体积与色彩过渡
+            const haze = [];
+            nodes.forEach((n, ni) => {
+              if (n.kind === 'g') {
+                for (let k = 0; k < 22; k++) {
+                  const o = sampleOffset({ h: n.h * 0.9, flat: true });
+                  if (!o) continue;
+                  const A = n.axes;
+                  haze.push({
+                    x: A.axX.x * o.dx + A.homeUnit.x * o.dy + A.axZ.x * o.dz,
+                    y: A.axX.y * o.dx + A.homeUnit.y * o.dy + A.axZ.y * o.dz,
+                    z: A.axX.z * o.dx + A.homeUnit.z * o.dy + A.axZ.z * o.dz,
+                    owner: ni,
+                    size: n.h * (1.3 + rnd() * 1.4),
+                    col: n.col.clone().lerp(WARM, Math.exp(-o.r / n.h) * 0.35),
+                    a: 0.09 + 0.09 * Math.exp(-o.r / n.h)
+                  });
+                }
+              } else if (n.kind === 's' && !n.ref.parent) {
+                for (let k = 0; k < 3; k++) {
+                  haze.push({
+                    x: gauss() * n.h * 0.5, y: gauss() * n.h * 0.5, z: gauss() * n.h * 0.5,
+                    owner: ni, size: n.h * (2.0 + rnd() * 1.2), col: n.col.clone(), a: 0.07
+                  });
+                }
+              }
+            });
+
+            // 3) 节点变换纹理：每个节点 2 个 texel（xyz+scale / weight），宽 512
+            const TEX_W = 512;
+            const TEX_H = Math.max(2, Math.ceil(nodes.length / TEX_W) * 2);
+            const nodeData = new Float32Array(TEX_W * TEX_H * 4);
+            const nodeTex = new THREE.DataTexture(nodeData, TEX_W, TEX_H, THREE.RGBAFormat, THREE.FloatType);
+            nodeTex.magFilter = THREE.NearestFilter;
+            nodeTex.minFilter = THREE.NearestFilter;
+            nodeTex.generateMipmaps = false;
+            nodeTex.needsUpdate = true;
+
+            const sharedUniforms = {
+              uTime: { value: 0 },
+              uPixelRatio: { value: pixelRatio },
+              uNodeTex: { value: nodeTex },
+              uTexSize: { value: new THREE.Vector2(TEX_W, TEX_H) },
+              uCamPos: { value: new THREE.Vector3() },
+              uCamDist: { value: 38 },
+              uCamDir: { value: new THREE.Vector3(0, 0, 1) },
+              uDustG: { value: 1 },
+              uAmbient: { value: 1 },
+              uCloudGain: { value: 1 },
+              uShellRot: { value: [0, 0, 0] }
+            };
+            const NODE_GLSL = `
+              attribute float aOwner;
+              uniform sampler2D uNodeTex;
+              uniform vec2 uTexSize;
+              uniform vec3 uCamPos;
+              uniform float uCamDist;
+              uniform vec3 uCamDir;
+              uniform float uDustG;
+              uniform float uAmbient;
+              uniform float uCloudGain;
+              uniform float uShellRot[3];
+              float vHemi = 1.0;
+              // 返回世界坐标；w = 节点权重（壳层点为 -1）
+              vec4 placeNode(vec3 p) {
+                if (aOwner >= 0.0) {
+                  float cx = mod(aOwner, ${TEX_W}.0);
+                  float cy = floor(aOwner / ${TEX_W}.0) * 2.0;
+                  vec4 n0 = texture2D(uNodeTex, (vec2(cx, cy) + 0.5) / uTexSize);
+                  vec4 n1 = texture2D(uNodeTex, (vec2(cx, cy + 1.0) + 0.5) / uTexSize);
+                  vHemi = n1.y;
+                  return vec4(n0.xyz + p * n0.w, n1.x);
+                }
+                float ang = aOwner > -1.5 ? uShellRot[0] : (aOwner > -2.5 ? uShellRot[1] : uShellRot[2]);
+                float c = cos(ang), s = sin(ang);
+                return vec4(c * p.x + s * p.z, p.y, -s * p.x + c * p.z, -1.0);
+              }
+              // 景深：近暖亮、远冷暗（按点到相机的真实距离）
+              float depthN(vec3 wp) {
+                return clamp((distance(wp, uCamPos) - (uCamDist - ${(R0 * 1.3).toFixed(2)})) / ${(R0 * 2.6).toFixed(2)}, 0.0, 1.0);
+              }
+            `;
+
             const geo = new THREE.BufferGeometry();
-            const posAttr = new THREE.BufferAttribute(posArr.subarray(0, N * 3), 3).setUsage(THREE.DynamicDrawUsage);
-            const aAttr = new THREE.BufferAttribute(aArr.subarray(0, N), 1).setUsage(THREE.DynamicDrawUsage);
-            geo.setAttribute('position', posAttr);
+            geo.setAttribute('position', new THREE.BufferAttribute(posArr.subarray(0, N * 3), 3));
             geo.setAttribute('aCol', new THREE.BufferAttribute(colArr.subarray(0, N * 3), 3));
             geo.setAttribute('aSize', new THREE.BufferAttribute(sizeArr.subarray(0, N), 1));
-            geo.setAttribute('aA', aAttr);
+            geo.setAttribute('aA', new THREE.BufferAttribute(aArr.subarray(0, N), 1));
             geo.setAttribute('aPhase', new THREE.BufferAttribute(phaseArr.subarray(0, N), 1));
-            const mat = createFieldMaterial(pixelRatio);
+            geo.setAttribute('aOwner', new THREE.BufferAttribute(ownerArr.subarray(0, N), 1));
+            const mat = new THREE.ShaderMaterial({
+              transparent: true,
+              depthWrite: false,
+              blending: THREE.AdditiveBlending,
+              uniforms: sharedUniforms,
+              vertexShader: NODE_GLSL + `
+                attribute vec3 aCol;
+                attribute float aSize;
+                attribute float aA;
+                attribute float aPhase;
+                uniform float uTime;
+                uniform float uPixelRatio;
+                varying vec3 vColor;
+                varying float vAlpha;
+                void main() {
+                  vec4 wp = placeNode(position);
+                  float a;
+                  if (wp.w >= 0.0) {
+                    // LOD：权重低的节点只留下少量点做背景
+                    // 背面的节点只留极少数点（递归忽略 + 背面隐藏）
+                    float keep = mix(0.22, 1.0, smoothstep(0.08, 0.40, wp.w)) * mix(0.25, 1.0, vHemi);
+                    if (fract(aPhase * 7.137) > keep) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; return; }
+                    a = (0.06 * mix(0.35, 1.0, vHemi) + 0.84 * wp.w) * aA * uCloudGain;
+                  } else {
+                    float f = dot(normalize(wp.xyz), uCamDir);
+                    a = (0.16 + 0.36 * smoothstep(-0.28, 0.35, f)) * aA * uDustG * uAmbient;
+                  }
+                  float dn = depthN(wp.xyz);
+                  a *= mix(1.18, 0.42, dn);
+                  vColor = mix(aCol * vec3(1.06, 1.0, 0.92), aCol * vec3(0.78, 0.88, 1.08), dn);
+                  vec4 mv = viewMatrix * vec4(wp.xyz, 1.0);
+                  float px = aSize * uPixelRatio * (175.0 / max(-mv.z, 1.0));
+                  float minPx = 1.35 * uPixelRatio;
+                  float maxPx = 5.5 * uPixelRatio;
+                  a *= 0.88 + 0.12 * sin(uTime * 1.3 + aPhase);
+                  a *= clamp(px / minPx, 0.0, 1.0);
+                  a *= mix(1.0, min(1.0, maxPx / max(px, 0.001)), 0.7);
+                  if (a < 0.004) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; return; }
+                  vAlpha = a;
+                  gl_PointSize = clamp(px, minPx, maxPx);
+                  gl_Position = projectionMatrix * mv;
+                }
+              `,
+              fragmentShader: `
+                varying vec3 vColor;
+                varying float vAlpha;
+                void main() {
+                  vec2 q = gl_PointCoord - vec2(0.5);
+                  float d2 = dot(q, q);
+                  if (d2 > 0.25) discard;
+                  float core = exp(-d2 * 46.0);
+                  float glow = exp(-d2 * 12.0) * (1.0 - d2 * 4.0);
+                  vec3 col = mix(vColor, vec3(1.0), core * 0.28);
+                  gl_FragColor = vec4(col * (core * 0.95 + glow * 0.22) * vAlpha, 1.0);
+                }
+              `
+            });
+            // 加法混合直接输出预乘颜色
+            mat.blending = THREE.CustomBlending;
+            mat.blendSrc = THREE.OneFactor;
+            mat.blendDst = THREE.OneFactor;
             const points = new THREE.Points(geo, mat);
             points.frustumCulled = false;
             scene.add(points);
 
-            const nodeX = new Float32Array(nodes.length), nodeY = new Float32Array(nodes.length), nodeZ = new Float32Array(nodes.length);
-            const nodeS = new Float32Array(nodes.length), nodeW = new Float32Array(nodes.length);
+            // 星云雾层（共享节点纹理，柔和高斯，亮度很低）
+            const hN = haze.length;
+            const hPos = new Float32Array(hN * 3), hCol = new Float32Array(hN * 3), hSize = new Float32Array(hN), hA = new Float32Array(hN), hOwner = new Float32Array(hN), hPhase = new Float32Array(hN);
+            haze.forEach((h, i) => {
+              hPos[i * 3] = h.x; hPos[i * 3 + 1] = h.y; hPos[i * 3 + 2] = h.z;
+              hCol[i * 3] = h.col.r; hCol[i * 3 + 1] = h.col.g; hCol[i * 3 + 2] = h.col.b;
+              hSize[i] = h.size; hA[i] = h.a; hOwner[i] = h.owner; hPhase[i] = rnd() * 6.28;
+            });
+            const hazeGeo = new THREE.BufferGeometry();
+            hazeGeo.setAttribute('position', new THREE.BufferAttribute(hPos, 3));
+            hazeGeo.setAttribute('aCol', new THREE.BufferAttribute(hCol, 3));
+            hazeGeo.setAttribute('aSize', new THREE.BufferAttribute(hSize, 1));
+            hazeGeo.setAttribute('aA', new THREE.BufferAttribute(hA, 1));
+            hazeGeo.setAttribute('aOwner', new THREE.BufferAttribute(hOwner, 1));
+            hazeGeo.setAttribute('aPhase', new THREE.BufferAttribute(hPhase, 1));
+            const maxHazePx = (lowPower ? 90 : 150) * pixelRatio;
+            const hazeMat = new THREE.ShaderMaterial({
+              transparent: true,
+              depthWrite: false,
+              blending: THREE.CustomBlending,
+              blendSrc: THREE.OneFactor,
+              blendDst: THREE.OneFactor,
+              uniforms: sharedUniforms,
+              vertexShader: NODE_GLSL + `
+                attribute vec3 aCol;
+                attribute float aSize;
+                attribute float aA;
+                attribute float aPhase;
+                uniform float uTime;
+                uniform float uPixelRatio;
+                varying vec3 vColor;
+                varying float vAlpha;
+                void main() {
+                  vec4 wp = placeNode(position);
+                  float a = aA * smoothstep(0.10, 0.55, wp.w) * uCloudGain;
+                  float dn = depthN(wp.xyz);
+                  a *= mix(1.1, 0.5, dn) * (0.92 + 0.08 * sin(uTime * 0.6 + aPhase));
+                  vec4 mv = viewMatrix * vec4(wp.xyz, 1.0);
+                  float px = aSize * uPixelRatio * 520.0 / max(-mv.z, 1.0);
+                  // 超过上限时按面积降低亮度，近距离不会糊屏
+                  float cl = min(px, ${maxHazePx.toFixed(1)});
+                  a *= (cl * cl) / max(px * px, 1.0) * 0.6 + 0.4 * cl / max(px, 1.0);
+                  if (a < 0.002) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; return; }
+                  vColor = mix(aCol, aCol * vec3(0.8, 0.9, 1.1), dn);
+                  vAlpha = a;
+                  gl_PointSize = cl;
+                  gl_Position = projectionMatrix * mv;
+                }
+              `,
+              fragmentShader: `
+                varying vec3 vColor;
+                varying float vAlpha;
+                void main() {
+                  vec2 q = gl_PointCoord - vec2(0.5);
+                  float d2 = dot(q, q) * 4.0;
+                  if (d2 > 1.0) discard;
+                  float g = exp(-d2 * 3.2) * (1.0 - d2);
+                  gl_FragColor = vec4(vColor * g * vAlpha, 1.0);
+                }
+              `
+            });
+            const hazePoints = new THREE.Points(hazeGeo, hazeMat);
+            hazePoints.frustumCulled = false;
+            hazePoints.renderOrder = -1;
+            scene.add(hazePoints);
+
             const nodePos = (n) => {
               const r = n.ref;
-              if (n.kind === 'g' || n.kind === 'c') return { p: r.group.position, s: r.group.scale.x };
+              if (n.kind === 'g') return { p: r.group.position, s: r.group.scale.x };
               if (n.kind === 's') return { p: r.currentPos, s: r.cloudScale };
               return { p: r.currentPos, s: r.dustScale };
             };
 
-            // 每帧：写入位置与亮度。dustG = 占位星尘亮度滑块；ambientDim = 展开后外围球面的整体压暗
+            // 每帧：只写节点（≈ 数百个）→ 纹理；dustG = 占位星尘亮度滑块；ambientDim = 展开后外围壳层整体压暗
             function update(t, camDir, dustG, ambientDim) {
-              mat.uniforms.uTime.value = t;
+              sharedUniforms.uTime.value = t;
+              sharedUniforms.uCamPos.value.copy(camera.position);
+              sharedUniforms.uCamDist.value = camera.position.length();
+              sharedUniforms.uCamDir.value.copy(camDir);
+              sharedUniforms.uDustG.value = dustG;
+              sharedUniforms.uAmbient.value = ambientDim;
+              sharedUniforms.uCloudGain.value = 0.62 + 0.40 * dustG;
+              const rot = sharedUniforms.uShellRot.value;
+              for (let l = 0; l < 3; l++) rot[l] = t * SHELL_LAYERS[l].spin;
               for (let i = 0; i < nodes.length; i++) {
                 const n = nodes[i];
-                if (n.kind === 'c') continue;
                 const np = nodePos(n);
-                nodeX[i] = np.p.x; nodeY[i] = np.p.y; nodeZ[i] = np.p.z; nodeS[i] = np.s;
                 const L = Math.hypot(np.p.x, np.p.y, np.p.z) || 1;
                 const facing = (np.p.x * camDir.x + np.p.y * camDir.y + np.p.z * camDir.z) / L;
                 const hemi = THREE.MathUtils.smoothstep(facing, -0.22, 0.28);
-                nodeW[i] = n.ref.wCur * hemi;
+                const base = Math.floor(i / TEX_W) * 2 * TEX_W + (i % TEX_W);
+                const o0 = base * 4, o1 = (base + TEX_W) * 4;
+                nodeData[o0] = np.p.x; nodeData[o0 + 1] = np.p.y; nodeData[o0 + 2] = np.p.z; nodeData[o0 + 3] = np.s;
+                nodeData[o1] = n.ref.wCur * hemi;
+                nodeData[o1 + 1] = hemi;
               }
-              for (let i = 0; i < nodes.length; i++) {      // 团块跟随所属星系
-                const n = nodes[i];
-                if (n.kind !== 'c') continue;
-                const o = n.owner;
-                nodeX[i] = nodeX[o]; nodeY[i] = nodeY[o]; nodeZ[i] = nodeZ[o]; nodeS[i] = nodeS[o]; nodeW[i] = nodeW[o];
-              }
-              const cloudGain = 0.45 + 0.35 * dustG;
-              const pa = posAttr.array, aa = aAttr.array;
-              for (let i = 0; i < N; i++) {
-                const o = ownerArr[i];
-                if (o >= 0) {
-                  const s = nodeS[o];
-                  pa[i * 3] = nodeX[o] + offArr[i * 3] * s;
-                  pa[i * 3 + 1] = nodeY[o] + offArr[i * 3 + 1] * s;
-                  pa[i * 3 + 2] = nodeZ[o] + offArr[i * 3 + 2] * s;
-                  aa[i] = (0.10 + 0.78 * nodeW[o]) * baseF[i] * cloudGain;
-                } else {
-                  const f = unitArr[i * 3] * camDir.x + unitArr[i * 3 + 1] * camDir.y + unitArr[i * 3 + 2] * camDir.z;
-                  const hemi = THREE.MathUtils.smoothstep(f, -0.28, 0.35);
-                  aa[i] = (0.17 + 0.35 * hemi) * dustG * ambientDim * baseF[i];
-                }
-              }
-              posAttr.needsUpdate = true;
-              aAttr.needsUpdate = true;
+              nodeTex.needsUpdate = true;
             }
-            return { nodes, update, count: () => N };
+            return { nodes, update, count: () => N + hN };
           })();
 
           // L2 展开：以星系中心为原点整体放大（星团、恒星系随星系等比放大）
@@ -1896,12 +2069,15 @@
             if (hasScopedLinks) {
               Object.keys(c.containerLinks).forEach((containerId) => {
                 const pairs = c.containerLinks[containerId] || [];
-                pairs.forEach(([fromId, toId], idx) => {
+                // 第三个元素是 import 权重（后端 v2）；按容器内最大权重归一，强依赖更粗更亮
+                const maxW = Math.max(1, ...pairs.map((pr) => pr[2] || 1));
+                pairs.forEach(([fromId, toId, w], idx) => {
                   const fromNode = resolveArcNode(fromId);
                   const toNode = resolveArcNode(toId);
                   if (!fromNode || !toNode || fromNode === toNode) return;
                   const isClusterLevel = containerId === c.id;
-                  const arcMesh = createPlasmaArcMesh(c.color, isClusterLevel ? 0.026 : 0.028, 2.1);
+                  const k = Math.sqrt((w || maxW) / maxW);
+                  const arcMesh = createPlasmaArcMesh(c.color, (isClusterLevel ? 0.016 : 0.018) + 0.016 * k, 2.1);
                   arcMesh.visible = false;
                   scene.add(arcMesh);
                   c.internalArcObjs.push({
@@ -1909,7 +2085,8 @@
                     fromNode: fromNode,
                     toNode: toNode,
                     shellR: INNER_SHELLS[idx % INNER_SHELLS.length] * (isClusterLevel ? 1.14 : 1.18),
-                    baseOpacity: isClusterLevel ? 0.56 : 0.64,
+                    baseOpacity: (isClusterLevel ? 0.56 : 0.64) * (0.35 + 0.65 * k),
+                    weight: w || 0,
                     mesh: arcMesh
                   });
                 });
@@ -1933,6 +2110,21 @@
               });
             }
           });
+
+          // L1 星系间依赖主干（后端 v2 galaxyLinks：[from, to, weight]，from 依赖 to）
+          const clusterById = new Map(clusters.map((c) => [c.id, c]));
+          const GALAXY_LINKS = activeDatasetMode === 'live' && Array.isArray(PAYLOAD.liveDataset.galaxyLinks) ? PAYLOAD.liveDataset.galaxyLinks : [];
+          const galaxyMaxW = Math.max(1, ...GALAXY_LINKS.map((l) => l[2] || 1));
+          const galaxyArcObjs = GALAXY_LINKS.map(([a, b, w], idx) => {
+            const from = clusterById.get(a);
+            const to = clusterById.get(b);
+            if (!from || !to) return null;
+            const k = Math.sqrt((w || 1) / galaxyMaxW);
+            const mesh = createPlasmaArcMesh(from.color, 0.014 + 0.022 * k, 1.4);
+            mesh.visible = false;
+            scene.add(mesh);
+            return { from, to, k, mesh, shellR: R0 * (0.80 + 0.06 * (idx % 3)) };
+          }).filter(Boolean);
 
           // =====================================================================
           // 4.4 内层隐形球壳泛红越权分支 + 查询定向光流管道池
@@ -2125,12 +2317,18 @@
             if (state.queryIds.length) return kind === 'y' ? (state.queryIds.includes(ref.id) ? 0.9 : 0.08) : (kind === 'g' ? 0.12 : 0.10);
             if (state.level === 'system' || state.level === 'planet') return kind === 'y' ? (ref === state.activeSystem ? 0.8 : 0.08) : 0.10;
             const ti = tierInfo(kind, ref);
-            if (ti.rel === 'none') return kind === 'g' ? 1.0 : (kind === 's' ? (ref.parent ? 0.6 : 0.95) : 0.45);
+            // L1：只有顶层星团是主体，第二层缩略，更深层完全忽略
+            if (ti.rel === 'none') {
+              if (kind === 'g') return 1.0;
+              if (kind === 's') return ref.depth === 1 ? 0.95 : (ref.depth === 2 ? 0.35 : 0.0);
+              return ref.subCluster.depth === 1 ? 0.45 : (ref.subCluster.depth === 2 ? 0.18 : 0.0);
+            }
             if (ti.rel === 'out') return kind === 'g' ? 0.10 : (kind === 's' ? 0.08 : 0.06);
             if (ti.rel === 'self') return kind === 'g' ? 0.18 : 0.28;
             if (ti.rel === 'anc') return kind === 'g' ? 0.10 : 0.12;
             if (ti.rel === 'side') return kind === 'y' ? 0.22 : 0.25;
-            return ti.d <= 1 ? 1.0 : (ti.d === 2 ? 0.65 : 0.30);
+            // 容器内：直接子级为主体，下一级缩略，再深一层起完全忽略（不画点、不画恒星）
+            return ti.d <= 1 ? 1.0 : (ti.d === 2 ? 0.45 : 0.0);
           }
           // 相对父级的展开系数：容器的直接子级散开成主体，下一级紧凑缩略，更深更紧
           function offsetMult(kind, ref) {
@@ -2979,7 +3177,7 @@
                 candidates.push({
                   prio: isDirectChild ? 65 : 34, x: p.x, y: p.y - 16, w: 128, h: 20,
                   cls: 'space-label sub-tag',
-                  html: `<span class="dot-swatch" style="background:${sc.cluster.color};opacity:${isDirectChild ? '0.9' : '0.55'}"></span><span>${sc.name}</span>`
+                  html: `<span class="dot-swatch" style="background:${sc.cluster.color};opacity:${isDirectChild ? '0.9' : '0.55'}"></span><span>${sc.name}</span>${sc.fileCount ? `<span style="opacity:.55;margin-left:4px">${sc.fileCount}</span>` : ''}`
                 });
               });
             }
@@ -3126,7 +3324,7 @@
                 c.baseColor.clone().lerp(DIM_COLOR, (1 - vis) * 0.88),
                 new THREE.Color('#fff1d6').lerp(DIM_COLOR, (1 - vis) * 0.8),
                 1.5 * (c.scaleFactor || 1.0) * Math.sqrt(cs),
-                THREE.MathUtils.lerp(0.10, centerEnergy, vis),
+                THREE.MathUtils.lerp(0.10 * hemi, centerEnergy, vis),
                 0.55, 0.6, 360, seededRand(c.id)
               );
 
@@ -3145,6 +3343,18 @@
               });
             });
 
+            galaxyArcObjs.forEach((arc) => {
+              const show = isL1;
+              arc.mesh.visible = show;
+              if (!show) return;
+              const ha = THREE.MathUtils.smoothstep(arc.from.currentUnit.dot(camDir), -0.25, 0.3);
+              const hb = THREE.MathUtils.smoothstep(arc.to.currentUnit.dot(camDir), -0.25, 0.3);
+              setInnerShellArcUniforms(arc.mesh.material, arc.from.group.position, arc.to.group.position, arc.shellR);
+              arc.mesh.material.uniforms.uTime.value = t;
+              // 两端都在背面时几乎不可见
+              arc.mesh.material.uniforms.uOpacity.value = (0.14 + 0.36 * arc.k) * (0.12 + 0.88 * Math.min(1, (ha + hb) * 0.6));
+            });
+
             // 3) 更新 19 个星团
             subClusters.forEach((sc) => {
               sc.currentPos.lerp(sc.targetPos, 0.085);
@@ -3159,13 +3369,13 @@
               sc.wCur += (nodeWeight('s', sc) - sc.wCur) * 0.10;
               const vis = clamp01(Math.max(0.05, sc.wCur) * hemi);
 
-              // 星团中心：柔和的暖白点源（无星芒），标示“这里是一个星团”
-              pointLayer.add(
+              // 星团中心：柔和的暖白点源（无星芒），标示“这里是一个星团”；忽略层级与背面的星团不画
+              if (sc.wCur * hemi > 0.02) pointLayer.add(
                 sc.currentPos,
                 sc.cluster.baseColor.clone().lerp(DIM_COLOR, (1 - vis) * 0.88),
                 new THREE.Color('#fff3dc').lerp(DIM_COLOR, (1 - vis) * 0.8),
                 0.62 * sc.subScale * (isInActiveL2 ? Math.min(GAL_L2 * 0.9 * 1.6, sc.cloudScale) : 1.0),
-                THREE.MathUtils.lerp(0.05, isL1 ? 0.62 : 0.70, vis) * (0.6 + dustG * 0.5),
+                THREE.MathUtils.lerp(0.05 * hemi, isL1 ? 0.62 : 0.70, vis) * (0.6 + dustG * 0.5),
                 0.28, 0.5, 300, 0.5
               );
 
@@ -3284,21 +3494,27 @@
                 // 相机贴近恒星时自动收敛辉光，避免整屏过曝
                 const camD = camera.position.distanceTo(sys.currentPos);
                 const nearFade = THREE.MathUtils.clamp((camD - 0.8) / 6.0, 0.0, 1.0);
+                // 递归忽略：比当前层深两级以上的恒星、背面的恒星直接不画（不再保留 0.12 的底亮）
+                const hideDeep = (isL1 && sys.subCluster.depth >= 3) || (inL2Active && sysTier && sysTier.rel === 'in' && sysTier.d >= 3);
+                const presence = hideDeep ? 0 : hemi;
                 const spike = isL1
                   ? ((!denseGalaxy || isTopRep) ? 0.50 : 0.12)
                   : (inSubActive ? 0.82 : (inL2Active ? (isDirectStar ? 0.75 : (isNextTierStar ? 0.35 : 0.10)) : 0.85));
-                pointLayer.add(
+                if ((!hideDeep || isAiTarget) && (presence > 0.02 || vis > 0.02)) pointLayer.add(
                   sys.currentPos,
                   displayColor,
                   sys.starTint.clone().lerp(DIM_COLOR, (1 - vis) * 0.85),
                   opticalDiameter * starBodyScale * (0.50 + 0.50 * nearFade),
-                  THREE.MathUtils.lerp(0.12, energy, vis) * (0.45 + 0.55 * nearFade),
+                  THREE.MathUtils.lerp(0.12 * presence, energy, vis) * (0.45 + 0.55 * nearFade),
                   spike * vis, isL3Focus ? 0.8 : 0.55, 520, sys.seed
                 );
               }
 
               // 查询静止外环与原生星团锚点回溯虚线
+              // 透明度为 0 的对象一律 visible=false：191 个恒星系 × 3 个隐藏圆环/虚线曾占每帧近 600 次 draw call
               sys.queryRingMat.opacity = inQuery ? 0.90 : 0.0;
+              sys.queryRing.visible = inQuery;
+              sys.tetherLine.visible = inQuery;
               if (inQuery) {
                 const arr = sys.tetherLine.geometry.attributes.position.array;
                 arr[0] = sys.homePos.x; arr[1] = sys.homePos.y; arr[2] = sys.homePos.z;
@@ -3314,6 +3530,7 @@
               sys.conflictRingMat.opacity = isConflictTarget
                 ? (0.45 + 0.55 * Math.abs(Math.sin(t * 7.2)))
                 : 0.0;
+              sys.conflictRing.visible = isConflictTarget;
 
               // 递归行星与灰球小行星带控制：
               // L1：完全隐藏；L2：微缩紧密环绕（无灰球带、无行星弧）；L3/L4：全尺寸展开 + 90 颗灰球带 + 行星动态弧
