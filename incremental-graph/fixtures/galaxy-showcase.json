@@ -1,0 +1,3459 @@
+{
+  "schema_version": 1,
+  "diagram_type": "galaxy-3d",
+  "meta": {
+    "title": "星系知识图谱 3D · 层次展示",
+    "projectName": "showcase",
+    "fileCount": 87,
+    "galaxyCount": 7,
+    "starCount": 87,
+    "cycleCount": 1
+  },
+  "liveDataset": {
+    "label": "层次展示 (87 恒星)",
+    "initialAgents": 2,
+    "clustersDef": [
+      {
+        "id": "gal-gateway",
+        "name": "接入网关",
+        "color": "#38c8ff",
+        "lat": 16,
+        "lon": -16,
+        "fileCount": 14,
+        "scaleFactor": 1.14,
+        "ellipticity": 1.26,
+        "tilt": 0.37,
+        "starCount": 420,
+        "groups": [
+          {
+            "id": "grp-4b9be05da",
+            "name": "路由与限流",
+            "dx": 0.14,
+            "dy": 0.076,
+            "dr": 0.46,
+            "subScale": 0.82,
+            "miniStars": 82,
+            "fileCount": 4,
+            "hiddenCount": 0,
+            "systems": [
+              {
+                "id": "sys-93d9c5c983",
+                "name": "router",
+                "dx": 0.087,
+                "dy": 0.025,
+                "dr": -0.35,
+                "size": 0.49,
+                "star": "src/gateway/路由与限流/router.ts",
+                "planets": [
+                  "routerInit()",
+                  "routerRun()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "362 行代码"
+                ]
+              },
+              {
+                "id": "sys-c634fa4f07",
+                "name": "rateLimiter",
+                "dx": -0.1,
+                "dy": 0.092,
+                "dr": 0.16,
+                "size": 0.43,
+                "star": "src/gateway/路由与限流/rateLimiter.ts",
+                "planets": [
+                  "rateLimiterInit()",
+                  "rateLimiterRun()",
+                  "rateLimiterLoad()",
+                  "rateLimiterEmit()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "419 行代码"
+                ]
+              },
+              {
+                "id": "sys-0f369a5e32",
+                "name": "circuitBreaker",
+                "dx": -0.171,
+                "dy": -0.03,
+                "dr": 0.3,
+                "size": 0.44,
+                "star": "src/gateway/路由与限流/circuitBreaker.ts",
+                "planets": [
+                  "circuitBreakerInit()",
+                  "circuitBreakerRun()",
+                  "circuitBreakerLoad()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "355 行代码"
+                ]
+              },
+              {
+                "id": "sys-a4afa98b18",
+                "name": "retryPolicy",
+                "dx": 0.018,
+                "dy": -0.094,
+                "dr": -0.28,
+                "size": 0.5,
+                "star": "src/gateway/路由与限流/retryPolicy.ts",
+                "planets": [
+                  "retryPolicyInit()",
+                  "retryPolicyRun()",
+                  "retryPolicyLoad()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "414 行代码"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "grp-0dc1599c5",
+            "name": "鉴权会话",
+            "dx": -0.095,
+            "dy": 0.116,
+            "dr": -0.5,
+            "subScale": 0.82,
+            "miniStars": 82,
+            "fileCount": 4,
+            "hiddenCount": 0,
+            "systems": [
+              {
+                "id": "sys-a04066f41a",
+                "name": "oauthClient",
+                "dx": 0.066,
+                "dy": 0.066,
+                "dr": 0.35,
+                "size": 0.52,
+                "star": "src/gateway/鉴权会话/oauthClient.ts",
+                "planets": [
+                  "oauthClientInit()",
+                  "oauthClientRun()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "342 行代码"
+                ]
+              },
+              {
+                "id": "sys-0518782a7f",
+                "name": "tokenStore",
+                "dx": -0.079,
+                "dy": 0.106,
+                "dr": 0.07,
+                "size": 0.48,
+                "star": "src/gateway/鉴权会话/tokenStore.ts",
+                "planets": [
+                  "tokenStoreInit()",
+                  "tokenStoreRun()",
+                  "tokenStoreLoad()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "440 行代码"
+                ]
+              },
+              {
+                "id": "sys-94c537e57b",
+                "name": "sessionGuard",
+                "dx": -0.16,
+                "dy": -0.04,
+                "dr": 0.13,
+                "size": 0.38,
+                "star": "src/gateway/鉴权会话/sessionGuard.ts",
+                "planets": [
+                  "sessionGuardInit()",
+                  "sessionGuardRun()",
+                  "sessionGuardLoad()",
+                  "sessionGuardEmit()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "318 行代码"
+                ]
+              },
+              {
+                "id": "sys-9afa17f8cb",
+                "name": "permissionMap",
+                "dx": 0.059,
+                "dy": -0.051,
+                "dr": 0.16,
+                "size": 0.51,
+                "star": "src/gateway/鉴权会话/permissionMap.ts",
+                "planets": [
+                  "permissionMapInit()",
+                  "permissionMapRun()",
+                  "permissionMapLoad()",
+                  "permissionMapEmit()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "316 行代码"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "grp-c56f95d40",
+            "name": "协议适配",
+            "dx": -0.075,
+            "dy": -0.126,
+            "dr": 0.52,
+            "subScale": 0.78,
+            "miniStars": 76,
+            "fileCount": 6,
+            "hiddenCount": 0,
+            "systems": [],
+            "groups": [
+              {
+                "id": "grp-2dadcbdfb",
+                "name": "HTTP 适配",
+                "dx": 0.145,
+                "dy": 0.009,
+                "dr": 0.57,
+                "subScale": 0.78,
+                "miniStars": 74,
+                "fileCount": 3,
+                "hiddenCount": 0,
+                "systems": [
+                  {
+                    "id": "sys-d39003a777",
+                    "name": "httpServer",
+                    "dx": 0.093,
+                    "dy": 0.006,
+                    "dr": 0.01,
+                    "size": 0.46,
+                    "star": "src/gateway/HTTP 适配/httpServer.ts",
+                    "planets": [
+                      "httpServerInit()",
+                      "httpServerRun()",
+                      "httpServerLoad()",
+                      "httpServerEmit()"
+                    ],
+                    "planetLinks": [
+                      [
+                        0,
+                        1
+                      ]
+                    ],
+                    "skills": [
+                      "117 行代码"
+                    ]
+                  },
+                  {
+                    "id": "sys-716c60978f",
+                    "name": "middleware",
+                    "dx": -0.08,
+                    "dy": 0.115,
+                    "dr": 0.18,
+                    "size": 0.47,
+                    "star": "src/gateway/HTTP 适配/middleware.ts",
+                    "planets": [
+                      "middlewareInit()",
+                      "middlewareRun()",
+                      "middlewareLoad()",
+                      "middlewareEmit()"
+                    ],
+                    "planetLinks": [
+                      [
+                        0,
+                        1
+                      ]
+                    ],
+                    "skills": [
+                      "432 行代码"
+                    ]
+                  },
+                  {
+                    "id": "sys-14f9c692af",
+                    "name": "cors",
+                    "dx": -0.056,
+                    "dy": -0.161,
+                    "dr": -0.06,
+                    "size": 0.4,
+                    "star": "src/gateway/HTTP 适配/cors.ts",
+                    "planets": [
+                      "corsInit()",
+                      "corsRun()"
+                    ],
+                    "planetLinks": [
+                      [
+                        0,
+                        1
+                      ]
+                    ],
+                    "skills": [
+                      "259 行代码"
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "grp-498aa9be3",
+                "name": "gRPC 适配",
+                "dx": -0.138,
+                "dy": -0.037,
+                "dr": -0.36,
+                "subScale": 0.78,
+                "miniStars": 74,
+                "fileCount": 3,
+                "hiddenCount": 0,
+                "systems": [
+                  {
+                    "id": "sys-d18fff62f1",
+                    "name": "grpcServer",
+                    "dx": 0.06,
+                    "dy": 0.067,
+                    "dr": 0.06,
+                    "size": 0.47,
+                    "star": "src/gateway/gRPC 适配/grpcServer.ts",
+                    "planets": [
+                      "grpcServerInit()",
+                      "grpcServerRun()"
+                    ],
+                    "planetLinks": [
+                      [
+                        0,
+                        1
+                      ]
+                    ],
+                    "skills": [
+                      "297 行代码"
+                    ]
+                  },
+                  {
+                    "id": "sys-8462022187",
+                    "name": "protoCodec",
+                    "dx": -0.082,
+                    "dy": 0.088,
+                    "dr": 0.34,
+                    "size": 0.38,
+                    "star": "src/gateway/gRPC 适配/protoCodec.ts",
+                    "planets": [
+                      "protoCodecInit()",
+                      "protoCodecRun()"
+                    ],
+                    "planetLinks": [
+                      [
+                        0,
+                        1
+                      ]
+                    ],
+                    "skills": [
+                      "369 行代码"
+                    ]
+                  },
+                  {
+                    "id": "sys-8b59775387",
+                    "name": "deadline",
+                    "dx": -0.01,
+                    "dy": -0.174,
+                    "dr": 0.25,
+                    "size": 0.49,
+                    "star": "src/gateway/gRPC 适配/deadline.ts",
+                    "planets": [
+                      "deadlineInit()",
+                      "deadlineRun()",
+                      "deadlineLoad()"
+                    ],
+                    "planetLinks": [
+                      [
+                        0,
+                        1
+                      ]
+                    ],
+                    "skills": [
+                      "360 行代码"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "internalLinks": [
+          [
+            "grp-0dc1599c5",
+            "grp-4b9be05da",
+            7
+          ],
+          [
+            "grp-c56f95d40",
+            "grp-4b9be05da",
+            13
+          ],
+          [
+            "grp-0dc1599c5",
+            "grp-c56f95d40",
+            5
+          ]
+        ],
+        "containerLinks": {
+          "grp-4b9be05da": [
+            [
+              "sys-c634fa4f07",
+              "sys-93d9c5c983",
+              11
+            ],
+            [
+              "sys-0f369a5e32",
+              "sys-93d9c5c983",
+              8
+            ],
+            [
+              "sys-a4afa98b18",
+              "sys-93d9c5c983",
+              8
+            ],
+            [
+              "sys-c634fa4f07",
+              "sys-0f369a5e32",
+              7
+            ]
+          ],
+          "grp-0dc1599c5": [
+            [
+              "sys-0518782a7f",
+              "sys-a04066f41a",
+              12
+            ],
+            [
+              "sys-94c537e57b",
+              "sys-a04066f41a",
+              15
+            ],
+            [
+              "sys-9afa17f8cb",
+              "sys-a04066f41a",
+              9
+            ],
+            [
+              "sys-0518782a7f",
+              "sys-94c537e57b",
+              3
+            ]
+          ],
+          "grp-2dadcbdfb": [
+            [
+              "sys-716c60978f",
+              "sys-d39003a777",
+              17
+            ],
+            [
+              "sys-14f9c692af",
+              "sys-d39003a777",
+              9
+            ],
+            [
+              "sys-716c60978f",
+              "sys-14f9c692af",
+              7
+            ]
+          ],
+          "grp-498aa9be3": [
+            [
+              "sys-8462022187",
+              "sys-d18fff62f1",
+              19
+            ],
+            [
+              "sys-8b59775387",
+              "sys-d18fff62f1",
+              15
+            ],
+            [
+              "sys-8462022187",
+              "sys-8b59775387",
+              7
+            ]
+          ],
+          "grp-c56f95d40": [
+            [
+              "grp-498aa9be3",
+              "grp-2dadcbdfb",
+              9
+            ]
+          ],
+          "gal-gateway": [
+            [
+              "grp-0dc1599c5",
+              "grp-4b9be05da",
+              7
+            ],
+            [
+              "grp-c56f95d40",
+              "grp-4b9be05da",
+              13
+            ],
+            [
+              "grp-0dc1599c5",
+              "grp-c56f95d40",
+              5
+            ]
+          ]
+        }
+      },
+      {
+        "id": "gal-order",
+        "name": "订单交易",
+        "color": "#ffb347",
+        "lat": 20,
+        "lon": 48,
+        "isGrand": true,
+        "fileCount": 17,
+        "scaleFactor": 1.3,
+        "ellipticity": 1.31,
+        "tilt": 0.21,
+        "starCount": 460,
+        "groups": [
+          {
+            "id": "grp-9c49a94f9",
+            "name": "下单编排",
+            "dx": 0.163,
+            "dy": 0.022,
+            "dr": 0.39,
+            "subScale": 0.84,
+            "miniStars": 90,
+            "fileCount": 5,
+            "hiddenCount": 0,
+            "systems": [
+              {
+                "id": "sys-ed3cb234a1",
+                "name": "checkoutFlow",
+                "dx": 0.076,
+                "dy": 0.032,
+                "dr": -0.28,
+                "size": 0.43,
+                "star": "src/order/下单编排/checkoutFlow.ts",
+                "planets": [
+                  "checkoutFlowInit()",
+                  "checkoutFlowRun()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "94 行代码"
+                ]
+              },
+              {
+                "id": "sys-9160e51fd0",
+                "name": "cartService",
+                "dx": -0.064,
+                "dy": 0.115,
+                "dr": 0.37,
+                "size": 0.44,
+                "star": "src/order/下单编排/cartService.ts",
+                "planets": [
+                  "cartServiceInit()",
+                  "cartServiceRun()",
+                  "cartServiceLoad()",
+                  "cartServiceEmit()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "195 行代码"
+                ]
+              },
+              {
+                "id": "sys-57e0ca3c13",
+                "name": "priceCalculator",
+                "dx": -0.135,
+                "dy": 0.09,
+                "dr": 0.4,
+                "size": 0.52,
+                "star": "src/order/下单编排/priceCalculator.ts",
+                "planets": [
+                  "priceCalculatorInit()",
+                  "priceCalculatorRun()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "135 行代码"
+                ]
+              },
+              {
+                "id": "sys-f6ba57e178",
+                "name": "couponEngine",
+                "dx": -0.008,
+                "dy": -0.086,
+                "dr": -0.27,
+                "size": 0.4,
+                "star": "src/order/下单编排/couponEngine.ts",
+                "planets": [
+                  "couponEngineInit()",
+                  "couponEngineRun()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "148 行代码"
+                ]
+              },
+              {
+                "id": "sys-a24ce12103",
+                "name": "orderValidator",
+                "dx": 0.071,
+                "dy": -0.108,
+                "dr": -0.11,
+                "size": 0.44,
+                "star": "src/order/下单编排/orderValidator.ts",
+                "planets": [
+                  "orderValidatorInit()",
+                  "orderValidatorRun()",
+                  "orderValidatorLoad()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "95 行代码"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "grp-88ebf0ca1",
+            "name": "库存",
+            "dx": -0.093,
+            "dy": 0.117,
+            "dr": -0.6,
+            "subScale": 0.78,
+            "miniStars": 74,
+            "fileCount": 3,
+            "hiddenCount": 0,
+            "systems": [
+              {
+                "id": "sys-blackhole",
+                "name": "inventoryService",
+                "dx": 0.069,
+                "dy": 0.037,
+                "dr": 0.27,
+                "size": 0.52,
+                "star": "src/order/库存/inventoryService.ts",
+                "planets": [
+                  "inventoryServiceInit()",
+                  "inventoryServiceRun()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "267 行代码"
+                ],
+                "isBlackhole": true
+              },
+              {
+                "id": "sys-0e220e8ba0",
+                "name": "reservation",
+                "dx": -0.108,
+                "dy": 0.045,
+                "dr": -0.04,
+                "size": 0.36,
+                "star": "src/order/库存/reservation.ts",
+                "planets": [
+                  "reservationInit()",
+                  "reservationRun()",
+                  "reservationLoad()",
+                  "reservationEmit()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "420 行代码"
+                ]
+              },
+              {
+                "id": "sys-54ea38f7f6",
+                "name": "stockSync",
+                "dx": -0.079,
+                "dy": -0.14,
+                "dr": 0.36,
+                "size": 0.53,
+                "star": "src/order/库存/stockSync.ts",
+                "planets": [
+                  "stockSyncInit()",
+                  "stockSyncRun()",
+                  "stockSyncLoad()",
+                  "stockSyncEmit()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "146 行代码"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "grp-6ca50e491",
+            "name": "履约",
+            "dx": -0.154,
+            "dy": -0.051,
+            "dr": 0.58,
+            "subScale": 0.78,
+            "miniStars": 76,
+            "fileCount": 6,
+            "hiddenCount": 0,
+            "systems": [],
+            "groups": [
+              {
+                "id": "grp-1965d9977",
+                "name": "仓配调度",
+                "dx": 0.132,
+                "dy": 0.052,
+                "dr": 0.42,
+                "subScale": 0.78,
+                "miniStars": 74,
+                "fileCount": 3,
+                "hiddenCount": 0,
+                "systems": [
+                  {
+                    "id": "sys-c7419002a1",
+                    "name": "dispatcher",
+                    "dx": 0.051,
+                    "dy": 0.057,
+                    "dr": -0.12,
+                    "size": 0.57,
+                    "star": "src/order/仓配调度/dispatcher.ts",
+                    "planets": [
+                      "dispatcherInit()",
+                      "dispatcherRun()",
+                      "dispatcherLoad()",
+                      "dispatcherEmit()"
+                    ],
+                    "planetLinks": [
+                      [
+                        0,
+                        1
+                      ]
+                    ],
+                    "skills": [
+                      "255 行代码"
+                    ]
+                  },
+                  {
+                    "id": "sys-8e4760827a",
+                    "name": "warehouseApi",
+                    "dx": -0.117,
+                    "dy": 0.022,
+                    "dr": -0.41,
+                    "size": 0.5,
+                    "star": "src/order/仓配调度/warehouseApi.ts",
+                    "planets": [
+                      "warehouseApiInit()",
+                      "warehouseApiRun()",
+                      "warehouseApiLoad()",
+                      "warehouseApiEmit()"
+                    ],
+                    "planetLinks": [
+                      [
+                        0,
+                        1
+                      ]
+                    ],
+                    "skills": [
+                      "472 行代码"
+                    ]
+                  },
+                  {
+                    "id": "sys-2c45f3754e",
+                    "name": "routePlanner",
+                    "dx": 0.01,
+                    "dy": -0.179,
+                    "dr": 0.08,
+                    "size": 0.53,
+                    "star": "src/order/仓配调度/routePlanner.ts",
+                    "planets": [
+                      "routePlannerInit()",
+                      "routePlannerRun()",
+                      "routePlannerLoad()",
+                      "routePlannerEmit()"
+                    ],
+                    "planetLinks": [
+                      [
+                        0,
+                        1
+                      ]
+                    ],
+                    "skills": [
+                      "325 行代码"
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "grp-ea874b345",
+                "name": "售后",
+                "dx": -0.121,
+                "dy": -0.069,
+                "dr": -0.35,
+                "subScale": 0.78,
+                "miniStars": 74,
+                "fileCount": 3,
+                "hiddenCount": 0,
+                "systems": [
+                  {
+                    "id": "sys-088e439bd1",
+                    "name": "refundFlow",
+                    "dx": 0.06,
+                    "dy": 0.057,
+                    "dr": -0.13,
+                    "size": 0.57,
+                    "star": "src/order/售后/refundFlow.ts",
+                    "planets": [
+                      "refundFlowInit()",
+                      "refundFlowRun()",
+                      "refundFlowLoad()",
+                      "refundFlowEmit()"
+                    ],
+                    "planetLinks": [
+                      [
+                        0,
+                        1
+                      ]
+                    ],
+                    "skills": [
+                      "258 行代码"
+                    ]
+                  },
+                  {
+                    "id": "sys-1c95f16a0d",
+                    "name": "returnLabel",
+                    "dx": -0.101,
+                    "dy": 0.088,
+                    "dr": 0.26,
+                    "size": 0.49,
+                    "star": "src/order/售后/returnLabel.ts",
+                    "planets": [
+                      "returnLabelInit()",
+                      "returnLabelRun()",
+                      "returnLabelLoad()",
+                      "returnLabelEmit()"
+                    ],
+                    "planetLinks": [
+                      [
+                        0,
+                        1
+                      ]
+                    ],
+                    "skills": [
+                      "200 行代码"
+                    ]
+                  },
+                  {
+                    "id": "sys-56ed80a66d",
+                    "name": "disputeCase",
+                    "dx": -0.035,
+                    "dy": -0.175,
+                    "dr": -0.13,
+                    "size": 0.49,
+                    "star": "src/order/售后/disputeCase.ts",
+                    "planets": [
+                      "disputeCaseInit()",
+                      "disputeCaseRun()",
+                      "disputeCaseLoad()"
+                    ],
+                    "planetLinks": [
+                      [
+                        0,
+                        1
+                      ]
+                    ],
+                    "skills": [
+                      "271 行代码"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "grp-4ae80cb7f",
+            "name": "订单查询",
+            "dx": 0.039,
+            "dy": -0.138,
+            "dr": -0.41,
+            "subScale": 0.78,
+            "miniStars": 74,
+            "fileCount": 3,
+            "hiddenCount": 0,
+            "systems": [
+              {
+                "id": "sys-2f62943ee5",
+                "name": "orderQuery",
+                "dx": 0.06,
+                "dy": 0.045,
+                "dr": -0.17,
+                "size": 0.5,
+                "star": "src/order/订单查询/orderQuery.ts",
+                "planets": [
+                  "orderQueryInit()",
+                  "orderQueryRun()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "319 行代码"
+                ]
+              },
+              {
+                "id": "sys-2da6a9f962",
+                "name": "orderTimeline",
+                "dx": -0.126,
+                "dy": 0.022,
+                "dr": 0.02,
+                "size": 0.49,
+                "star": "src/order/订单查询/orderTimeline.ts",
+                "planets": [
+                  "orderTimelineInit()",
+                  "orderTimelineRun()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "400 行代码"
+                ]
+              },
+              {
+                "id": "sys-525146c896",
+                "name": "exportJob",
+                "dx": 0.045,
+                "dy": -0.158,
+                "dr": -0.24,
+                "size": 0.47,
+                "star": "src/order/订单查询/exportJob.ts",
+                "planets": [
+                  "exportJobInit()",
+                  "exportJobRun()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "86 行代码"
+                ]
+              }
+            ]
+          }
+        ],
+        "internalLinks": [
+          [
+            "grp-88ebf0ca1",
+            "grp-9c49a94f9",
+            9
+          ],
+          [
+            "grp-6ca50e491",
+            "grp-9c49a94f9",
+            7
+          ],
+          [
+            "grp-4ae80cb7f",
+            "grp-9c49a94f9",
+            18
+          ],
+          [
+            "grp-88ebf0ca1",
+            "grp-6ca50e491",
+            7
+          ]
+        ],
+        "containerLinks": {
+          "grp-9c49a94f9": [
+            [
+              "sys-9160e51fd0",
+              "sys-ed3cb234a1",
+              14
+            ],
+            [
+              "sys-57e0ca3c13",
+              "sys-ed3cb234a1",
+              11
+            ],
+            [
+              "sys-f6ba57e178",
+              "sys-ed3cb234a1",
+              15
+            ],
+            [
+              "sys-a24ce12103",
+              "sys-ed3cb234a1",
+              19
+            ],
+            [
+              "sys-9160e51fd0",
+              "sys-57e0ca3c13",
+              3
+            ],
+            [
+              "sys-f6ba57e178",
+              "sys-a24ce12103",
+              2
+            ]
+          ],
+          "grp-88ebf0ca1": [
+            [
+              "sys-0e220e8ba0",
+              "sys-blackhole",
+              19
+            ],
+            [
+              "sys-54ea38f7f6",
+              "sys-blackhole",
+              16
+            ],
+            [
+              "sys-0e220e8ba0",
+              "sys-54ea38f7f6",
+              6
+            ]
+          ],
+          "grp-1965d9977": [
+            [
+              "sys-8e4760827a",
+              "sys-c7419002a1",
+              17
+            ],
+            [
+              "sys-2c45f3754e",
+              "sys-c7419002a1",
+              19
+            ],
+            [
+              "sys-8e4760827a",
+              "sys-2c45f3754e",
+              3
+            ]
+          ],
+          "grp-ea874b345": [
+            [
+              "sys-1c95f16a0d",
+              "sys-088e439bd1",
+              17
+            ],
+            [
+              "sys-56ed80a66d",
+              "sys-088e439bd1",
+              17
+            ],
+            [
+              "sys-1c95f16a0d",
+              "sys-56ed80a66d",
+              6
+            ]
+          ],
+          "grp-6ca50e491": [
+            [
+              "grp-ea874b345",
+              "grp-1965d9977",
+              13
+            ]
+          ],
+          "grp-4ae80cb7f": [
+            [
+              "sys-2da6a9f962",
+              "sys-2f62943ee5",
+              10
+            ],
+            [
+              "sys-525146c896",
+              "sys-2f62943ee5",
+              14
+            ],
+            [
+              "sys-2da6a9f962",
+              "sys-525146c896",
+              6
+            ]
+          ],
+          "gal-order": [
+            [
+              "grp-88ebf0ca1",
+              "grp-9c49a94f9",
+              9
+            ],
+            [
+              "grp-6ca50e491",
+              "grp-9c49a94f9",
+              7
+            ],
+            [
+              "grp-4ae80cb7f",
+              "grp-9c49a94f9",
+              18
+            ],
+            [
+              "grp-88ebf0ca1",
+              "grp-6ca50e491",
+              7
+            ]
+          ]
+        }
+      },
+      {
+        "id": "gal-payment",
+        "name": "支付清算",
+        "color": "#5ee6b5",
+        "lat": -24,
+        "lon": 18,
+        "fileCount": 11,
+        "scaleFactor": 1.14,
+        "ellipticity": 1.35,
+        "tilt": 0.24,
+        "starCount": 420,
+        "groups": [
+          {
+            "id": "grp-3774e0a19",
+            "name": "收单",
+            "dx": 0.148,
+            "dy": 0.062,
+            "dr": 0.4,
+            "subScale": 0.82,
+            "miniStars": 82,
+            "fileCount": 4,
+            "hiddenCount": 0,
+            "systems": [
+              {
+                "id": "sys-74015d1253",
+                "name": "paymentGateway",
+                "dx": 0.087,
+                "dy": 0.012,
+                "dr": -0.43,
+                "size": 0.47,
+                "star": "src/payment/收单/paymentGateway.ts",
+                "planets": [
+                  "paymentGatewayInit()",
+                  "paymentGatewayRun()",
+                  "paymentGatewayLoad()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "273 行代码"
+                ]
+              },
+              {
+                "id": "sys-cb6d46b81c",
+                "name": "cardTokenizer",
+                "dx": -0.066,
+                "dy": 0.109,
+                "dr": 0.07,
+                "size": 0.44,
+                "star": "src/payment/收单/cardTokenizer.ts",
+                "planets": [
+                  "cardTokenizerInit()",
+                  "cardTokenizerRun()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "490 行代码"
+                ]
+              },
+              {
+                "id": "sys-eeab11f73a",
+                "name": "threeDSecure",
+                "dx": -0.167,
+                "dy": -0.068,
+                "dr": -0.35,
+                "size": 0.43,
+                "star": "src/payment/收单/threeDSecure.ts",
+                "planets": [
+                  "threeDSecureInit()",
+                  "threeDSecureRun()",
+                  "threeDSecureLoad()",
+                  "threeDSecureEmit()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "474 行代码"
+                ]
+              },
+              {
+                "id": "sys-2727195b5a",
+                "name": "payCallback",
+                "dx": 0.031,
+                "dy": -0.079,
+                "dr": -0.16,
+                "size": 0.46,
+                "star": "src/payment/收单/payCallback.ts",
+                "planets": [
+                  "payCallbackInit()",
+                  "payCallbackRun()",
+                  "payCallbackLoad()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "328 行代码"
+                ]
+              },
+              {
+                "id": "sys-ghost-refund",
+                "name": "chargebackFlow（规划）",
+                "dx": 0.14,
+                "dy": -0.09,
+                "dr": 0.65,
+                "size": 0.46,
+                "isGhost": true,
+                "star": "src/payment/收单/chargebackFlow.ts",
+                "planets": [
+                  "plannedEntry()",
+                  "schemaDraft"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "链路蓝图待实现文件"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "grp-3a0b09183",
+            "name": "风控",
+            "dx": -0.085,
+            "dy": 0.122,
+            "dr": -0.57,
+            "subScale": 0.78,
+            "miniStars": 74,
+            "fileCount": 3,
+            "hiddenCount": 0,
+            "systems": [
+              {
+                "id": "sys-a849b5253a",
+                "name": "riskScore",
+                "dx": 0.066,
+                "dy": 0.045,
+                "dr": 0.37,
+                "size": 0.49,
+                "star": "src/payment/风控/riskScore.ts",
+                "planets": [
+                  "riskScoreInit()",
+                  "riskScoreRun()",
+                  "riskScoreLoad()",
+                  "riskScoreEmit()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "288 行代码"
+                ]
+              },
+              {
+                "id": "sys-d1e7d9cada",
+                "name": "fraudRules",
+                "dx": -0.109,
+                "dy": 0.085,
+                "dr": 0,
+                "size": 0.5,
+                "star": "src/payment/风控/fraudRules.ts",
+                "planets": [
+                  "fraudRulesInit()",
+                  "fraudRulesRun()",
+                  "fraudRulesLoad()",
+                  "fraudRulesEmit()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "441 行代码"
+                ]
+              },
+              {
+                "id": "sys-6d0c2f5b50",
+                "name": "velocityCheck",
+                "dx": 0.028,
+                "dy": -0.171,
+                "dr": -0.22,
+                "size": 0.52,
+                "star": "src/payment/风控/velocityCheck.ts",
+                "planets": [
+                  "velocityCheckInit()",
+                  "velocityCheckRun()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "441 行代码"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "grp-e41566114",
+            "name": "对账结算",
+            "dx": -0.05,
+            "dy": -0.135,
+            "dr": 0.42,
+            "subScale": 0.82,
+            "miniStars": 82,
+            "fileCount": 4,
+            "hiddenCount": 0,
+            "systems": [
+              {
+                "id": "sys-07301aed89",
+                "name": "ledger",
+                "dx": 0.068,
+                "dy": 0.05,
+                "dr": -0.2,
+                "size": 0.44,
+                "star": "src/payment/对账结算/ledger.ts",
+                "planets": [
+                  "ledgerInit()",
+                  "ledgerRun()",
+                  "ledgerLoad()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "271 行代码"
+                ]
+              },
+              {
+                "id": "sys-96bcc5acf2",
+                "name": "settlementJob",
+                "dx": -0.096,
+                "dy": 0.09,
+                "dr": 0.28,
+                "size": 0.38,
+                "star": "src/payment/对账结算/settlementJob.ts",
+                "planets": [
+                  "settlementJobInit()",
+                  "settlementJobRun()",
+                  "settlementJobLoad()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "84 行代码"
+                ]
+              },
+              {
+                "id": "sys-4e402c8009",
+                "name": "reconciliation",
+                "dx": -0.13,
+                "dy": -0.092,
+                "dr": 0.42,
+                "size": 0.5,
+                "star": "src/payment/对账结算/reconciliation.ts",
+                "planets": [
+                  "reconciliationInit()",
+                  "reconciliationRun()",
+                  "reconciliationLoad()",
+                  "reconciliationEmit()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "286 行代码"
+                ]
+              },
+              {
+                "id": "sys-7752a96995",
+                "name": "invoice",
+                "dx": 0.047,
+                "dy": -0.086,
+                "dr": 0.18,
+                "size": 0.54,
+                "star": "src/payment/对账结算/invoice.ts",
+                "planets": [
+                  "invoiceInit()",
+                  "invoiceRun()",
+                  "invoiceLoad()",
+                  "invoiceEmit()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "317 行代码"
+                ]
+              }
+            ]
+          }
+        ],
+        "internalLinks": [
+          [
+            "grp-3a0b09183",
+            "grp-3774e0a19",
+            10
+          ],
+          [
+            "grp-e41566114",
+            "grp-3774e0a19",
+            6
+          ],
+          [
+            "grp-3a0b09183",
+            "grp-e41566114",
+            6
+          ]
+        ],
+        "containerLinks": {
+          "grp-3774e0a19": [
+            [
+              "sys-cb6d46b81c",
+              "sys-74015d1253",
+              11
+            ],
+            [
+              "sys-eeab11f73a",
+              "sys-74015d1253",
+              13
+            ],
+            [
+              "sys-2727195b5a",
+              "sys-74015d1253",
+              11
+            ],
+            [
+              "sys-cb6d46b81c",
+              "sys-eeab11f73a",
+              3
+            ]
+          ],
+          "grp-3a0b09183": [
+            [
+              "sys-d1e7d9cada",
+              "sys-a849b5253a",
+              10
+            ],
+            [
+              "sys-6d0c2f5b50",
+              "sys-a849b5253a",
+              10
+            ],
+            [
+              "sys-d1e7d9cada",
+              "sys-6d0c2f5b50",
+              5
+            ]
+          ],
+          "grp-e41566114": [
+            [
+              "sys-96bcc5acf2",
+              "sys-07301aed89",
+              13
+            ],
+            [
+              "sys-4e402c8009",
+              "sys-07301aed89",
+              14
+            ],
+            [
+              "sys-7752a96995",
+              "sys-07301aed89",
+              8
+            ],
+            [
+              "sys-96bcc5acf2",
+              "sys-4e402c8009",
+              3
+            ]
+          ],
+          "gal-payment": [
+            [
+              "grp-3a0b09183",
+              "grp-3774e0a19",
+              10
+            ],
+            [
+              "grp-e41566114",
+              "grp-3774e0a19",
+              6
+            ],
+            [
+              "grp-3a0b09183",
+              "grp-e41566114",
+              6
+            ]
+          ]
+        }
+      },
+      {
+        "id": "gal-data",
+        "name": "数据存储",
+        "color": "#b388ff",
+        "lat": -26,
+        "lon": -58,
+        "fileCount": 13,
+        "scaleFactor": 1.14,
+        "ellipticity": 1.3,
+        "tilt": 0.06,
+        "starCount": 420,
+        "groups": [
+          {
+            "id": "grp-455d70106",
+            "name": "仓储层",
+            "dx": 0.155,
+            "dy": 0.049,
+            "dr": 0.5,
+            "subScale": 0.82,
+            "miniStars": 82,
+            "fileCount": 4,
+            "hiddenCount": 0,
+            "systems": [
+              {
+                "id": "sys-ed3ede563c",
+                "name": "orderRepository",
+                "dx": 0.088,
+                "dy": 0.014,
+                "dr": 0.2,
+                "size": 0.47,
+                "star": "src/data/仓储层/orderRepository.ts",
+                "planets": [
+                  "orderRepositoryInit()",
+                  "orderRepositoryRun()",
+                  "orderRepositoryLoad()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "222 行代码"
+                ]
+              },
+              {
+                "id": "sys-7933e9cc1f",
+                "name": "userRepository",
+                "dx": -0.084,
+                "dy": 0.084,
+                "dr": 0.18,
+                "size": 0.53,
+                "star": "src/data/仓储层/userRepository.ts",
+                "planets": [
+                  "userRepositoryInit()",
+                  "userRepositoryRun()",
+                  "userRepositoryLoad()",
+                  "userRepositoryEmit()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "202 行代码"
+                ]
+              },
+              {
+                "id": "sys-292b37807d",
+                "name": "productRepository",
+                "dx": -0.112,
+                "dy": -0.115,
+                "dr": 0.41,
+                "size": 0.53,
+                "star": "src/data/仓储层/productRepository.ts",
+                "planets": [
+                  "productRepositoryInit()",
+                  "productRepositoryRun()",
+                  "productRepositoryLoad()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "416 行代码"
+                ]
+              },
+              {
+                "id": "sys-be102eb8a8",
+                "name": "unitOfWork",
+                "dx": 0.007,
+                "dy": -0.098,
+                "dr": -0.28,
+                "size": 0.37,
+                "star": "src/data/仓储层/unitOfWork.ts",
+                "planets": [
+                  "unitOfWorkInit()",
+                  "unitOfWorkRun()",
+                  "unitOfWorkLoad()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "359 行代码"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "grp-5d2b16f06",
+            "name": "缓存",
+            "dx": -0.106,
+            "dy": 0.109,
+            "dr": -0.61,
+            "subScale": 0.78,
+            "miniStars": 74,
+            "fileCount": 3,
+            "hiddenCount": 0,
+            "systems": [
+              {
+                "id": "sys-39a6a94a3d",
+                "name": "redisClient",
+                "dx": 0.07,
+                "dy": 0.067,
+                "dr": -0.46,
+                "size": 0.46,
+                "star": "src/data/缓存/redisClient.ts",
+                "planets": [
+                  "redisClientInit()",
+                  "redisClientRun()",
+                  "redisClientLoad()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "150 行代码"
+                ]
+              },
+              {
+                "id": "sys-a1fd94e1ab",
+                "name": "cachePolicy",
+                "dx": -0.124,
+                "dy": 0.025,
+                "dr": -0.43,
+                "size": 0.52,
+                "star": "src/data/缓存/cachePolicy.ts",
+                "planets": [
+                  "cachePolicyInit()",
+                  "cachePolicyRun()",
+                  "cachePolicyLoad()",
+                  "cachePolicyEmit()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "187 行代码"
+                ]
+              },
+              {
+                "id": "sys-c8311f1da7",
+                "name": "invalidation",
+                "dx": -0.023,
+                "dy": -0.173,
+                "dr": -0.15,
+                "size": 0.46,
+                "star": "src/data/缓存/invalidation.ts",
+                "planets": [
+                  "invalidationInit()",
+                  "invalidationRun()",
+                  "invalidationLoad()",
+                  "invalidationEmit()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "185 行代码"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "grp-6494fa185",
+            "name": "迁移与模式",
+            "dx": -0.042,
+            "dy": -0.137,
+            "dr": 0.45,
+            "subScale": 0.78,
+            "miniStars": 76,
+            "fileCount": 6,
+            "hiddenCount": 0,
+            "systems": [],
+            "groups": [
+              {
+                "id": "grp-148039ded",
+                "name": "模式定义",
+                "dx": 0.134,
+                "dy": 0.047,
+                "dr": 0.35,
+                "subScale": 0.78,
+                "miniStars": 74,
+                "fileCount": 3,
+                "hiddenCount": 0,
+                "systems": [
+                  {
+                    "id": "sys-dfa82a836f",
+                    "name": "schema",
+                    "dx": 0.063,
+                    "dy": 0.046,
+                    "dr": 0.07,
+                    "size": 0.48,
+                    "star": "src/data/模式定义/schema.ts",
+                    "planets": [
+                      "schemaInit()",
+                      "schemaRun()",
+                      "schemaLoad()",
+                      "schemaEmit()"
+                    ],
+                    "planetLinks": [
+                      [
+                        0,
+                        1
+                      ]
+                    ],
+                    "skills": [
+                      "114 行代码"
+                    ]
+                  },
+                  {
+                    "id": "sys-61d0604559",
+                    "name": "entityMap",
+                    "dx": -0.105,
+                    "dy": 0.078,
+                    "dr": 0.17,
+                    "size": 0.5,
+                    "star": "src/data/模式定义/entityMap.ts",
+                    "planets": [
+                      "entityMapInit()",
+                      "entityMapRun()"
+                    ],
+                    "planetLinks": [
+                      [
+                        0,
+                        1
+                      ]
+                    ],
+                    "skills": [
+                      "185 行代码"
+                    ]
+                  },
+                  {
+                    "id": "sys-6688b5ab26",
+                    "name": "validators",
+                    "dx": -0.015,
+                    "dy": -0.179,
+                    "dr": -0.39,
+                    "size": 0.37,
+                    "star": "src/data/模式定义/validators.ts",
+                    "planets": [
+                      "validatorsInit()",
+                      "validatorsRun()",
+                      "validatorsLoad()",
+                      "validatorsEmit()"
+                    ],
+                    "planetLinks": [
+                      [
+                        0,
+                        1
+                      ]
+                    ],
+                    "skills": [
+                      "375 行代码"
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "grp-ad6c3c93d",
+                "name": "迁移脚本",
+                "dx": -0.13,
+                "dy": -0.056,
+                "dr": -0.46,
+                "subScale": 0.78,
+                "miniStars": 74,
+                "fileCount": 3,
+                "hiddenCount": 0,
+                "systems": [
+                  {
+                    "id": "sys-7f398c1164",
+                    "name": "migrator",
+                    "dx": 0.077,
+                    "dy": 0.024,
+                    "dr": -0.03,
+                    "size": 0.57,
+                    "star": "src/data/迁移脚本/migrator.ts",
+                    "planets": [
+                      "migratorInit()",
+                      "migratorRun()"
+                    ],
+                    "planetLinks": [
+                      [
+                        0,
+                        1
+                      ]
+                    ],
+                    "skills": [
+                      "448 行代码"
+                    ]
+                  },
+                  {
+                    "id": "sys-14164dfa64",
+                    "name": "seedData",
+                    "dx": -0.097,
+                    "dy": 0.068,
+                    "dr": 0,
+                    "size": 0.46,
+                    "star": "src/data/迁移脚本/seedData.ts",
+                    "planets": [
+                      "seedDataInit()",
+                      "seedDataRun()"
+                    ],
+                    "planetLinks": [
+                      [
+                        0,
+                        1
+                      ]
+                    ],
+                    "skills": [
+                      "244 行代码"
+                    ]
+                  },
+                  {
+                    "id": "sys-37dde1ad37",
+                    "name": "backfill",
+                    "dx": -0.042,
+                    "dy": -0.166,
+                    "dr": -0.3,
+                    "size": 0.48,
+                    "star": "src/data/迁移脚本/backfill.ts",
+                    "planets": [
+                      "backfillInit()",
+                      "backfillRun()",
+                      "backfillLoad()"
+                    ],
+                    "planetLinks": [
+                      [
+                        0,
+                        1
+                      ]
+                    ],
+                    "skills": [
+                      "126 行代码"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "internalLinks": [
+          [
+            "grp-5d2b16f06",
+            "grp-455d70106",
+            13
+          ],
+          [
+            "grp-6494fa185",
+            "grp-455d70106",
+            17
+          ],
+          [
+            "grp-5d2b16f06",
+            "grp-6494fa185",
+            2
+          ]
+        ],
+        "containerLinks": {
+          "grp-455d70106": [
+            [
+              "sys-7933e9cc1f",
+              "sys-ed3ede563c",
+              10
+            ],
+            [
+              "sys-292b37807d",
+              "sys-ed3ede563c",
+              9
+            ],
+            [
+              "sys-be102eb8a8",
+              "sys-ed3ede563c",
+              6
+            ],
+            [
+              "sys-7933e9cc1f",
+              "sys-292b37807d",
+              5
+            ]
+          ],
+          "grp-5d2b16f06": [
+            [
+              "sys-a1fd94e1ab",
+              "sys-39a6a94a3d",
+              10
+            ],
+            [
+              "sys-c8311f1da7",
+              "sys-39a6a94a3d",
+              14
+            ],
+            [
+              "sys-a1fd94e1ab",
+              "sys-c8311f1da7",
+              5
+            ]
+          ],
+          "grp-148039ded": [
+            [
+              "sys-61d0604559",
+              "sys-dfa82a836f",
+              14
+            ],
+            [
+              "sys-6688b5ab26",
+              "sys-dfa82a836f",
+              9
+            ],
+            [
+              "sys-61d0604559",
+              "sys-6688b5ab26",
+              4
+            ]
+          ],
+          "grp-ad6c3c93d": [
+            [
+              "sys-14164dfa64",
+              "sys-7f398c1164",
+              9
+            ],
+            [
+              "sys-37dde1ad37",
+              "sys-7f398c1164",
+              9
+            ],
+            [
+              "sys-14164dfa64",
+              "sys-37dde1ad37",
+              3
+            ]
+          ],
+          "grp-6494fa185": [
+            [
+              "grp-ad6c3c93d",
+              "grp-148039ded",
+              16
+            ]
+          ],
+          "gal-data": [
+            [
+              "grp-5d2b16f06",
+              "grp-455d70106",
+              13
+            ],
+            [
+              "grp-6494fa185",
+              "grp-455d70106",
+              17
+            ],
+            [
+              "grp-5d2b16f06",
+              "grp-6494fa185",
+              2
+            ]
+          ]
+        }
+      },
+      {
+        "id": "gal-search",
+        "name": "检索推荐",
+        "color": "#c6e65a",
+        "lat": 44,
+        "lon": 132,
+        "fileCount": 10,
+        "scaleFactor": 1.14,
+        "ellipticity": 1.21,
+        "tilt": -0.39,
+        "starCount": 420,
+        "groups": [
+          {
+            "id": "grp-f9d16cd45",
+            "name": "索引构建",
+            "dx": 0.141,
+            "dy": 0.074,
+            "dr": 0.5,
+            "subScale": 0.82,
+            "miniStars": 82,
+            "fileCount": 4,
+            "hiddenCount": 0,
+            "systems": [
+              {
+                "id": "sys-eb272a9d18",
+                "name": "indexer",
+                "dx": 0.055,
+                "dy": 0.055,
+                "dr": 0.43,
+                "size": 0.58,
+                "star": "src/search/索引构建/indexer.ts",
+                "planets": [
+                  "indexerInit()",
+                  "indexerRun()",
+                  "indexerLoad()",
+                  "indexerEmit()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "92 行代码"
+                ]
+              },
+              {
+                "id": "sys-b498ee62b0",
+                "name": "tokenizer",
+                "dx": -0.072,
+                "dy": 0.099,
+                "dr": -0.11,
+                "size": 0.5,
+                "star": "src/search/索引构建/tokenizer.ts",
+                "planets": [
+                  "tokenizerInit()",
+                  "tokenizerRun()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "238 行代码"
+                ]
+              },
+              {
+                "id": "sys-2d2d5de72c",
+                "name": "embeddingJob",
+                "dx": -0.16,
+                "dy": -0.029,
+                "dr": 0.27,
+                "size": 0.45,
+                "star": "src/search/索引构建/embeddingJob.ts",
+                "planets": [
+                  "embeddingJobInit()",
+                  "embeddingJobRun()",
+                  "embeddingJobLoad()",
+                  "embeddingJobEmit()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "196 行代码"
+                ]
+              },
+              {
+                "id": "sys-2b2466f1a3",
+                "name": "deltaWatcher",
+                "dx": 0.049,
+                "dy": -0.083,
+                "dr": 0.19,
+                "size": 0.4,
+                "star": "src/search/索引构建/deltaWatcher.ts",
+                "planets": [
+                  "deltaWatcherInit()",
+                  "deltaWatcherRun()",
+                  "deltaWatcherLoad()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "450 行代码"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "grp-2e30dcff7",
+            "name": "查询",
+            "dx": -0.151,
+            "dy": 0.057,
+            "dr": -0.47,
+            "subScale": 0.78,
+            "miniStars": 74,
+            "fileCount": 3,
+            "hiddenCount": 0,
+            "systems": [
+              {
+                "id": "sys-44abea7a4d",
+                "name": "searchApi",
+                "dx": 0.073,
+                "dy": 0.066,
+                "dr": 0.3,
+                "size": 0.48,
+                "star": "src/search/查询/searchApi.ts",
+                "planets": [
+                  "searchApiInit()",
+                  "searchApiRun()",
+                  "searchApiLoad()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "119 行代码"
+                ]
+              },
+              {
+                "id": "sys-e3ad8c2891",
+                "name": "ranker",
+                "dx": -0.098,
+                "dy": 0.102,
+                "dr": -0.15,
+                "size": 0.43,
+                "star": "src/search/查询/ranker.ts",
+                "planets": [
+                  "rankerInit()",
+                  "rankerRun()",
+                  "rankerLoad()",
+                  "rankerEmit()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "179 行代码"
+                ]
+              },
+              {
+                "id": "sys-b8a340ba4b",
+                "name": "filterParser",
+                "dx": 0.034,
+                "dy": -0.171,
+                "dr": 0.02,
+                "size": 0.54,
+                "star": "src/search/查询/filterParser.ts",
+                "planets": [
+                  "filterParserInit()",
+                  "filterParserRun()",
+                  "filterParserLoad()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "237 行代码"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "grp-4bdfdb8ae",
+            "name": "推荐",
+            "dx": 0.008,
+            "dy": -0.142,
+            "dr": 0.4,
+            "subScale": 0.78,
+            "miniStars": 74,
+            "fileCount": 3,
+            "hiddenCount": 0,
+            "systems": [
+              {
+                "id": "sys-3d9c33f4c9",
+                "name": "recommender",
+                "dx": 0.064,
+                "dy": 0.044,
+                "dr": 0.33,
+                "size": 0.5,
+                "star": "src/search/推荐/recommender.ts",
+                "planets": [
+                  "recommenderInit()",
+                  "recommenderRun()",
+                  "recommenderLoad()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "276 行代码"
+                ]
+              },
+              {
+                "id": "sys-c8863a0db1",
+                "name": "featureStore",
+                "dx": -0.124,
+                "dy": 0.067,
+                "dr": 0.4,
+                "size": 0.41,
+                "star": "src/search/推荐/featureStore.ts",
+                "planets": [
+                  "featureStoreInit()",
+                  "featureStoreRun()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "294 行代码"
+                ]
+              },
+              {
+                "id": "sys-7f44698e46",
+                "name": "abBucket",
+                "dx": -0.041,
+                "dy": -0.167,
+                "dr": 0.26,
+                "size": 0.52,
+                "star": "src/search/推荐/abBucket.ts",
+                "planets": [
+                  "abBucketInit()",
+                  "abBucketRun()",
+                  "abBucketLoad()",
+                  "abBucketEmit()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "472 行代码"
+                ]
+              }
+            ]
+          }
+        ],
+        "internalLinks": [
+          [
+            "grp-2e30dcff7",
+            "grp-f9d16cd45",
+            11
+          ],
+          [
+            "grp-4bdfdb8ae",
+            "grp-f9d16cd45",
+            7
+          ],
+          [
+            "grp-2e30dcff7",
+            "grp-4bdfdb8ae",
+            6
+          ]
+        ],
+        "containerLinks": {
+          "grp-f9d16cd45": [
+            [
+              "sys-b498ee62b0",
+              "sys-eb272a9d18",
+              16
+            ],
+            [
+              "sys-2d2d5de72c",
+              "sys-eb272a9d18",
+              12
+            ],
+            [
+              "sys-2b2466f1a3",
+              "sys-eb272a9d18",
+              9
+            ],
+            [
+              "sys-b498ee62b0",
+              "sys-2d2d5de72c",
+              3
+            ]
+          ],
+          "grp-2e30dcff7": [
+            [
+              "sys-e3ad8c2891",
+              "sys-44abea7a4d",
+              11
+            ],
+            [
+              "sys-b8a340ba4b",
+              "sys-44abea7a4d",
+              16
+            ],
+            [
+              "sys-e3ad8c2891",
+              "sys-b8a340ba4b",
+              5
+            ]
+          ],
+          "grp-4bdfdb8ae": [
+            [
+              "sys-c8863a0db1",
+              "sys-3d9c33f4c9",
+              8
+            ],
+            [
+              "sys-7f44698e46",
+              "sys-3d9c33f4c9",
+              7
+            ],
+            [
+              "sys-c8863a0db1",
+              "sys-7f44698e46",
+              5
+            ]
+          ],
+          "gal-search": [
+            [
+              "grp-2e30dcff7",
+              "grp-f9d16cd45",
+              11
+            ],
+            [
+              "grp-4bdfdb8ae",
+              "grp-f9d16cd45",
+              7
+            ],
+            [
+              "grp-2e30dcff7",
+              "grp-4bdfdb8ae",
+              6
+            ]
+          ]
+        }
+      },
+      {
+        "id": "gal-agent",
+        "name": "AI 智能体",
+        "color": "#ff7eb6",
+        "lat": -10,
+        "lon": 120,
+        "fileCount": 13,
+        "scaleFactor": 1.14,
+        "ellipticity": 1.24,
+        "tilt": -0.16,
+        "starCount": 420,
+        "groups": [
+          {
+            "id": "grp-3d348a6d0",
+            "name": "会话编排",
+            "dx": 0.161,
+            "dy": 0.033,
+            "dr": 0.52,
+            "subScale": 0.82,
+            "miniStars": 82,
+            "fileCount": 4,
+            "hiddenCount": 0,
+            "systems": [
+              {
+                "id": "sys-f699ae9d51",
+                "name": "agentLoop",
+                "dx": 0.089,
+                "dy": 0.031,
+                "dr": 0.09,
+                "size": 0.42,
+                "star": "src/agent/会话编排/agentLoop.ts",
+                "planets": [
+                  "agentLoopInit()",
+                  "agentLoopRun()",
+                  "agentLoopLoad()",
+                  "agentLoopEmit()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "109 行代码"
+                ]
+              },
+              {
+                "id": "sys-76901c7a2f",
+                "name": "planner",
+                "dx": -0.079,
+                "dy": 0.105,
+                "dr": 0.4,
+                "size": 0.51,
+                "star": "src/agent/会话编排/planner.ts",
+                "planets": [
+                  "plannerInit()",
+                  "plannerRun()",
+                  "plannerLoad()",
+                  "plannerEmit()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "179 行代码"
+                ]
+              },
+              {
+                "id": "sys-3c4791d9e7",
+                "name": "toolRouter",
+                "dx": -0.13,
+                "dy": -0.093,
+                "dr": -0.38,
+                "size": 0.51,
+                "star": "src/agent/会话编排/toolRouter.ts",
+                "planets": [
+                  "toolRouterInit()",
+                  "toolRouterRun()",
+                  "toolRouterLoad()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "215 行代码"
+                ]
+              },
+              {
+                "id": "sys-0de86b71a1",
+                "name": "contextWindow",
+                "dx": 0.003,
+                "dy": -0.096,
+                "dr": -0.14,
+                "size": 0.45,
+                "star": "src/agent/会话编排/contextWindow.ts",
+                "planets": [
+                  "contextWindowInit()",
+                  "contextWindowRun()",
+                  "contextWindowLoad()",
+                  "contextWindowEmit()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "498 行代码"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "grp-0b674cc06",
+            "name": "工具集",
+            "dx": -0.117,
+            "dy": 0.1,
+            "dr": -0.59,
+            "subScale": 0.78,
+            "miniStars": 74,
+            "fileCount": 3,
+            "hiddenCount": 0,
+            "systems": [
+              {
+                "id": "sys-e236cc4a8a",
+                "name": "codeTool",
+                "dx": 0.064,
+                "dy": 0.074,
+                "dr": -0.36,
+                "size": 0.55,
+                "star": "src/agent/工具集/codeTool.ts",
+                "planets": [
+                  "codeToolInit()",
+                  "codeToolRun()",
+                  "codeToolLoad()",
+                  "codeToolEmit()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "346 行代码"
+                ]
+              },
+              {
+                "id": "sys-4e36282b67",
+                "name": "browserTool",
+                "dx": -0.097,
+                "dy": 0.095,
+                "dr": -0.3,
+                "size": 0.36,
+                "star": "src/agent/工具集/browserTool.ts",
+                "planets": [
+                  "browserToolInit()",
+                  "browserToolRun()",
+                  "browserToolLoad()",
+                  "browserToolEmit()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "93 行代码"
+                ]
+              },
+              {
+                "id": "sys-afceb5b9c2",
+                "name": "shellTool",
+                "dx": -0.04,
+                "dy": -0.17,
+                "dr": -0.1,
+                "size": 0.47,
+                "star": "src/agent/工具集/shellTool.ts",
+                "planets": [
+                  "shellToolInit()",
+                  "shellToolRun()",
+                  "shellToolLoad()",
+                  "shellToolEmit()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "313 行代码"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "grp-394b0b4d9",
+            "name": "记忆",
+            "dx": 0.01,
+            "dy": -0.142,
+            "dr": 0.61,
+            "subScale": 0.78,
+            "miniStars": 76,
+            "fileCount": 6,
+            "hiddenCount": 0,
+            "systems": [],
+            "groups": [
+              {
+                "id": "grp-681ca6a9e",
+                "name": "短期记忆",
+                "dx": 0.133,
+                "dy": 0.05,
+                "dr": 0.49,
+                "subScale": 0.78,
+                "miniStars": 74,
+                "fileCount": 3,
+                "hiddenCount": 0,
+                "systems": [
+                  {
+                    "id": "sys-7e51a84354",
+                    "name": "scratchpad",
+                    "dx": 0.078,
+                    "dy": 0.012,
+                    "dr": -0.21,
+                    "size": 0.42,
+                    "star": "src/agent/短期记忆/scratchpad.ts",
+                    "planets": [
+                      "scratchpadInit()",
+                      "scratchpadRun()",
+                      "scratchpadLoad()",
+                      "scratchpadEmit()"
+                    ],
+                    "planetLinks": [
+                      [
+                        0,
+                        1
+                      ]
+                    ],
+                    "skills": [
+                      "243 行代码"
+                    ]
+                  },
+                  {
+                    "id": "sys-66516326d0",
+                    "name": "turnBuffer",
+                    "dx": -0.08,
+                    "dy": 0.099,
+                    "dr": 0.18,
+                    "size": 0.5,
+                    "star": "src/agent/短期记忆/turnBuffer.ts",
+                    "planets": [
+                      "turnBufferInit()",
+                      "turnBufferRun()",
+                      "turnBufferLoad()"
+                    ],
+                    "planetLinks": [
+                      [
+                        0,
+                        1
+                      ]
+                    ],
+                    "skills": [
+                      "359 行代码"
+                    ]
+                  },
+                  {
+                    "id": "sys-098b40b9a0",
+                    "name": "summarizer",
+                    "dx": 0.046,
+                    "dy": -0.168,
+                    "dr": -0.02,
+                    "size": 0.39,
+                    "star": "src/agent/短期记忆/summarizer.ts",
+                    "planets": [
+                      "summarizerInit()",
+                      "summarizerRun()",
+                      "summarizerLoad()",
+                      "summarizerEmit()"
+                    ],
+                    "planetLinks": [
+                      [
+                        0,
+                        1
+                      ]
+                    ],
+                    "skills": [
+                      "246 行代码"
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "grp-805acd52e",
+                "name": "长期记忆",
+                "dx": -0.145,
+                "dy": -0.004,
+                "dr": -0.43,
+                "subScale": 0.78,
+                "miniStars": 74,
+                "fileCount": 3,
+                "hiddenCount": 0,
+                "systems": [
+                  {
+                    "id": "sys-d1447630eb",
+                    "name": "vectorMemory",
+                    "dx": 0.061,
+                    "dy": 0.07,
+                    "dr": 0.1,
+                    "size": 0.45,
+                    "star": "src/agent/长期记忆/vectorMemory.ts",
+                    "planets": [
+                      "vectorMemoryInit()",
+                      "vectorMemoryRun()"
+                    ],
+                    "planetLinks": [
+                      [
+                        0,
+                        1
+                      ]
+                    ],
+                    "skills": [
+                      "269 行代码"
+                    ]
+                  },
+                  {
+                    "id": "sys-8145b34eea",
+                    "name": "skillLibrary",
+                    "dx": -0.1,
+                    "dy": 0.077,
+                    "dr": -0.42,
+                    "size": 0.39,
+                    "star": "src/agent/长期记忆/skillLibrary.ts",
+                    "planets": [
+                      "skillLibraryInit()",
+                      "skillLibraryRun()",
+                      "skillLibraryLoad()",
+                      "skillLibraryEmit()"
+                    ],
+                    "planetLinks": [
+                      [
+                        0,
+                        1
+                      ]
+                    ],
+                    "skills": [
+                      "222 行代码"
+                    ]
+                  },
+                  {
+                    "id": "sys-82b3e08b1b",
+                    "name": "recall",
+                    "dx": 0.009,
+                    "dy": -0.174,
+                    "dr": -0.08,
+                    "size": 0.53,
+                    "star": "src/agent/长期记忆/recall.ts",
+                    "planets": [
+                      "recallInit()",
+                      "recallRun()"
+                    ],
+                    "planetLinks": [
+                      [
+                        0,
+                        1
+                      ]
+                    ],
+                    "skills": [
+                      "384 行代码"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "internalLinks": [
+          [
+            "grp-0b674cc06",
+            "grp-3d348a6d0",
+            10
+          ],
+          [
+            "grp-394b0b4d9",
+            "grp-3d348a6d0",
+            15
+          ],
+          [
+            "grp-0b674cc06",
+            "grp-394b0b4d9",
+            3
+          ]
+        ],
+        "containerLinks": {
+          "grp-3d348a6d0": [
+            [
+              "sys-76901c7a2f",
+              "sys-f699ae9d51",
+              14
+            ],
+            [
+              "sys-3c4791d9e7",
+              "sys-f699ae9d51",
+              17
+            ],
+            [
+              "sys-0de86b71a1",
+              "sys-f699ae9d51",
+              9
+            ],
+            [
+              "sys-76901c7a2f",
+              "sys-3c4791d9e7",
+              2
+            ]
+          ],
+          "grp-0b674cc06": [
+            [
+              "sys-4e36282b67",
+              "sys-e236cc4a8a",
+              17
+            ],
+            [
+              "sys-afceb5b9c2",
+              "sys-e236cc4a8a",
+              18
+            ],
+            [
+              "sys-4e36282b67",
+              "sys-afceb5b9c2",
+              6
+            ]
+          ],
+          "grp-681ca6a9e": [
+            [
+              "sys-66516326d0",
+              "sys-7e51a84354",
+              10
+            ],
+            [
+              "sys-098b40b9a0",
+              "sys-7e51a84354",
+              9
+            ],
+            [
+              "sys-66516326d0",
+              "sys-098b40b9a0",
+              5
+            ]
+          ],
+          "grp-805acd52e": [
+            [
+              "sys-8145b34eea",
+              "sys-d1447630eb",
+              17
+            ],
+            [
+              "sys-82b3e08b1b",
+              "sys-d1447630eb",
+              9
+            ],
+            [
+              "sys-8145b34eea",
+              "sys-82b3e08b1b",
+              4
+            ]
+          ],
+          "grp-394b0b4d9": [
+            [
+              "grp-805acd52e",
+              "grp-681ca6a9e",
+              19
+            ]
+          ],
+          "gal-agent": [
+            [
+              "grp-0b674cc06",
+              "grp-3d348a6d0",
+              10
+            ],
+            [
+              "grp-394b0b4d9",
+              "grp-3d348a6d0",
+              15
+            ],
+            [
+              "grp-0b674cc06",
+              "grp-394b0b4d9",
+              3
+            ]
+          ]
+        }
+      },
+      {
+        "id": "gal-ops",
+        "name": "运维观测",
+        "color": "#4d8dff",
+        "lat": -36,
+        "lon": -144,
+        "fileCount": 9,
+        "scaleFactor": 1.14,
+        "ellipticity": 1.26,
+        "tilt": 0.23,
+        "starCount": 420,
+        "groups": [
+          {
+            "id": "grp-488b4d772",
+            "name": "指标与日志",
+            "dx": 0.152,
+            "dy": 0.054,
+            "dr": 0.46,
+            "subScale": 0.78,
+            "miniStars": 74,
+            "fileCount": 3,
+            "hiddenCount": 0,
+            "systems": [
+              {
+                "id": "sys-d3b18e9bee",
+                "name": "metrics",
+                "dx": 0.09,
+                "dy": 0.023,
+                "dr": -0.26,
+                "size": 0.43,
+                "star": "src/ops/指标与日志/metrics.ts",
+                "planets": [
+                  "metricsInit()",
+                  "metricsRun()",
+                  "metricsLoad()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "353 行代码"
+                ]
+              },
+              {
+                "id": "sys-b704a63553",
+                "name": "logger",
+                "dx": -0.094,
+                "dy": 0.073,
+                "dr": 0.13,
+                "size": 0.4,
+                "star": "src/ops/指标与日志/logger.ts",
+                "planets": [
+                  "loggerInit()",
+                  "loggerRun()",
+                  "loggerLoad()",
+                  "loggerEmit()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "242 行代码"
+                ]
+              },
+              {
+                "id": "sys-2c7da8d910",
+                "name": "tracer",
+                "dx": -0.086,
+                "dy": -0.156,
+                "dr": -0.36,
+                "size": 0.53,
+                "star": "src/ops/指标与日志/tracer.ts",
+                "planets": [
+                  "tracerInit()",
+                  "tracerRun()",
+                  "tracerLoad()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "409 行代码"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "grp-933547cce",
+            "name": "告警",
+            "dx": -0.089,
+            "dy": 0.119,
+            "dr": -0.44,
+            "subScale": 0.78,
+            "miniStars": 74,
+            "fileCount": 3,
+            "hiddenCount": 0,
+            "systems": [
+              {
+                "id": "sys-4a93203bb3",
+                "name": "alertRules",
+                "dx": 0.091,
+                "dy": 0.017,
+                "dr": -0.02,
+                "size": 0.49,
+                "star": "src/ops/告警/alertRules.ts",
+                "planets": [
+                  "alertRulesInit()",
+                  "alertRulesRun()",
+                  "alertRulesLoad()",
+                  "alertRulesEmit()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "441 行代码"
+                ]
+              },
+              {
+                "id": "sys-302abe046f",
+                "name": "pager",
+                "dx": -0.126,
+                "dy": 0.052,
+                "dr": 0.17,
+                "size": 0.37,
+                "star": "src/ops/告警/pager.ts",
+                "planets": [
+                  "pagerInit()",
+                  "pagerRun()",
+                  "pagerLoad()",
+                  "pagerEmit()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "199 行代码"
+                ]
+              },
+              {
+                "id": "sys-250c3861f8",
+                "name": "incidentBot",
+                "dx": 0.023,
+                "dy": -0.158,
+                "dr": -0.41,
+                "size": 0.48,
+                "star": "src/ops/告警/incidentBot.ts",
+                "planets": [
+                  "incidentBotInit()",
+                  "incidentBotRun()",
+                  "incidentBotLoad()",
+                  "incidentBotEmit()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "351 行代码"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "grp-ae1d0293d",
+            "name": "发布",
+            "dx": -0.05,
+            "dy": -0.135,
+            "dr": 0.53,
+            "subScale": 0.78,
+            "miniStars": 74,
+            "fileCount": 3,
+            "hiddenCount": 0,
+            "systems": [
+              {
+                "id": "sys-34f7c53406",
+                "name": "deployer",
+                "dx": 0.075,
+                "dy": 0.029,
+                "dr": -0.34,
+                "size": 0.58,
+                "star": "src/ops/发布/deployer.ts",
+                "planets": [
+                  "deployerInit()",
+                  "deployerRun()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "171 行代码"
+                ]
+              },
+              {
+                "id": "sys-754e11c081",
+                "name": "featureFlags",
+                "dx": -0.096,
+                "dy": 0.085,
+                "dr": 0.01,
+                "size": 0.52,
+                "star": "src/ops/发布/featureFlags.ts",
+                "planets": [
+                  "featureFlagsInit()",
+                  "featureFlagsRun()",
+                  "featureFlagsLoad()",
+                  "featureFlagsEmit()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "427 行代码"
+                ]
+              },
+              {
+                "id": "sys-17aacce71a",
+                "name": "canary",
+                "dx": -0.046,
+                "dy": -0.153,
+                "dr": -0.17,
+                "size": 0.51,
+                "star": "src/ops/发布/canary.ts",
+                "planets": [
+                  "canaryInit()",
+                  "canaryRun()",
+                  "canaryLoad()"
+                ],
+                "planetLinks": [
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "skills": [
+                  "185 行代码"
+                ]
+              }
+            ]
+          }
+        ],
+        "internalLinks": [
+          [
+            "grp-933547cce",
+            "grp-488b4d772",
+            9
+          ],
+          [
+            "grp-ae1d0293d",
+            "grp-488b4d772",
+            13
+          ],
+          [
+            "grp-933547cce",
+            "grp-ae1d0293d",
+            6
+          ]
+        ],
+        "containerLinks": {
+          "grp-488b4d772": [
+            [
+              "sys-b704a63553",
+              "sys-d3b18e9bee",
+              10
+            ],
+            [
+              "sys-2c7da8d910",
+              "sys-d3b18e9bee",
+              8
+            ],
+            [
+              "sys-b704a63553",
+              "sys-2c7da8d910",
+              3
+            ]
+          ],
+          "grp-933547cce": [
+            [
+              "sys-302abe046f",
+              "sys-4a93203bb3",
+              15
+            ],
+            [
+              "sys-250c3861f8",
+              "sys-4a93203bb3",
+              16
+            ],
+            [
+              "sys-302abe046f",
+              "sys-250c3861f8",
+              7
+            ]
+          ],
+          "grp-ae1d0293d": [
+            [
+              "sys-754e11c081",
+              "sys-34f7c53406",
+              19
+            ],
+            [
+              "sys-17aacce71a",
+              "sys-34f7c53406",
+              19
+            ],
+            [
+              "sys-754e11c081",
+              "sys-17aacce71a",
+              6
+            ]
+          ],
+          "gal-ops": [
+            [
+              "grp-933547cce",
+              "grp-488b4d772",
+              9
+            ],
+            [
+              "grp-ae1d0293d",
+              "grp-488b4d772",
+              13
+            ],
+            [
+              "grp-933547cce",
+              "grp-ae1d0293d",
+              6
+            ]
+          ]
+        }
+      }
+    ],
+    "galaxyLinks": [
+      [
+        "gal-gateway",
+        "gal-order",
+        34
+      ],
+      [
+        "gal-order",
+        "gal-payment",
+        28
+      ],
+      [
+        "gal-order",
+        "gal-data",
+        41
+      ],
+      [
+        "gal-payment",
+        "gal-data",
+        22
+      ],
+      [
+        "gal-search",
+        "gal-data",
+        18
+      ],
+      [
+        "gal-agent",
+        "gal-search",
+        15
+      ],
+      [
+        "gal-gateway",
+        "gal-agent",
+        9
+      ],
+      [
+        "gal-ops",
+        "gal-gateway",
+        6
+      ]
+    ],
+    "redViolations": [
+      {
+        "from": "sys-ed3cb234a1",
+        "to": "sys-blackhole",
+        "shellIdx": 0,
+        "reason": "双向循环依赖",
+        "label": "双向循环依赖"
+      }
+    ],
+    "queryPresets": {
+      "primary-flow": {
+        "label": "① 下单主链路",
+        "ids": [
+          "sys-93d9c5c983",
+          "sys-c634fa4f07",
+          "sys-ed3cb234a1",
+          "sys-74015d1253",
+          "sys-ed3ede563c"
+        ]
+      },
+      "core-hubs": {
+        "label": "② 高频核心枢纽",
+        "ids": [
+          "sys-93d9c5c983",
+          "sys-ed3cb234a1",
+          "sys-74015d1253",
+          "sys-ed3ede563c",
+          "sys-eb272a9d18"
+        ]
+      },
+      "anomaly": {
+        "label": "③ 循环与越权红线",
+        "ids": [
+          "sys-ed3cb234a1",
+          "sys-blackhole"
+        ]
+      }
+    },
+    "aiFleetDefs": [
+      {
+        "id": "ship-1",
+        "name": "Claude-01",
+        "color": "#38bdf8",
+        "targetId": "sys-ed3cb234a1",
+        "orbitAngle": 0.35,
+        "speed": 0.14
+      },
+      {
+        "id": "ship-2",
+        "name": "Codex-02",
+        "color": "#a78bfa",
+        "targetId": "sys-f699ae9d51",
+        "orbitAngle": 2.15,
+        "speed": 0.12
+      },
+      {
+        "id": "ship-3",
+        "name": "Gemini-03",
+        "color": "#34d399",
+        "targetId": "sys-eb272a9d18",
+        "orbitAngle": 3.65,
+        "speed": 0.13
+      },
+      {
+        "id": "ship-4",
+        "name": "Cursor-04",
+        "color": "#22d3ee",
+        "targetId": "sys-d3b18e9bee",
+        "orbitAngle": 4.95,
+        "speed": 0.11
+      },
+      {
+        "id": "ship-5",
+        "name": "Aider-05",
+        "color": "#818cf8",
+        "targetId": "sys-ed3ede563c",
+        "orbitAngle": 1.25,
+        "speed": 0.15
+      }
+    ]
+  }
+}

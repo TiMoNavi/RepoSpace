@@ -1224,16 +1224,42 @@
           const GAL_L2 = 1.45;
           const COMPACT_K = 0.5;  // 恒星在“缩略”状态下相对所属星团中心的紧凑系数
           const SUB_K = 1.9;      // 进入星团后，恒星散开成主体时的系数
-          // 星系 = 多层球面点云（球面本身不画）：星团落在不同半径的同心球层上，略微压扁成椭球。
-          // 方向用黄金角螺旋铺在球面上，保证同层星团互相分开；不同星系用各自的种子错开。
-          const SHELL_R = [0.34, 0.58, 0.82];
           const FLAT_Y = 0.62;
-          function galaxySlot(gIdx, n, phase, Rd) {
-            const f = SHELL_R[gIdx % 3] + (Math.floor(gIdx / 3) % 2) * 0.05;
-            const t = ((gIdx + 0.5) / n) * 2 - 1;                  // -1..1，沿极轴均匀
-            const az = gIdx * 2.399963 + phase;                    // 黄金角
-            const rxz = Math.sqrt(Math.max(0, 1 - t * t));
-            return { x: Math.cos(az) * rxz * f * Rd, y: t * f * Rd * FLAT_Y, z: Math.sin(az) * rxz * f * Rd };
+          // 旋涡星系：倾斜的盘面 + 对数螺旋臂。θ(r) = 相位 + 臂序·2π/臂数 + ln(r/r0)/tan(螺距)
+          // 星团沿旋臂排布（臂上的亮结），点云在建场时按“核球 + 旋臂 + 盘面”三种成分采样。
+          function makeSpiral(cDef, cUnit, axX, Rd) {
+            const inc = (cDef.tilt || 0) * 0.9 + (seededRand(cDef.id + 'inc') - 0.5) * 0.5;   // 盘面倾角
+            const diskX = axX.clone();
+            const diskN = cUnit.clone().applyAxisAngle(axX, inc).normalize();
+            const diskZ = new THREE.Vector3().crossVectors(diskX, diskN).normalize();
+            const arms = cDef.isGrand ? 3 : 2;
+            const pitch = 0.27 + seededRand(cDef.id + 'pitch') * 0.10;
+            return {
+              arms, b: Math.tan(pitch), phase: seededRand(cDef.id + 'arm') * Math.PI * 2,
+              r0: 0.12 * Rd, Rd, diskX, diskZ, diskN,
+              // 盘面局部 (r, 臂序, 角度偏移, 盘面高度) → 相对星系中心的世界偏移
+              at(r, arm, dTheta, y, out) {
+                const th = this.phase + arm * Math.PI * 2 / this.arms + Math.log(Math.max(r, 1e-3) / this.r0) / this.b + (dTheta || 0);
+                return (out || new THREE.Vector3())
+                  .copy(this.diskX).multiplyScalar(Math.cos(th) * r)
+                  .addScaledVector(this.diskZ, Math.sin(th) * r)
+                  .addScaledVector(this.diskN, y || 0);
+              },
+              flat(r, th, y, out) {
+                return (out || new THREE.Vector3())
+                  .copy(this.diskX).multiplyScalar(Math.cos(th) * r)
+                  .addScaledVector(this.diskZ, Math.sin(th) * r)
+                  .addScaledVector(this.diskN, y || 0);
+              }
+            };
+          }
+          // 顶层星团在旋臂上的位置：轮流分配到各条臂，沿臂由内向外均匀排开
+          function armSlot(sp, k, n, seed) {
+            const arm = k % sp.arms;
+            const onArm = Math.ceil((n - arm) / sp.arms);
+            const t = (Math.floor(k / sp.arms) + 0.55) / Math.max(1, onArm);
+            const r = sp.Rd * (0.30 + 0.52 * t) * (0.94 + seededRand(seed) * 0.12);
+            return sp.at(r, arm, (seededRand(seed + 'th') - 0.5) * 0.12, (seededRand(seed + 'y') - 0.5) * sp.Rd * 0.06);
           }
           const tmpV = new THREE.Vector3();
           const WHITE = new THREE.Color(1, 1, 1);
@@ -1244,13 +1270,13 @@
             const cDr = (seededRand(cDef.id) - 0.5) * 0.7;
             const sf = cDef.scaleFactor || 1.0;
             const Rd = 3.0 * sf;
-            const phase = seededRand(cDef.id + 'shell') * Math.PI * 2;
             const centerPos = cUnit.clone().multiplyScalar(R0 + cDr);
 
             // 切平面基：与运行时 group.quaternion = setFromUnitVectors(UP, unit) 一致
             const qBasis = new THREE.Quaternion().setFromUnitVectors(UP, cUnit);
             const axX = new THREE.Vector3(1, 0, 0).applyQuaternion(qBasis);
             const axZ = new THREE.Vector3(0, 0, 1).applyQuaternion(qBasis);
+            const spiral = makeSpiral(cDef, cUnit, axX, Rd);
 
             const clusterGroup = new THREE.Group();
             clusterGroup.position.copy(centerPos);
@@ -1268,6 +1294,7 @@
               group: clusterGroup,
               axX: axX.clone(),
               axZ: axZ.clone(),
+              spiral: spiral,
               wCur: 1.0,
               subClusters: [],
               topSubs: [],
@@ -1289,11 +1316,7 @@
             const buildGroup = (gDef, gIdx, parentSub) => {
               let gHomePos;
               if (!parentSub) {
-                const slot = galaxySlot(gIdx, cDef.groups.length, phase, Rd);
-                gHomePos = centerPos.clone()
-                  .addScaledVector(axX, slot.x)
-                  .addScaledVector(axZ, slot.z)
-                  .addScaledVector(cUnit, slot.y + (gDef.dr || 0) * 0.3);
+                gHomePos = centerPos.clone().add(armSlot(spiral, gIdx, cDef.groups.length, gDef.id));
               } else {
                 // 嵌套星团：落在父星团周围的 3D 球状位置（随递归深度温和收敛，展开时由 offsetMult 撑开）
                 const depthScale = Math.pow(0.74, Math.max(0, parentSub.depth - 1));
@@ -1676,15 +1699,16 @@
             });
             subClusters.forEach((sc) => {
               const kids = sc.children.length + sc.directSystems.length;
-              const h = (0.30 + 0.07 * Math.sqrt(kids)) * (sc.subScale || 0.72) * (sc.parent ? 0.8 : 1.0);
+              // 星团 = 致密球状星团：半径小、核心亮，靠集中度而不是点数区分于星系背景
+              const h = (0.22 + 0.04 * Math.sqrt(kids)) * (sc.subScale || 0.72) * (sc.parent ? 0.8 : 1.0);
               addNode('s', sc, sc.homePos.clone(), h, (sc.miniStars || 65) + kids * 18, sc.cluster.baseColor, false);
             });
             systems.forEach((sys) => {
               addNode('y', sys, sys.homePos.clone(), 0.16 + 0.22 * sys.size, 20 + sys.size * 40, sys.cluster.baseColor, false);
             });
             // 预算按 √质量 分配：星系 46%、星团 36%、恒星系 18%
-            const SHARE = { g: 0.52, s: 0.32, y: 0.16 };
-            const LIMITS = { g: [900, 4200], s: [40, 520], y: [6, 60] };
+            const SHARE = { g: 0.58, s: 0.30, y: 0.12 };
+            const LIMITS = { g: [1400, 4600], s: [60, 480], y: [6, 40] };
             ['g', 's', 'y'].forEach((kind) => {
               const list = nodes.filter((n) => n.kind === kind);
               const tot = list.reduce((a, n) => a + Math.sqrt(n.mass), 0) || 1;
@@ -1729,7 +1753,7 @@
               for (let tries = 0; tries < 8; tries++) {
                 const u = Math.max(0.02, rnd());
                 const r = n.h / Math.sqrt(Math.pow(u, -2 / 3) - 1);
-                if (r > 3.0 * n.h) continue;
+                if (r > (n.kind === 's' ? 2.4 : 3.0) * n.h) continue;
                 const a = rnd() * Math.PI * 2, v = rnd() * 2 - 1, rr = Math.sqrt(1 - v * v);
                 let dx = Math.cos(a) * rr * r, dy = v * r, dz = Math.sin(a) * rr * r;
                 if (n.flat) dy *= FLAT_Y;
@@ -1737,8 +1761,54 @@
               }
               return null;
             };
+            // 星系三成分：核球 22%（暖白、致密）/ 旋臂 56%（主题色、沿对数螺旋）/ 盘面 22%（暗弱、指数盘）
+            const SV = new THREE.Vector3();
+            const sampleGalaxy = (n) => {
+              const sp = n.ref.spiral;
+              const Rd = sp.Rd;
+              const u = rnd();
+              if (u < 0.20) {
+                const o = sampleOffset({ h: Rd * 0.11, flat: false });
+                if (!o) return null;
+                SV.copy(sp.diskX).multiplyScalar(o.dx).addScaledVector(sp.diskZ, o.dz).addScaledVector(sp.diskN, o.dy * 0.6);
+                return { x: SV.x, y: SV.y, z: SV.z, comp: 0, rn: o.r / Rd };
+              }
+              if (u < 0.82) {
+                const rn = 0.10 + 0.95 * Math.pow(rnd(), 0.85);
+                const r = rn * Rd + gauss() * Rd * 0.022;
+                const spread = 0.07 + 0.09 * rn;
+                sp.at(Math.max(0.02, r), Math.floor(rnd() * sp.arms), gauss() * spread, gauss() * Rd * 0.03 * (1.1 - 0.6 * rn), SV);
+                return { x: SV.x, y: SV.y, z: SV.z, comp: 1, rn };
+              }
+              const rn = Math.min(1.15, -Math.log(Math.max(1e-4, rnd())) * 0.36);
+              sp.flat(rn * Rd, rnd() * Math.PI * 2, gauss() * Rd * 0.04, SV);
+              return { x: SV.x, y: SV.y, z: SV.z, comp: 2, rn };
+            };
+            const ARM_TINT = new THREE.Color('#d8e8ff');
             order.forEach((ni) => {
               const n = nodes[ni];
+              if (n.kind === 'g') {
+                for (let attempt = 0; attempt < 6; attempt++) {
+                  const o = sampleGalaxy(n);
+                  if (!o) return;
+                  if (!tryPlace(n.home.x + o.x, n.home.y + o.y, n.home.z + o.z)) continue;
+                  const mag = magnitude();
+                  let bright;
+                  if (o.comp === 0) {
+                    col.copy(n.col).lerp(WARM, 0.78);
+                    bright = 0.85 + 0.3 * (1 - Math.min(1, o.rn / 0.3));
+                  } else if (o.comp === 1) {
+                    col.copy(n.col).lerp(ARM_TINT, 0.18).lerp(WARM, Math.max(0, 0.45 - o.rn) * 0.9);
+                    bright = 0.85 + 0.45 * (1 - Math.min(1, o.rn));
+                  } else {
+                    col.copy(n.col).lerp(DUSK, 0.45);
+                    bright = 0.22;
+                  }
+                  push(o.x, o.y, o.z, ni, mag.size * (o.comp === 2 ? 0.8 : 1.0), col, mag.bright * bright);
+                  return;
+                }
+                return;
+              }
               for (let attempt = 0; attempt < 6; attempt++) {
                 const o = sampleOffset(n);
                 if (!o) return;
@@ -1750,20 +1820,21 @@
                   const wz = A.axX.z * dx + A.homeUnit.z * dy + A.axZ.z * dz;
                   dx = wx; dy = wy; dz = wz;
                 }
-                if (!tryPlace(n.home.x + dx, n.home.y + dy, n.home.z + dz)) continue;
+                // 密度上限只约束大尺度星系/壳层；星团与恒星系本来就要致密，不受限
+                if (n.kind === 'g' && !tryPlace(n.home.x + dx, n.home.y + dy, n.home.z + dz)) continue;
                 const core = Math.exp(-Math.pow(o.r / n.h, 2) * 1.1);
                 const mag = magnitude();
                 if (n.kind === 'g') {
                   // 核：暖白；外晕：主题色并稍向冷灰去饱和
                   col.copy(n.col).lerp(DUSK, (1 - core) * 0.28).lerp(WARM, core * 0.72);
                 } else if (n.kind === 's') {
-                  col.copy(n.col).lerp(WARM, core * 0.45);
+                  col.copy(n.col).lerp(WHITE, 0.12 + core * 0.30).lerp(WARM, core * 0.25);
                 } else {
                   col.copy(n.col).lerp(WARM, 0.25);
                 }
                 const radial = 0.42 + 0.58 * core;                       // 外晕整体更暗
-                const kindK = n.kind === 's' ? 1.15 : (n.kind === 'y' ? 0.9 : 1.0);
-                push(dx, dy, dz, ni, mag.size * (n.kind === 's' ? 1.1 : 1.0), col, mag.bright * radial * kindK);
+                const kindK = n.kind === 's' ? 1.35 : (n.kind === 'y' ? 0.9 : 1.0);
+                push(dx, dy, dz, ni, mag.size * (n.kind === 's' ? 1.05 : 1.0), col, mag.bright * (n.kind === 's' ? (0.30 + 0.70 * core) : radial) * kindK);
                 return;
               }
             });
@@ -1805,27 +1876,33 @@
             const haze = [];
             nodes.forEach((n, ni) => {
               if (n.kind === 'g') {
-                for (let k = 0; k < 22; k++) {
-                  const o = sampleOffset({ h: n.h * 0.9, flat: true });
-                  if (!o) continue;
-                  const A = n.axes;
+                const sp = n.ref.spiral;
+                const Rd = sp.Rd;
+                // 核球暖光
+                for (let k = 0; k < 4; k++) {
                   haze.push({
-                    x: A.axX.x * o.dx + A.homeUnit.x * o.dy + A.axZ.x * o.dz,
-                    y: A.axX.y * o.dx + A.homeUnit.y * o.dy + A.axZ.y * o.dz,
-                    z: A.axX.z * o.dx + A.homeUnit.z * o.dy + A.axZ.z * o.dz,
-                    owner: ni,
-                    size: n.h * (1.3 + rnd() * 1.4),
-                    col: n.col.clone().lerp(WARM, Math.exp(-o.r / n.h) * 0.35),
-                    a: 0.09 + 0.09 * Math.exp(-o.r / n.h)
+                    x: gauss() * Rd * 0.05, y: gauss() * Rd * 0.03, z: gauss() * Rd * 0.05,
+                    owner: ni, size: Rd * (0.75 + rnd() * 0.3),
+                    col: n.col.clone().lerp(WARM, 0.7), a: 0.26
                   });
+                }
+                // 沿旋臂的星云：连续的柔光带勾出旋臂形状
+                const perArm = 30;
+                for (let arm = 0; arm < sp.arms; arm++) {
+                  for (let k = 0; k < perArm; k++) {
+                    const rn = 0.14 + 0.82 * (k + rnd() * 0.8) / perArm;
+                    const v = sp.at(rn * Rd, arm, gauss() * 0.05, gauss() * Rd * 0.02);
+                    haze.push({
+                      x: v.x, y: v.y, z: v.z, owner: ni,
+                      size: Rd * (0.42 + 0.22 * (1 - rn) + rnd() * 0.10),
+                      col: n.col.clone().lerp(WARM, Math.max(0, 0.4 - rn) * 0.8),
+                      a: 0.15 * (1.15 - 0.6 * rn)
+                    });
+                  }
                 }
               } else if (n.kind === 's' && !n.ref.parent) {
-                for (let k = 0; k < 3; k++) {
-                  haze.push({
-                    x: gauss() * n.h * 0.5, y: gauss() * n.h * 0.5, z: gauss() * n.h * 0.5,
-                    owner: ni, size: n.h * (2.0 + rnd() * 1.2), col: n.col.clone(), a: 0.07
-                  });
-                }
+                // 星团：一团紧凑的亮光晕
+                haze.push({ x: 0, y: 0, z: 0, owner: ni, size: n.h * 5.0, col: n.col.clone().lerp(WHITE, 0.25), a: 0.22 });
               }
             });
 
@@ -2120,7 +2197,7 @@
             const to = clusterById.get(b);
             if (!from || !to) return null;
             const k = Math.sqrt((w || 1) / galaxyMaxW);
-            const mesh = createPlasmaArcMesh(from.color, 0.014 + 0.022 * k, 1.4);
+            const mesh = createPlasmaArcMesh(from.color, 0.006 + 0.010 * k, 1.1);
             mesh.visible = false;
             scene.add(mesh);
             return { from, to, k, mesh, shellR: R0 * (0.80 + 0.06 * (idx % 3)) };
@@ -2324,7 +2401,8 @@
               return ref.subCluster.depth === 1 ? 0.45 : (ref.subCluster.depth === 2 ? 0.18 : 0.0);
             }
             if (ti.rel === 'out') return kind === 'g' ? 0.10 : (kind === 's' ? 0.08 : 0.06);
-            if (ti.rel === 'self') return kind === 'g' ? 0.18 : 0.28;
+            // 进入星系后，星系自身的旋臂作为暗背景保留，让星团“长在旋臂上”
+            if (ti.rel === 'self') return kind === 'g' ? 0.40 : 0.28;
             if (ti.rel === 'anc') return kind === 'g' ? 0.10 : 0.12;
             if (ti.rel === 'side') return kind === 'y' ? 0.22 : 0.25;
             // 容器内：直接子级为主体，下一级缩略，再深一层起完全忽略（不画点、不画恒星）
@@ -3352,7 +3430,8 @@
               setInnerShellArcUniforms(arc.mesh.material, arc.from.group.position, arc.to.group.position, arc.shellR);
               arc.mesh.material.uniforms.uTime.value = t;
               // 两端都在背面时几乎不可见
-              arc.mesh.material.uniforms.uOpacity.value = (0.14 + 0.36 * arc.k) * (0.12 + 0.88 * Math.min(1, (ha + hb) * 0.6));
+              // L1 的星系间依赖只是淡淡的背景脉络，不抢星系本体；两端都朝向镜头时才明显
+              arc.mesh.material.uniforms.uOpacity.value = (0.05 + 0.16 * arc.k) * ha * hb;
             });
 
             // 3) 更新 19 个星团
