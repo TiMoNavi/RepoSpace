@@ -19,7 +19,7 @@ export const AI_PROVIDERS = ['auto', 'ollama', 'command', 'off'];
 export const AI_SYSTEM_PROMPT = [
   '你是资深软件架构分析助手。下面给出一个 TS/JS 模块的静态事实（模块路径、文件、函数名、导入与被依赖的模块）和部分源码节选。',
   '只根据给定信息，用简体中文回答，并输出一个 JSON 对象，字段如下：',
-  'domain：2~8 个字的功能域名称，用来给模块分组。请按模块的业务职责起名：可参考模块路径的第一段目录名（例如 core/engine 属于核心引擎、ui/view 属于界面视图、shared 属于公共工具、test 属于测试）；不同职责的模块应归入不同的功能域，不要把所有模块都放进同一个域；只有职责确实相近时才复用“已有功能域”。',
+  'domain：2~8 个字的中文功能域名称，用来给模块分组。请按模块的业务职责起名（例如：核心引擎、界面视图、公共工具、测试）；必须用简短中文名词，不要包含斜杠、路径、下划线或函数名；不同职责的模块应归入不同的功能域，不要把所有模块都放进同一个域。',
   'title：不超过 16 个字的模块短标题；',
   'explanation：40~90 字的功能解释，说明该模块负责什么、与哪些模块协作，不要编造未出现的功能；不要使用 Markdown 或反引号；',
   'keyFunctions：数组，从给定函数名中挑选最多 4 个最能代表职责的函数名（必须与给定函数名完全一致）。',
@@ -134,7 +134,7 @@ export function buildModulePrompt(graph, moduleId, files, neighbors, { projectRo
 
 function validateResult(raw, moduleFns) {
   if (!raw || typeof raw !== 'object') throw new Error('模型结果缺少字段');
-  const domain = cleanLine(raw.domain, 24).replace(/^["“”'']+|["“”'']+$/g, '');
+  const domain = cleanLine(raw.domain, 24).replace(/[\/\\]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^["“”'']+|["“”'']+$/g, '');
   const title = cleanLine(raw.title, 40);
   const explanation = cleanText(raw.explanation, 400).replace(/`/g, '');
   if (!domain) throw new Error('缺少 domain');
