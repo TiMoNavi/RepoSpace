@@ -120,6 +120,11 @@ async function callTool(name, args = {}) {
     const limit = Math.min(50, Math.max(1, Number(args.limit || 20)));
     return getJson('/api/changes?limit=' + limit);
   }
+  if (name === 'archify_understanding') {
+    const value = await getJson('/api/understanding');
+    if (args.module) return { ...value, records: (value.records || []).filter(item => item.id === args.module) };
+    return value;
+  }
   if (name === 'archify_list_diagrams') {
     const [catalog, authored] = await Promise.all([getJson('/api/catalog'), getJson('/api/authored')]);
     return { diagrams: catalog.diagrams, savedDrafts: authored.diagrams };
@@ -515,6 +520,7 @@ const tools = [
   { name: 'archify_status', description: '读取共享 Archify 索引状态、同步模式、活跃 AI 对话轮次、最近一次增量更新和 token 计数。', inputSchema: { type: 'object', properties: {} } },
   { name: 'archify_pending_reviews', description: '读取受代码结构变化影响的已追踪业务流程。返回确定性变更事实和源码摘要，语义含义仍需人工或 Archify Skill 复核。', inputSchema: { type: 'object', properties: {} } },
   { name: 'archify_recent_changes', description: '读取最近持久化的增量变更摘要，适合查看新建或大幅修改的模块。仅返回路径、函数名、导入差异和源码摘要，不返回源码全文。', inputSchema: { type: 'object', properties: { limit: { type: 'integer', minimum: 1, maximum: 50, default: 20 } } } },
+  { name: 'archify_understanding', description: '读取 AI 增量代码理解的状态和逐模块记录（功能域、功能解释、关键函数、来源与快照）。未启用或模型不可用时明确标记为静态结构。', inputSchema: { type: 'object', properties: { module: { type: 'string', description: '可选：只返回指定模块的记录。' } } } },
   { name: 'archify_list_diagrams', description: '列出仪表盘正在显示的图和已保存的独立 Archify 图表。', inputSchema: { type: 'object', properties: {} } },
   { name: 'archify_diagram', description: '读取图表摘要，完整结构通过 detail=true 显式请求。创作新图前使用原版 Archify Skill。', inputSchema: { type: 'object', required: ['diagram'], properties: { diagram: { type: 'string', description: '内置图表 ID 或 custom:<id>。使用 archify_list_diagrams 获取。' }, detail: { type: 'boolean', description: '返回完整图表 JSON。' } } } },
   { name: 'archify_set_views', description: '选择要持续增量生成的内置代码视图。至少保留一张。多个窗口共享更新队列。', inputSchema: { type: 'object', required: ['enabledViews'], properties: { enabledViews: { type: 'array', items: { type: 'string', enum: ['dependency-3d', 'galaxy-3d', 'celesketch-3d', 'functional-architecture', 'file-tree', 'local-sequence'] }, minItems: 1 } } } },

@@ -507,7 +507,7 @@ export function candidates(from, specifier, aliasConfig = null) {
   return [...results];
 }
 
-function moduleOf(file) {
+export function moduleOf(file) {
   const parts = file.split('/');
   return parts.length > 1 ? parts.slice(0, -1).slice(0, 2).join('/') : '(root)';
 }

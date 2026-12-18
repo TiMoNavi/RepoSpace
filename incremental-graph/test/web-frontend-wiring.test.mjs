@@ -7,12 +7,13 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parseSourceFile, CodeGraph, buildArchitectureDiagram, functionalComponentOfModule, unclassifiedLabel, featureRuleFor } from '../src/lib/source-index.mjs';
-import { tintForFunctionalArchitecture, tintForDiagram, tintForTree, overlayGalaxyCycles, driftFindingsForAtlas } from '../src/lib/view-tint.mjs';
+import { tintForScope, tintForDiagram, tintForTree, overlayGalaxyCycles, driftFindingsForAtlas } from '../src/lib/view-tint.mjs';
 import vm from 'node:vm';
 import os from 'node:os';
 import { buildTreeDiagram } from '../src/lib/source-index.mjs';
 import { createHash } from 'node:crypto';
 import { IncrementalIndex } from '../src/lib/incremental-index.mjs';
+import { buildFunctionalArchitecture } from '../src/lib/functional-architecture.mjs';
 
 const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -50,23 +51,38 @@ test('classified features name the functional view and carry the explanation; a 
   assert.deepEqual(winner.filter(f => f.paths[0] === 'src/ui').map(f => f.label), ['我的界面']);
 });
 
-test('2D tint: red reaches node surfaces and only the affected components and edge', () => {
-  const graph = graphOf(SAMPLE);
-  const features = [];
-  const overlays = overlayFor({ 'src/ui': 'red', 'src/data': 'light_red' }, { 'src/ui\0src/data': 'red' });
-  const tint = tintForFunctionalArchitecture({ graph, features, overlays });
-  const idOf = functionalComponentOfModule(features);
-  assert.deepEqual(Object.keys(tint.nodes).sort(), [idOf('src/data'), idOf('src/ui')].sort());
-  assert.equal(tint.nodes[idOf('src/ui')], 'red');
-  assert.equal(tint.nodes[idOf('src/data')], 'light_red');
-  assert.deepEqual(tint.edges, { [`${idOf('src/ui')}\0${idOf('src/data')}`]: 'red' });
+const FRONT_AND_DATA = [{ label: '前端', paths: ['src/ui', 'src/api'] }, { label: '数据', paths: ['src/data'] }];
+const byLabel = diagram => Object.fromEntries(diagram.components.map(c => [c.label, c.id]));
 
-  // Two modules folded into one component: the worse state wins.
-  const folded = tintForFunctionalArchitecture({
-    graph, features: [{ id: 'x', label: '界面与接口', paths: ['src/ui', 'src/api'] }],
-    overlays: overlayFor({ 'src/ui': 'light_red', 'src/api': 'red' }),
-  });
-  assert.equal(Object.values(folded.nodes)[0], 'red');
+test('2D tint: red reaches the affected boxes of EVERY level of the recursive functional view, and only those', () => {
+  const graph = graphOf(SAMPLE);
+  const built = buildFunctionalArchitecture(graph, { features: FRONT_AND_DATA, understanding: null });
+  const overlays = overlayFor({ 'src/ui': 'red', 'src/data': 'light_red' }, { 'src/ui\0src/data': 'red' });
+  overlays.byFile = { 'src/ui/cart.ts': { visualState: 'red' }, 'src/data/db.ts': { visualState: 'light_red' } };
+
+  // level 1: functional domains. A domain is as red as the worst module inside it.
+  const top = byLabel(built.diagram);
+  const rootTint = tintForScope(built.scope, graph, overlays, built.diagram);
+  assert.deepEqual(rootTint.nodes, { [top['前端']]: 'red', [top['数据']]: 'light_red' });
+  assert.deepEqual(rootTint.edges, { [`${top['前端']}\0${top['数据']}`]: 'red' });
+
+  // level 2: the modules of one domain. src/api is in the same domain but not part of any drift.
+  const front = built.children.find(c => c.kind === 'domain' && c.diagram.meta.title.startsWith('前端'));
+  const modules = byLabel(front.diagram);
+  const frontTint = tintForScope(front.scope, graph, overlays, front.diagram);
+  assert.deepEqual(frontTint.nodes, { [modules['前端 · ui']]: 'red' });
+  assert.equal(modules['前端 · api'] !== undefined, true, 'a multi-module feature names each module by its own tail');
+
+  // level 3: the files of a module. Only the file a violation names is red, its sibling is not.
+  const ui = built.children.find(c => c.kind === 'module' && c.diagram.meta.title.startsWith('src/ui'));
+  const files = Object.fromEntries(ui.diagram.components.map(c => [c.label, c.id]));
+  const uiTint = tintForScope(ui.scope, graph, overlays, ui.diagram);
+  assert.deepEqual(uiTint.nodes, { [files['cart.ts'] || files['src/ui/cart.ts']]: 'red' });
+
+  // a module drift that names no file tints every file of the module instead
+  const bare = tintForScope(ui.scope, graph, overlayFor({ 'src/ui': 'light_red' }), ui.diagram);
+  assert.equal(Object.keys(bare.nodes).length, ui.diagram.components.length);
+  assert.ok(Object.values(bare.nodes).every(state => state === 'light_red'));
 
   const generic = tintForDiagram({ components: [{ id: 'a', path: 'src/ui' }, { id: 'b', path: 'src/api' }], connections: [] }, overlayFor({ 'src/ui': 'red' }));
   assert.deepEqual(generic.nodes, { a: 'red' });
@@ -85,16 +101,14 @@ test('galaxy cycle findings use the same red nodes and edges in both 2D architec
     redViolations: [{ from: 'ui', to: 'data', reason: '依赖循环' }],
   } };
   const overlays = overlayGalaxyCycles(overlayFor({}), galaxy, graph);
-  const functional = tintForFunctionalArchitecture({ graph, overlays });
+  const built = buildFunctionalArchitecture(graph, { features: [{ label: '界面', paths: ['src/ui'] }, { label: '数据', paths: ['src/data'] }], understanding: null });
+  const functional = tintForScope(built.scope, graph, overlays, built.diagram);
+  const domainOf = byLabel(built.diagram);
   const tree = tintForTree(buildTreeDiagram(['src/ui/cart.ts', 'src/data/db.ts']), overlays);
-  const moduleOf = file => graph.moduleOf(file);
-  const componentOf = functionalComponentOfModule([]);
-
-  for (const file of ['src/ui/cart.ts', 'src/data/db.ts']) {
-    assert.equal(overlays.byFile[file].visualState, 'red');
-    assert.equal(functional.nodes[componentOf(moduleOf(file))], 'red');
-  }
-  assert.equal(functional.edges[`${componentOf('src/ui')}\0${componentOf('src/data')}`], 'red');
+  for (const file of ['src/ui/cart.ts', 'src/data/db.ts']) assert.equal(overlays.byFile[file].visualState, 'red');
+  assert.equal(functional.nodes[domainOf['界面']], 'red');
+  assert.equal(functional.nodes[domainOf['数据']], 'red');
+  assert.equal(functional.edges[`${domainOf['界面']}\0${domainOf['数据']}`], 'red');
   const id = (prefix, value) => prefix + createHash('sha256').update(value).digest('hex').slice(0, 16);
   assert.equal(tree.nodes[id('file-', 'src/ui/cart.ts')], 'red');
   assert.equal(tree.nodes[id('file-', 'src/data/db.ts')], 'red');
@@ -154,35 +168,53 @@ test('E2E web wiring: classification renames the views, drift is red on exactly 
   assert.equal(spec.status, 200);
   await until(async () => (await getJson(base + '/api/drift')).summary?.alert === 1, 'the drift alert');
 
-  // 1. the 2D view: exact nodes and the exact edge
+  // 1. the 2D view, level by level: the page paints by the ids of THAT level's diagram
+  const artifactFile = path.join(workspace, 'data', 'diagrams', 'functional-architecture.children.json');
+  const readArtifact = async () => JSON.parse(await fs.readFile(artifactFile, 'utf8'));
+  const tintOfPage = async href => overlayOf(await (await fetch(base + '/view/' + href)).text());
   const archHtml = await (await fetch(base + '/view/functional-architecture.html')).text();
   const arch = overlayOf(archHtml);
-  const components = (await getJson(base + '/api/diagrams/functional-architecture.json')).components;
-  const idOfLabel = label => components.find(c => c.label === label)?.id;
-  assert.deepEqual(Object.keys(arch.tint.nodes).sort(), [idOfLabel('待归类 · src/data'), idOfLabel('待归类 · src/ui')].sort());
-  assert.deepEqual(Object.keys(arch.tint.edges), [`${idOfLabel('待归类 · src/ui')}\0${idOfLabel('待归类 · src/data')}`]);
+  const rootDiagram = await getJson(base + '/api/diagrams/functional-architecture.json');
+  assert.equal(rootDiagram.components.length, 1, 'everything is under src: one static domain');
+  assert.deepEqual(Object.keys(arch.tint.nodes), [rootDiagram.components[0].id], 'the domain is red because a module inside it is');
   assert.equal(arch.entries[0].title, '禁止依赖违规：src/ui -> src/data');
   assert.ok(archHtml.includes("setProperty('stroke'"), 'the page paints by exact id');
   assert.ok(archHtml.includes("setProperty('fill-opacity'"), 'affected nodes receive a translucent surface tint');
+
+  const domainPage = rootDiagram.components[0].drilldowns[0].href;
+  const domain = (await readArtifact()).children.find(c => domainPage === c.name + '.html');
+  const domainTint = (await tintOfPage(domainPage)).tint;
+  const modId = label => domain.diagram.components.find(c => c.label === label)?.id;
+  assert.deepEqual(Object.keys(domainTint.nodes).sort(), [modId('src/data'), modId('src/ui')].sort(), 'level 2: exactly the two modules');
+  assert.deepEqual(Object.keys(domainTint.edges), [`${modId('src/ui')}\0${modId('src/data')}`], 'level 2: exactly the violating import');
+
+  const uiChild = (await readArtifact()).children.find(c => c.diagram.meta.title === 'src/ui · 文件');
+  const uiTint = (await tintOfPage(uiChild.name + '.html')).tint;
+  const fileId = suffix => uiChild.diagram.components.find(c => c.label.endsWith(suffix))?.id;
+  assert.deepEqual(Object.keys(uiTint.nodes), [fileId('cart.ts')], 'level 3: the file the violation names, not its sibling');
+  assert.ok(!uiTint.nodes[fileId('home.ts')]);
   const celesketchHtml = await (await fetch(base + '/view/celesketch-3d.html')).text();
   assert.ok(celesketchHtml.includes('repospace-architecture-status'), 'the active 3D frontend includes ideal architecture tracking');
   assert.ok(celesketchHtml.includes('尚未登记理想架构'), 'missing blueprint data is stated explicitly');
   const sequenceHtml = await (await fetch(base + '/view/local-sequence.html')).text();
   assert.ok(sequenceHtml.includes('sequence-source-notice'), 'the checkout flow is identified as an example in the sequence view');
 
-  // 2. the AI classifies src/ui once: the functional view and the galaxy are renamed, the tint follows
+  // 2. the host AI classifies src/ui once: the domains are renamed and the tint follows
   const saved = await fetch(base + '/api/workspace/features', { method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ path: 'src/ui', label: '购物车与首页界面', domain: '前端', summary: '用户可见页面' }) });
   assert.equal(saved.status, 200);
   const renamed = await until(async () => {
     const d = await getJson(base + '/api/diagrams/functional-architecture.json');
-    return d.components.find(c => c.label === '购物车与首页界面') ? d : null;
+    return d.components.find(c => c.label === '前端') ? d : null;
   }, 'the renamed functional view');
-  assert.equal(renamed.components.find(c => c.label === '购物车与首页界面').explanation, '前端：用户可见页面');
-  assert.ok(renamed.components.some(c => c.label === '待归类 · src/api'));
+  const frontBox = renamed.components.find(c => c.label === '前端');
+  assert.ok(renamed.components.some(c => c.label === 'src'), 'the rest keeps its static domain');
   const archAfter = overlayOf(await (await fetch(base + '/view/functional-architecture.html')).text());
-  const newId = renamed.components.find(c => c.label === '购物车与首页界面').id;
-  assert.ok(archAfter.tint.nodes[newId], 'the tint moved to the renamed component');
+  assert.equal(archAfter.tint.nodes[frontBox.id], 'red', 'the tint moved to the renamed domain');
+  const frontChild = (await readArtifact()).children.find(c => frontBox.drilldowns[0].href === c.name + '.html');
+  const named = frontChild.diagram.components.find(c => c.label === '购物车与首页界面');
+  assert.equal(named.explanation, '用户可见页面（src/ui）', 'the module carries the host AI\'s own name and explanation');
+  assert.equal(named.tag, 'AI 归类');
 
   // 3. the galaxy page: drift lives on the violating files only, plus the panel
   const galaxyHtml = await (await fetch(base + '/view/galaxy-3d.html')).text();
@@ -194,7 +226,7 @@ test('E2E web wiring: classification renames the views, drift is red on exactly 
   assert.equal(stateOf('src/data/db.ts'), 'red');
   assert.equal(stateOf('src/ui/home.ts'), null, 'same module, not part of the violation');
   assert.equal(stateOf('src/data/orderRepo.ts'), null);
-  assert.ok(payload.liveDataset.clustersDef.some(g => g.name === '购物车与首页界面'), 'galaxy named by the classification');
+  assert.ok(payload.liveDataset.clustersDef.some(g => g.name === '购物车与首页界面' || g.name === '前端'), 'galaxy named by the classification');
   assert.ok(galaxyHtml.includes('repospace-functional-panel') && galaxyHtml.includes('__REPOSPACE_DRIFT_OVERLAY'));
 
   // 4. fix the code: everything goes quiet
@@ -202,6 +234,8 @@ test('E2E web wiring: classification renames the views, drift is red on exactly 
   await until(async () => (await getJson(base + '/api/drift')).summary?.alert === 0, 'the drift to resolve');
   const quiet = overlayOf(await (await fetch(base + '/view/functional-architecture.html')).text());
   assert.deepEqual(quiet.tint, { nodes: {}, edges: {} });
+  const quietModules = (await tintOfPage(frontBox.drilldowns[0].href)).tint;
+  assert.deepEqual(quietModules, { nodes: {}, edges: {} }, 'the drill-down levels go quiet too');
 });
 
 

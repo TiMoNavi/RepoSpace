@@ -6,7 +6,6 @@
 // and says so explicitly.
 import { createHash } from 'node:crypto';
 import { applyDriftOverlayToDiagram } from './drift-engine.mjs';
-import { functionalComponentOfModule } from './source-index.mjs';
 
 const RANK = { red: 2, light_red: 1 };
 const visual = state => (state === 'red' || state === 'light_red' ? state : null);
@@ -19,19 +18,44 @@ function put(map, key, state) {
   map[key] = worst(map[key], next);
 }
 
-export function tintForFunctionalArchitecture({ graph, features = [], overlays } = {}) {
+// The functional architecture is recursive: every level (domains, modules of a domain, files of a module)
+// is its own diagram, and the builder says which modules / files stand behind each of its components
+// (`scope`). A level is tinted from that, never from labels.
+//   group level: a box is as red as the worst module behind it, so a domain goes red when anything inside is;
+//   file level:  a file is red because a violation names it; a module drift naming no file tints every file.
+export function tintForScope(scope, graph, overlays, diagram = null) {
   const tint = { nodes: {}, edges: {} };
-  if (!graph?.modules || !overlays) return tint;
-  const componentOf = functionalComponentOfModule(features);
-  for (const moduleId of graph.modules.keys()) {
-    put(tint.nodes, componentOf(moduleId), overlays.byModule?.[moduleId]?.visualState);
+  if (!scope?.nodes || !overlays || !graph) return tint;
+  const byModule = overlays.byModule || {};
+  const byFile = overlays.byFile || {};
+  const byEdge = overlays.byEdge || {};
+  const stateOfModule = id => visual(byModule[id]?.visualState);
+  const moduleHasFileEvidence = id => Object.keys(byFile).some(file => graph.moduleOf(file) === id);
+  const stateOfFile = file => visual(byFile[file]?.visualState)
+    || (moduleHasFileEvidence(graph.moduleOf(file)) ? null : stateOfModule(graph.moduleOf(file)));
+  const group = scope.level === 'group';
+
+  for (const [id, ref] of Object.entries(scope.nodes)) {
+    let state = null;
+    if (group) for (const m of ref.modules || []) state = worst(state, stateOfModule(m));
+    else for (const f of ref.files || []) state = worst(state, stateOfFile(f));
+    put(tint.nodes, id, state);
   }
-  for (const [key, info] of Object.entries(overlays.byEdge || {})) {
-    const [from, to] = key.split('\0');
+  for (const conn of Array.isArray(diagram?.connections) ? diagram.connections : []) {
+    const from = scope.nodes[conn.from];
+    const to = scope.nodes[conn.to];
     if (!from || !to) continue;
-    const fromId = componentOf(from);
-    const toId = componentOf(to);
-    if (fromId !== toId) put(tint.edges, edgeKey(fromId, toId), info?.visualState);
+    let state = null;
+    if (group) {
+      for (const a of from.modules || []) for (const b of to.modules || []) state = worst(state, visual(byEdge[edgeKey(a, b)]?.visualState));
+    } else {
+      // A file import is red only when both files are named by a violation and their modules' edge is.
+      for (const a of from.files || []) for (const b of to.files || []) {
+        const moduleEdge = visual(byEdge[edgeKey(graph.moduleOf(a), graph.moduleOf(b))]?.visualState);
+        if (moduleEdge && visual(byFile[a]?.visualState) && visual(byFile[b]?.visualState)) state = worst(state, moduleEdge);
+      }
+    }
+    put(tint.edges, edgeKey(conn.from, conn.to), state);
   }
   return tint;
 }
