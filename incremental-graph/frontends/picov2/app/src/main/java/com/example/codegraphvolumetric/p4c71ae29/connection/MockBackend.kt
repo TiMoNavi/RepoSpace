@@ -346,6 +346,25 @@ object MockBackend {
             4 -> "已暂缓处理：禁止依赖违规（缓冲区观察中）"
             else -> ""
         }
+        // Handle 6.36MB dependency-3d.json without building a giant JSONObject DOM (prevents Android OOM).
+        if (fileName == "dependency-3d.json") {
+            if (driftState == "none") return rawBytes
+            val text = rawBytes.toString(Charsets.UTF_8)
+            val inject = """"driftState":"$driftState","driftIds":["$PRIMARY_DRIFT_ID"],"driftReasons":["$driftReason"],"""
+            var patched = text
+            var searchFrom = patched.indexOf("\"modules\":[")
+            if (searchFrom >= 0) {
+                var count = 0
+                while (count < 4) {
+                    val objStart = patched.indexOf("{\"id\":", searchFrom)
+                    if (objStart < 0) break
+                    patched = patched.substring(0, objStart + 1) + inject + patched.substring(objStart + 1)
+                    searchFrom = objStart + inject.length + 16
+                    count++
+                }
+            }
+            return patched.toByteArray(Charsets.UTF_8)
+        }
         return runCatching {
             val root = JSONObject(rawBytes.toString(Charsets.UTF_8))
             when (fileName) {
@@ -468,28 +487,23 @@ object MockBackend {
                 }
 
                 "dependency-3d.json" -> {
-                    if (driftState != "none") {
-                        val modules = root.optJSONArray("modules")
-                        if (modules != null) {
-                            for (i in 0 until minOf(4, modules.length())) {
-                                modules.optJSONObject(i)?.apply {
-                                    put("driftState", driftState)
-                                    put("driftIds", JSONArray(listOf(PRIMARY_DRIFT_ID)))
-                                    put("driftReasons", JSONArray(listOf(driftReason)))
-                                }
-                            }
-                        }
-                        val edges = root.optJSONArray("edges")
-                        if (edges != null) {
-                            for (i in 0 until minOf(8, edges.length())) {
-                                edges.optJSONObject(i)?.apply {
-                                    put("driftState", driftState)
-                                    put("driftIds", JSONArray(listOf(PRIMARY_DRIFT_ID)))
-                                    put("driftReasons", JSONArray(listOf(driftReason)))
-                                }
-                            }
+                    // Lightweight string-level patch on the first few module entries (avoids parsing 6.36MB into a ~100MB JSONObject DOM).
+                    if (driftState == "none") return rawBytes
+                    val text = rawBytes.toString(Charsets.UTF_8)
+                    val inject = """"driftState":"$driftState","driftIds":["$PRIMARY_DRIFT_ID"],"driftReasons":["$driftReason"],"""
+                    var patched = text
+                    var searchFrom = patched.indexOf("\"modules\":[")
+                    if (searchFrom >= 0) {
+                        var count = 0
+                        while (count < 4) {
+                            val objStart = patched.indexOf("{\"id\":", searchFrom)
+                            if (objStart < 0) break
+                            patched = patched.substring(0, objStart + 1) + inject + patched.substring(objStart + 1)
+                            searchFrom = objStart + inject.length + 16
+                            count++
                         }
                     }
+                    return patched.toByteArray(Charsets.UTF_8)
                 }
 
                 "galaxy-3d.json" -> {

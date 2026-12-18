@@ -21,6 +21,7 @@
 
     <application
         android:usesCleartextTraffic="true"
+        android:largeHeap="true"
         android:name=".platform.SpatialApplication"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"

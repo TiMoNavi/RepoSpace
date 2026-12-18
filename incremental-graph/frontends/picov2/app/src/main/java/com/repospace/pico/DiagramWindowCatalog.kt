@@ -35,6 +35,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
@@ -261,6 +263,7 @@ object DiagramCatalogStore {
     private var sseJob: Job? = null
     private var mockObserverJob: Job? = null
     private var flashClearJob: Job? = null
+    private val refreshMutex = Mutex()
 
     private const val FLASH_DURATION_MS = 2_200L
 
@@ -437,7 +440,7 @@ object DiagramCatalogStore {
         }.distinct()
     }
 
-    private suspend fun refreshNow(stageCaption: String = "") {
+    private suspend fun refreshNow(stageCaption: String = "") = refreshMutex.withLock {
         val mode = _state.value.backendMode
         _state.update { it.copy(isRefreshing = true, error = null) }
         val previousDiagrams = _state.value.diagrams
