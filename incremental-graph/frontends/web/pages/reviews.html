@@ -36,6 +36,11 @@ h3{font-size:15px;margin:0 0 6px}
 .pill.ok{color:#8be9c1;border-color:#265b49;background:#102a25}
 .pill.warn{color:#ffd28e;border-color:#664d25;background:#2a2113}
 .pill.miss{color:#ffb0b0;border-color:#632e35;background:#2b151a}
+.pill.red{color:#ffd6d6;border-color:#dc2626;background:#4c1118;font-weight:600}
+.pill.light-red{color:#fecaca;border-color:#9a4a52;background:#2e191e}
+.btn.danger{background:#5c1d24;border-color:#b91c1c;color:#fee2e2}
+.btn.danger:hover{background:#7f1d1d}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
 .module-tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 .module-tag{background:#16243b;border:1px solid #2c405e;border-radius:7px;padding:3px 9px;font-family:ui-monospace,Consolas,monospace;font-size:12px;color:#cfe0f7}
 </style>
@@ -54,6 +59,18 @@ h3{font-size:15px;margin:0 0 6px}
   </div>
 </header>
 <main>
+  <section class="panel" id="proposals-panel" aria-label="理想架构更新提案">
+    <h2>待确认的理想架构更新提案</h2>
+    <p id="proposals-summary" class="muted">正在读取理想架构更新提案…</p>
+    <div id="proposals" class="grid-cards"></div>
+  </section>
+
+  <section class="panel" id="drift-panel" aria-label="架构偏离告警">
+    <h2>架构偏离台账（深红告警 / 浅红已暂缓）</h2>
+    <p id="drift-summary" class="muted">正在读取偏离检测结果…</p>
+    <div id="drifts" class="grid-cards"></div>
+  </section>
+
   <section class="panel" aria-label="待复核业务线">
     <h2>待确认的追踪业务线</h2>
     <p id="summary" class="muted">正在读取复核队列…</p>
@@ -79,6 +96,10 @@ const { params, apiBase: API_BASE, apiUrl, withApi } = client;
 
 const summary = document.querySelector('#summary');
 const list = document.querySelector('#reviews');
+const proposalsSummary = document.querySelector('#proposals-summary');
+const proposalsBox = document.querySelector('#proposals');
+const driftSummary = document.querySelector('#drift-summary');
+const driftsBox = document.querySelector('#drifts');
 const blueprintSummary = document.querySelector('#blueprint-summary');
 const blueprintsBox = document.querySelector('#blueprints');
 const coverageSummary = document.querySelector('#coverage-summary');
@@ -199,10 +220,22 @@ async function loadBlueprints() {
   }
 }
 
+async function loadProposalsAndDrifts() {
+  try {
+    const [propRes, driftRes] = await Promise.all([
+      fetch(apiUrl('/api/blueprints/proposals'), { cache: 'no-store' }),
+      fetch(apiUrl('/api/drift'), { cache: 'no-store' }),
+    ]);
+    if (propRes.ok) renderProposals(await propRes.json());
+    if (driftRes.ok) renderDrifts(await driftRes.json());
+  } catch { /* ignore */ }
+}
+
 async function refresh() {
   const [reviewRes, unplannedLive] = await Promise.all([
     fetch(apiUrl('/api/reviews'), { cache: 'no-store' }),
     loadBlueprints(),
+    loadProposalsAndDrifts(),
   ]);
   const payload = await reviewRes.json();
   if (!reviewRes.ok) throw new Error(payload.error || '读取复核列表失败');
@@ -261,6 +294,97 @@ async function refresh() {
   }
 
   renderCoverage(payload.featureCoverage, unplannedLive);
+}
+
+function renderProposals(payload) {
+  proposalsBox.replaceChildren();
+  const pending = asList(payload?.proposals).filter(p => p.status === 'pending_approval');
+  if (!pending.length) {
+    proposalsSummary.textContent = '当前没有待用户确认的理想架构更新提案。';
+    return;
+  }
+  proposalsSummary.textContent = '共有 ' + pending.length + ' 条 AI 提出的理想架构更新提案，确认后将覆盖对应分支蓝图。';
+  for (const prop of pending) {
+    const card = make('div', undefined, 'bp-card');
+    card.append(make('h3', prop.title + '（' + prop.planId + '）'));
+    card.append(make('p', '提案人：' + (prop.proposedBy || 'AI') + ' · 原因：' + (prop.reason || '无'), 'muted'));
+    const diff = prop.diff || {};
+    const pills = make('div', undefined, 'pills');
+    if ((diff.itemsAdded || []).length) pills.append(make('span', '+组件 ' + diff.itemsAdded.join(', '), 'pill ok'));
+    if ((diff.itemsRemoved || []).length) pills.append(make('span', '-组件 ' + diff.itemsRemoved.join(', '), 'pill miss'));
+    if ((diff.connectionsAdded || []).length) pills.append(make('span', '+连线 ' + diff.connectionsAdded.join(', '), 'pill warn'));
+    if ((diff.connectionsRemoved || []).length) pills.append(make('span', '-连线 ' + diff.connectionsRemoved.join(', '), 'pill miss'));
+    card.append(pills);
+    const actions = make('div', undefined, 'actions');
+    const approveBtn = make('button', '确认更新理想架构', 'confirm');
+    approveBtn.onclick = async () => {
+      approveBtn.disabled = true;
+      const res = await fetch(apiUrl('/api/blueprints/proposals/' + encodeURIComponent(prop.proposalId) + '/approve'), {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ note: '本地工作台确认' }),
+      });
+      if (!res.ok) proposalsSummary.textContent = (await res.json()).error || '确认失败';
+      await refresh();
+    };
+    const rejectBtn = make('button', '拒绝提案', 'btn danger');
+    rejectBtn.onclick = async () => {
+      rejectBtn.disabled = true;
+      await fetch(apiUrl('/api/blueprints/proposals/' + encodeURIComponent(prop.proposalId) + '/reject'), {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ reason: '本地工作台拒绝' }),
+      });
+      await refresh();
+    };
+    actions.append(approveBtn, rejectBtn);
+    card.append(actions);
+    proposalsBox.append(card);
+  }
+}
+
+function renderDrifts(drift) {
+  driftsBox.replaceChildren();
+  const entries = asList(drift?.entries);
+  if (!entries.length) {
+    driftSummary.textContent = '当前分支未检测到架构偏离。';
+    return;
+  }
+  const s = drift.summary || {};
+  driftSummary.textContent = '分支 ' + (drift.branch || 'default') + '：深红告警 ' + (s.alert || 0) + ' 条 · 浅红已暂缓 ' + (s.deferred || 0) + ' 条 · 缓冲期 ' + (s.grace || 0) + ' 条';
+  for (const entry of entries) {
+    const card = make('div', undefined, 'bp-card');
+    const head = make('div', undefined, 'bp-head');
+    head.append(make('h3', entry.title || entry.id));
+    const badgeClass = entry.visualState === 'red' ? 'pill red' : entry.visualState === 'light_red' ? 'pill light-red' : 'pill warn';
+    const badgeText = entry.status === 'alert' ? '深红告警' : entry.status === 'deferred' ? '浅红 · 已暂缓' : '缓冲期';
+    head.append(make('span', badgeText, badgeClass));
+    card.append(head);
+    card.append(make('p', entry.reason || '', 'muted'));
+    if ((entry.affectedModules || []).length) {
+      card.append(make('p', '受影响模块：' + entry.affectedModules.join(', '), 'muted'));
+    }
+    const actions = make('div', undefined, 'actions');
+    if (entry.status !== 'deferred') {
+      const deferBtn = make('button', '暂缓处理（变浅红，不再告警）', 'btn');
+      deferBtn.onclick = async () => {
+        deferBtn.disabled = true;
+        await fetch(apiUrl('/api/drift/' + encodeURIComponent(entry.id) + '/defer'), {
+          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ reason: '用户在工作台暂缓处理' }),
+        });
+        await refresh();
+      };
+      actions.append(deferBtn);
+    } else {
+      const undeferBtn = make('button', '恢复深红告警', 'btn danger');
+      undeferBtn.onclick = async () => {
+        undeferBtn.disabled = true;
+        await fetch(apiUrl('/api/drift/' + encodeURIComponent(entry.id) + '/undefer'), {
+          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({}),
+        });
+        await refresh();
+      };
+      actions.append(undeferBtn);
+    }
+    card.append(actions);
+    driftsBox.append(card);
+  }
 }
 
 document.querySelector('#refresh-btn').onclick = () => refresh().catch(error => { summary.textContent = error.message; });

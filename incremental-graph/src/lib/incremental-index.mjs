@@ -16,6 +16,7 @@ const stable = value => JSON.stringify(value, null, 2) + '\n';
 const APP_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const VERSION = 4;
 const TREE_FORMAT_VERSION = 7;
+const CELESKETCH_FORMAT_VERSION = 2;
 export const VIEW_NAMES = ['dependency-3d', 'galaxy-3d', 'celesketch-3d', 'functional-architecture', 'file-tree', 'local-sequence'];
 
 function atomicWrite(file, content) {
@@ -187,7 +188,7 @@ export class IncrementalIndex {
     this.graph = new CodeGraph(this.facts, { aliases, projectRoot: this.root });
     this.state = state || {
       version: VERSION, render: this.render, projectRoot: this.root, initialized: false,
-      files: {}, treeFiles: [], treeFormatVersion: null, scope: [], flowDigest: null, featureDigest: null, aliasSignature: this.aliasSignature,
+      files: {}, treeFiles: [], treeFormatVersion: null, celesketchFormatVersion: null, scope: [], flowDigest: null, featureDigest: null, aliasSignature: this.aliasSignature,
       views: {}, enabledViews: [...this.initialViews], counters: counters(),
     };
     if (!Array.isArray(this.state.enabledViews)) this.state.enabledViews = [...VIEW_NAMES];
@@ -463,6 +464,11 @@ export class IncrementalIndex {
     const treeDirty = initial || treeFormatDirty || treeAdded.length > 0 || treeDeleted.length > 0;
     state.treeFiles = treeDirty ? [...liveTree].sort() : previous.treeFiles;
     state.treeFormatVersion = TREE_FORMAT_VERSION;
+    const celesketchFormatDirty = previous.celesketchFormatVersion !== CELESKETCH_FORMAT_VERSION;
+    if (!initial && celesketchFormatDirty && state.enabledViews.includes('celesketch-3d')) {
+      forcedViews.add('celesketch-3d');
+    }
+    state.celesketchFormatVersion = CELESKETCH_FORMAT_VERSION;
     const changed = [...changes.added, ...changes.modified, ...changes.deleted].sort();
     const semanticChanges = factChanges.filter(item => item.meaningful);
     let changeSet = null;

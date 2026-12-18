@@ -7,8 +7,9 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
 const ts = require(path.resolve(here, '../../vendor/archify/modules/code-analysis/vendor/typescript.cjs'));
-export const SOURCE = /\.(?:[cm]?[jt]sx?)$/i;
-export const IGNORED = new Set(['.git', '.archify-incremental', '.archify-live', 'node_modules', 'Library', 'Temp', 'Obj', 'Logs', 'Build', 'Builds', 'dist', 'coverage', 'vendor']);
+export const SOURCE = /\.(?:[cm]?[jt]sx?|kts?)$/i;
+export const KOTLIN_SOURCE = /\.kts?$/i;
+export const IGNORED = new Set(['.git', '.archify-incremental', '.archify-live', '.repospace', '.gradle', 'node_modules', 'Library', 'Temp', 'Obj', 'Logs', 'Build', 'Builds', 'dist', 'coverage', 'vendor']);
 const CANDIDATES = ['', '.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.mts', '.cts', '/index.ts', '/index.tsx', '/index.js', '/index.jsx', '/index.mjs', '/index.cjs'];
 
 function stripJsonc(text) {
@@ -168,7 +169,188 @@ function declaredFunctionName(node, parent, index) {
   return `anonymous${index + 1}`;
 }
 
+function stripKotlinCommentsAndStrings(text) {
+  let out = '';
+  let i = 0;
+  const len = text.length;
+  while (i < len) {
+    const ch = text[i];
+    const next = text[i + 1];
+    if (ch === '/' && next === '/') {
+      i += 2;
+      while (i < len && text[i] !== '\n' && text[i] !== '\r') { out += ' '; i++; }
+      continue;
+    }
+    if (ch === '/' && next === '*') {
+      let depth = 1;
+      out += '  ';
+      i += 2;
+      while (i < len && depth > 0) {
+        if (text[i] === '/' && text[i + 1] === '*') { depth++; out += '  '; i += 2; }
+        else if (text[i] === '*' && text[i + 1] === '/') { depth--; out += '  '; i += 2; }
+        else { out += (text[i] === '\n' || text[i] === '\r') ? text[i] : ' '; i++; }
+      }
+      continue;
+    }
+    if (ch === '"' && next === '"' && text[i + 2] === '"') {
+      out += '   ';
+      i += 3;
+      while (i < len) {
+        if (text[i] === '"' && text[i + 1] === '"' && text[i + 2] === '"') { out += '   '; i += 3; break; }
+        out += (text[i] === '\n' || text[i] === '\r') ? text[i] : ' ';
+        i++;
+      }
+      continue;
+    }
+    if (ch === '"') {
+      out += ' ';
+      i++;
+      while (i < len) {
+        if (text[i] === '\\' && i + 1 < len) { out += '  '; i += 2; continue; }
+        if (text[i] === '"') { out += ' '; i++; break; }
+        out += (text[i] === '\n' || text[i] === '\r') ? text[i] : ' ';
+        i++;
+      }
+      continue;
+    }
+    if (ch === '\'') {
+      out += ' ';
+      i++;
+      while (i < len) {
+        if (text[i] === '\\' && i + 1 < len) { out += '  '; i += 2; continue; }
+        if (text[i] === '\'') { out += ' '; i++; break; }
+        out += (text[i] === '\n' || text[i] === '\r') ? text[i] : ' ';
+        i++;
+      }
+      continue;
+    }
+    out += ch;
+    i++;
+  }
+  return out;
+}
+
+const KOTLIN_KEYWORDS = new Set(['if', 'else', 'when', 'for', 'while', 'do', 'try', 'catch', 'finally', 'return', 'throw', 'super', 'this', 'fun', 'class', 'interface', 'object', 'val', 'var', 'package', 'import', 'as', 'is', 'in', 'by', 'where', 'constructor', 'init', 'get', 'set']);
+
+function kotlinLineOf(text, index) {
+  let line = 1;
+  for (let i = 0; i < index && i < text.length; i++) if (text[i] === '\n') line++;
+  return line;
+}
+
+function extractKotlinCalls(snippet, startLine) {
+  const calls = [];
+  const callRe = /(?:([A-Za-z_][A-Za-z0-9_]*)\s*\.\s*)?([A-Za-z_][A-Za-z0-9_]*)\s*\(/g;
+  let match;
+  while ((match = callRe.exec(snippet)) !== null) {
+    const namespace = match[1] || null;
+    const name = match[2];
+    if (KOTLIN_KEYWORDS.has(name)) continue;
+    const lineOffset = snippet.slice(0, match.index).split('\n').length - 1;
+    calls.push(namespace ? { name, namespace, line: startLine + lineOffset } : { name, line: startLine + lineOffset });
+  }
+  return calls;
+}
+
+export function parseKotlinSourceFile(rel, text, hash = sha256(text)) {
+  const cleaned = stripKotlinCommentsAndStrings(text);
+  const pkgMatch = /^\s*package\s+([A-Za-z_][A-Za-z0-9_.]*)/m.exec(cleaned);
+  const packageName = pkgMatch ? pkgMatch[1].trim() : '';
+
+  const imports = [];
+  const importRe = /^\s*import\s+([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*(?:\.\*)?)(?:\s+as\s+([A-Za-z_][A-Za-z0-9_]*))?/gm;
+  let impMatch;
+  while ((impMatch = importRe.exec(cleaned)) !== null) {
+    const specifier = impMatch[1].trim();
+    const alias = impMatch[2]?.trim() || null;
+    const simpleName = specifier.endsWith('.*') ? '*' : specifier.split('.').pop();
+    imports.push({
+      specifier,
+      bindings: [{ local: alias || simpleName, original: simpleName }],
+      line: kotlinLineOf(cleaned, impMatch.index),
+      kind: 'static',
+    });
+  }
+
+  const symbols = [];
+  const typeRe = /\b(?:(?:data|sealed|enum|inner|value|annotation|abstract|open|final|private|protected|internal|public|actual|expect)\s+)*(?:class|interface|object|typealias)\s+([A-Za-z_][A-Za-z0-9_]*)/g;
+  let typeMatch;
+  while ((typeMatch = typeRe.exec(cleaned)) !== null) {
+    symbols.push(typeMatch[1]);
+  }
+
+  const functions = [];
+  const funRe = /\b(?:(?:public|private|protected|internal|override|open|final|abstract|suspend|inline|noinline|crossinline|operator|infix|tailrec|external|actual|expect)\s+)*fun\s+(?:<[^>]+>\s*)?(?:[A-Za-z_][A-Za-z0-9_.<>?]*\s*\.\s*)?([A-Za-z_][A-Za-z0-9_]*)\s*\(/g;
+  let funMatch;
+  while ((funMatch = funRe.exec(cleaned)) !== null) {
+    const name = funMatch[1];
+    const startIdx = funMatch.index;
+    const startLine = kotlinLineOf(cleaned, startIdx);
+    // Find matching closing paren for parameters
+    let pos = funMatch.index + funMatch[0].length - 1;
+    let parenDepth = 0;
+    while (pos < cleaned.length) {
+      if (cleaned[pos] === '(') parenDepth++;
+      else if (cleaned[pos] === ')') { parenDepth--; if (parenDepth === 0) { pos++; break; } }
+      pos++;
+    }
+    // Find body start '{' or '=' or newline
+    let endIdx = pos;
+    let bodyStart = -1;
+    while (pos < cleaned.length) {
+      if (cleaned[pos] === '{') { bodyStart = pos; break; }
+      if (cleaned[pos] === '=') {
+        const nl = cleaned.indexOf('\n', pos);
+        endIdx = nl >= 0 ? nl : cleaned.length;
+        break;
+      }
+      if (cleaned[pos] === '\n' && pos > endIdx + 120) { endIdx = pos; break; }
+      pos++;
+    }
+    if (bodyStart >= 0) {
+      let braceDepth = 0;
+      let cursor = bodyStart;
+      while (cursor < cleaned.length) {
+        if (cleaned[cursor] === '{') braceDepth++;
+        else if (cleaned[cursor] === '}') { braceDepth--; if (braceDepth === 0) { endIdx = cursor + 1; break; } }
+        cursor++;
+      }
+    }
+    const snippet = cleaned.slice(startIdx, Math.max(endIdx, startIdx + 1));
+    const endLine = kotlinLineOf(cleaned, Math.max(startIdx, endIdx - 1));
+    const complexityMatches = snippet.match(/\b(?:if|when|for|while|catch)\b|\?\:/g);
+    const complexity = 1 + (complexityMatches ? complexityMatches.length : 0);
+    const bodyCalls = bodyStart >= 0 ? extractKotlinCalls(cleaned.slice(bodyStart, endIdx), kotlinLineOf(cleaned, bodyStart)) : [];
+    const normalizedTokens = snippet.replace(/\s+/g, ' ').trim();
+    functions.push({
+      name,
+      line: startLine,
+      endLine,
+      complexity,
+      nesting: 0,
+      fingerprint: sha256(normalizedTokens),
+      calls: bodyCalls,
+    });
+  }
+
+  const normalizedStructure = cleaned.replace(/\s+/g, ' ').trim();
+  return {
+    path: rel,
+    language: 'kotlin',
+    packageName,
+    symbols: [...new Set(symbols)],
+    hash,
+    topCalls: [],
+    structureFingerprint: sha256(normalizedStructure),
+    loc: text.length ? text.split(/\r\n|\r|\n/).length : 0,
+    imports,
+    functions,
+    parseErrors: 0,
+  };
+}
+
 export function parseSourceFile(rel, text, hash = sha256(text)) {
+  if (KOTLIN_SOURCE.test(rel)) return parseKotlinSourceFile(rel, text, hash);
   const source = ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, true,
     /\.tsx$/i.test(rel) ? ts.ScriptKind.TSX : /\.(?:jsx)$/i.test(rel) ? ts.ScriptKind.JSX : /\.(?:[cm]?js)$/i.test(rel) ? ts.ScriptKind.JS : ts.ScriptKind.TS);
   const imports = [];
@@ -344,7 +526,56 @@ export class CodeGraph {
     this.links = new Map();
     this.modules = new Map();
     this.edges = new Map();
+    this.kotlinSymbols = new Map();
+    this.kotlinPackages = new Map();
+    this.kotlinUsers = new Map();
     this.apply(files, Object.keys(files));
+  }
+
+  #adjustSetMap(map, key, value, sign) {
+    if (!key) return;
+    if (sign > 0) {
+      if (!map.has(key)) map.set(key, new Set());
+      map.get(key).add(value);
+    } else {
+      const bucket = map.get(key);
+      bucket?.delete(value);
+      if (!bucket?.size) map.delete(key);
+    }
+  }
+
+  #kotlinKeysForFact(file, fact) {
+    const keys = [];
+    const pkg = fact?.packageName || '';
+    const stem = path.posix.basename(file, path.posix.extname(file));
+    if (pkg) {
+      keys.push(pkg + '.*');
+      keys.push(pkg + '.' + stem);
+      for (const sym of fact.symbols || []) keys.push(pkg + '.' + sym);
+      for (const fn of fact.functions || []) if (fn?.name) keys.push(pkg + '.' + fn.name);
+    } else {
+      keys.push(stem);
+      for (const sym of fact.symbols || []) keys.push(sym);
+    }
+    return [...new Set(keys)];
+  }
+
+  #resolveKotlinImport(fromFile, specifier) {
+    if (!specifier) return [];
+    if (specifier.endsWith('.*')) {
+      const pkg = specifier.slice(0, -2);
+      const pkgFiles = [...(this.kotlinPackages.get(pkg) || [])].filter(f => f !== fromFile);
+      return pkgFiles.slice(0, 8);
+    }
+    const exact = [...(this.kotlinSymbols.get(specifier) || [])].filter(f => f !== fromFile);
+    if (exact.length) return [exact[0]];
+    const parts = specifier.split('.');
+    if (parts.length >= 2) {
+      const parentFqcn = parts.slice(0, -1).join('.');
+      const parentHits = [...(this.kotlinSymbols.get(parentFqcn) || [])].filter(f => f !== fromFile);
+      if (parentHits.length) return [parentHits[0]];
+    }
+    return [];
   }
 
   track(file, fact, sign) {
@@ -354,6 +585,16 @@ export class CodeGraph {
     group.loc += sign * fact.loc;
     if (group.files) this.modules.set(id, group);
     else this.modules.delete(id);
+    if (KOTLIN_SOURCE.test(file)) {
+      if (fact.packageName) this.#adjustSetMap(this.kotlinPackages, fact.packageName, file, sign);
+      for (const key of this.#kotlinKeysForFact(file, fact)) {
+        if (!key.endsWith('.*')) this.#adjustSetMap(this.kotlinSymbols, key, file, sign);
+      }
+      for (const entry of fact.imports || []) {
+        this.#adjustSetMap(this.kotlinUsers, entry.specifier, file, sign);
+      }
+      return;
+    }
     for (const entry of fact.imports) {
       for (const target of candidates(file, entry.specifier, this.aliases)) {
         if (sign > 0) {
@@ -374,6 +615,11 @@ export class CodeGraph {
       const old = this.files.get(file);
       const next = files[file];
       if (!old || !next) for (const user of this.users.get(file) || []) affected.add(user);
+      if (KOTLIN_SOURCE.test(file)) {
+        for (const key of new Set([...(old ? this.#kotlinKeysForFact(file, old) : []), ...(next ? this.#kotlinKeysForFact(file, next) : [])])) {
+          for (const user of this.kotlinUsers.get(key) || []) affected.add(user);
+        }
+      }
       if (old) this.track(file, old, -1);
       if (next) {
         this.track(file, next, 1);
@@ -387,11 +633,26 @@ export class CodeGraph {
       };
       for (const edge of this.links.get(file) || []) tally(edge.to, -1);
       if (!this.files.has(file)) { this.links.delete(file); continue; }
-      const links = this.files.get(file).imports.map(entry => {
-        const to = candidates(file, entry.specifier, this.aliases).find(p => this.files.has(p)) || null;
-        tally(to, 1);
-        return { from: file, ...entry, to, resolved: Boolean(to) };
-      });
+      const links = [];
+      if (KOTLIN_SOURCE.test(file)) {
+        for (const entry of this.files.get(file).imports || []) {
+          const targets = this.#resolveKotlinImport(file, entry.specifier);
+          if (targets.length) {
+            for (const to of targets) {
+              tally(to, 1);
+              links.push({ from: file, ...entry, to, resolved: true });
+            }
+          } else {
+            links.push({ from: file, ...entry, to: null, resolved: false });
+          }
+        }
+      } else {
+        for (const entry of this.files.get(file).imports || []) {
+          const to = candidates(file, entry.specifier, this.aliases).find(p => this.files.has(p)) || null;
+          tally(to, 1);
+          links.push({ from: file, ...entry, to, resolved: Boolean(to) });
+        }
+      }
       this.links.set(file, links);
     }
     return affected;
@@ -414,10 +675,13 @@ export class CodeGraph {
         unresolved[isInternal ? 'unknown' : 'external']++;
       }
     }
+    const hasKotlin = paths.some(p => KOTLIN_SOURCE.test(p));
+    const hasJsTs = paths.some(p => !KOTLIN_SOURCE.test(p));
+    const language = hasKotlin && hasJsTs ? 'ts+kotlin' : hasKotlin ? 'kotlin' : 'ts';
     return {
       graph: { modules: [...modules.values()], fileModules: Object.fromEntries(paths.map(p => [p, moduleOf(p)])) },
       facts: {
-        repository: { language: 'ts' }, imports, unresolved,
+        repository: { language }, imports, unresolved,
         files: paths.map(path => ({ path, loc: this.files.get(path).loc, role: 'source' })),
         functions: paths.flatMap(file => this.files.get(file).functions.map(({ calls, ...fn }) => ({ ...fn, file }))),
         parse_errors: paths.filter(path => this.files.get(path).parseErrors),

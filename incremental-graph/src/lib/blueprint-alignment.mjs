@@ -2,7 +2,7 @@ import path from 'node:path';
 
 const ITEM_COLLECTIONS = ['components', 'nodes', 'participants', 'steps', 'types', 'states', 'entities', 'events', 'spans'];
 const CONNECTION_COLLECTIONS = ['connections', 'messages', 'edges', 'flows', 'transitions', 'relationships'];
-const BLUEPRINT_ITEM_FIELDS = ['targetPaths', 'sourceFile', 'path', 'targetFunctions', 'symbol', 'notes'];
+const BLUEPRINT_ITEM_FIELDS = ['targetPaths', 'sourceFile', 'path', 'targetFunctions', 'symbol', 'notes', 'driftState', 'driftIds', 'driftReasons'];
 
 function normalizePosixPath(value) {
   if (typeof value !== 'string') return '';
@@ -82,6 +82,8 @@ export function extractAndStripBlueprintMetadata(diagram, explicitBindings = nul
     if (typeof notes === 'string' && notes.trim()) next.notes = notes.trim();
     if (Object.keys(next).length) bindings[key] = next;
   };
+
+  delete cleanDiagram.driftOverlay;
 
   for (const rootField of ['blueprintBindings', 'bindings']) {
     if (cleanDiagram[rootField] && typeof cleanDiagram[rootField] === 'object') {
@@ -516,7 +518,247 @@ function hasCodeLink(sourceItem, targetItem, codeIndex) {
   return { linked: false, evidence: null };
 }
 
-export function compareBlueprintWithCode(planEntry, planDiagram, graph, treeFiles = []) {
+function extractForbiddenConnections(planDiagram) {
+  const forbidden = [];
+  for (const collection of CONNECTION_COLLECTIONS) {
+    const entries = planDiagram?.[collection];
+    if (!Array.isArray(entries)) continue;
+    for (const entry of entries) {
+      if (!entry || typeof entry !== 'object' || !entry.from || !entry.to) continue;
+      if (entry.forbidden === true || entry.variant === 'forbidden' || entry.role === 'forbidden') {
+        forbidden.push({ from: String(entry.from), to: String(entry.to), reason: entry.label || entry.reason || '蓝图显式禁止该依赖' });
+      }
+    }
+  }
+  const rules = planDiagram?.rules || planDiagram?.meta?.rules;
+  if (Array.isArray(rules?.forbidden)) {
+    for (const rule of rules.forbidden) {
+      if (rule?.from && rule?.to) {
+        forbidden.push({ from: String(rule.from), to: String(rule.to), reason: rule.reason || '蓝图规则禁止该依赖' });
+      }
+    }
+  }
+  return forbidden;
+}
+
+function matchesScope(target, modId, filePath) {
+  if (!target) return false;
+  const clean = normalizePosixPath(target) || String(target).trim().toLowerCase();
+  const normMod = String(modId || '').toLowerCase();
+  const normFile = String(filePath || '').toLowerCase();
+  if (normFile === clean || normFile.startsWith(clean + '/')) return true;
+  if (normMod === clean || normMod.startsWith(clean + '/')) return true;
+  const modBase = path.posix.basename(normMod);
+  if (modBase === clean || normalizeToken(modBase) === normalizeToken(clean)) return true;
+  return false;
+}
+
+function collectActualEdgesBetween(sourceItem, targetItem, codeIndex) {
+  const fileEdges = [];
+  const moduleEdges = [];
+  const seenMod = new Set();
+  for (const fromFile of sourceItem.matchedFiles) {
+    for (const toFile of targetItem.matchedFiles) {
+      if (fromFile === toFile) continue;
+      if (codeIndex.fileEdges.has(`${fromFile}\0${toFile}`)) {
+        fileEdges.push({ from: fromFile, to: toFile });
+        const fromMod = moduleOfFile(fromFile);
+        const toMod = moduleOfFile(toFile);
+        if (fromMod !== toMod && !seenMod.has(`${fromMod}\0${toMod}`)) {
+          seenMod.add(`${fromMod}\0${toMod}`);
+          moduleEdges.push({ from: fromMod, to: toMod });
+        }
+      }
+    }
+  }
+  if (!fileEdges.length) {
+    for (const fromMod of sourceItem.matchedModules) {
+      for (const toMod of targetItem.matchedModules) {
+        if (fromMod === toMod) continue;
+        if (codeIndex.moduleEdges.has(`${fromMod}\0${toMod}`) && !seenMod.has(`${fromMod}\0${toMod}`)) {
+          seenMod.add(`${fromMod}\0${toMod}`);
+          moduleEdges.push({ from: fromMod, to: toMod });
+        }
+      }
+    }
+  }
+  return { fileEdges, moduleEdges };
+}
+
+export function evaluateStructuralViolations({ blueprintId, planDiagram, evaluatedItems, evaluatedConnections, codeIndex, extraRules = null }) {
+  const violations = [];
+  const seen = new Set();
+  const addViolation = entry => {
+    const key = `${entry.kind}\0${entry.from || ''}\0${entry.to || ''}\0${(entry.affectedModules || []).join(',')}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    violations.push(entry);
+  };
+
+  const plannedPairSet = new Set();
+  for (const conn of evaluatedConnections) {
+    if (conn.from && conn.to) plannedPairSet.add(`${conn.from}\0${conn.to}`);
+  }
+
+  // 1. Missing planned connections (both sides implemented/partial, link absent)
+  const itemsById = new Map(evaluatedItems.map(item => [item.id, item]));
+  for (const conn of evaluatedConnections) {
+    if (conn.status !== 'missing-link') continue;
+    const fromItem = itemsById.get(conn.from);
+    const toItem = itemsById.get(conn.to);
+    const affectedModules = [...new Set([...(fromItem?.matchedModules || []), ...(toItem?.matchedModules || [])])].sort();
+    const affectedFiles = [...new Set([...(fromItem?.matchedFiles || []), ...(toItem?.matchedFiles || [])])].sort();
+    addViolation({
+      blueprintId,
+      kind: 'missing-link',
+      severity: 'medium',
+      title: `缺失规划依赖：${fromItem?.label || conn.from} -> ${toItem?.label || conn.to}`,
+      reason: `理想蓝图要求 ${fromItem?.label || conn.from} 依赖 ${toItem?.label || conn.to}，但当前代码中未检测到该依赖边`,
+      from: conn.from,
+      to: conn.to,
+      affectedModules,
+      affectedFiles,
+      affectedEdges: fromItem?.matchedModules?.[0] && toItem?.matchedModules?.[0]
+        ? [{ from: fromItem.matchedModules[0], to: toItem.matchedModules[0] }]
+        : [],
+    });
+  }
+
+  // 2. Unexpected / bypass edges between planned items (only when blueprint declares at least 1 connection)
+  const activeItems = evaluatedItems.filter(item =>
+    (item.status === 'implemented' || item.status === 'partial')
+    && (item.matchedFiles.length > 0 || item.matchedModules.length > 0));
+  if (plannedPairSet.size > 0 && activeItems.length >= 2) {
+    for (const fromItem of activeItems) {
+      for (const toItem of activeItems) {
+        if (fromItem.id === toItem.id) continue;
+        if (plannedPairSet.has(`${fromItem.id}\0${toItem.id}`)) continue;
+        // Skip if they share the exact same single module and have no cross-file separation
+        const fromMods = new Set(fromItem.matchedModules);
+        const toMods = new Set(toItem.matchedModules);
+        const sharesAllMods = fromMods.size > 0 && fromMods.size === toMods.size && [...fromMods].every(m => toMods.has(m));
+        const { fileEdges, moduleEdges } = collectActualEdgesBetween(fromItem, toItem, codeIndex);
+        if (!fileEdges.length && (sharesAllMods || !moduleEdges.length)) continue;
+        const affectedModules = [...new Set([
+          ...moduleEdges.flatMap(e => [e.from, e.to]),
+          ...fromItem.matchedModules,
+          ...toItem.matchedModules,
+        ])].sort();
+        const affectedFiles = [...new Set([
+          ...fileEdges.flatMap(e => [e.from, e.to]),
+          ...fromItem.matchedFiles,
+          ...toItem.matchedFiles,
+        ])].sort();
+        addViolation({
+          blueprintId,
+          kind: 'unexpected-edge',
+          severity: 'high',
+          title: `越界依赖：${fromItem.label} -> ${toItem.label}`,
+          reason: `实际代码新增了理想蓝图未规划的直接依赖 ${fromItem.label} -> ${toItem.label}（可能绕过分层或中间模块）`,
+          from: fromItem.id,
+          to: toItem.id,
+          affectedModules,
+          affectedFiles,
+          affectedEdges: moduleEdges.length ? moduleEdges : fileEdges.map(e => ({ from: moduleOfFile(e.from), to: moduleOfFile(e.to) })),
+        });
+      }
+    }
+  }
+
+  // 3. Explicit forbidden edges (from blueprint or .repospace branch rules)
+  const forbiddenRules = [
+    ...extractForbiddenConnections(planDiagram),
+    ...(Array.isArray(extraRules?.forbidden) ? extraRules.forbidden : []),
+  ];
+  if (forbiddenRules.length) {
+    for (const rule of forbiddenRules) {
+      const matchedFileEdges = [];
+      const matchedModEdges = [];
+      const seenMod = new Set();
+      for (const pair of codeIndex.fileEdges) {
+        const [fromFile, toFile] = pair.split('\0');
+        const fromMod = moduleOfFile(fromFile);
+        const toMod = moduleOfFile(toFile);
+        if (matchesScope(rule.from, fromMod, fromFile) && matchesScope(rule.to, toMod, toFile)) {
+          matchedFileEdges.push({ from: fromFile, to: toFile });
+          if (fromMod !== toMod && !seenMod.has(`${fromMod}\0${toMod}`)) {
+            seenMod.add(`${fromMod}\0${toMod}`);
+            matchedModEdges.push({ from: fromMod, to: toMod });
+          }
+        }
+      }
+      if (matchedFileEdges.length) {
+        const affectedModules = [...new Set(matchedFileEdges.flatMap(e => [moduleOfFile(e.from), moduleOfFile(e.to)]))].sort();
+        const affectedFiles = [...new Set(matchedFileEdges.flatMap(e => [e.from, e.to]))].sort();
+        addViolation({
+          blueprintId,
+          kind: 'forbidden-edge',
+          severity: 'critical',
+          title: `禁止依赖违规：${rule.from} -> ${rule.to}`,
+          reason: rule.reason || `规则禁止 ${rule.from} 依赖 ${rule.to}`,
+          from: rule.from,
+          to: rule.to,
+          affectedModules,
+          affectedFiles,
+          affectedEdges: matchedModEdges.length ? matchedModEdges : matchedFileEdges.map(e => ({ from: moduleOfFile(e.from), to: moduleOfFile(e.to) })),
+        });
+      }
+    }
+  }
+
+  // 4. Layer direction violations (from blueprint or .repospace branch rules)
+  const layers = (Array.isArray(planDiagram?.rules?.layers) && planDiagram.rules.layers.length >= 2)
+    ? planDiagram.rules.layers
+    : (Array.isArray(extraRules?.layers) && extraRules.layers.length >= 2 ? extraRules.layers : []);
+  const strictLayers = Boolean(planDiagram?.rules?.strictLayers || extraRules?.strictLayers);
+  if (layers.length >= 2) {
+    const layerOf = (modId, filePath) => {
+      for (let idx = 0; idx < layers.length; idx++) {
+        if (matchesScope(layers[idx], modId, filePath)) return idx;
+      }
+      return -1;
+    };
+    for (const pair of codeIndex.fileEdges) {
+      const [fromFile, toFile] = pair.split('\0');
+      const fromMod = moduleOfFile(fromFile);
+      const toMod = moduleOfFile(toFile);
+      const fromLayer = layerOf(fromMod, fromFile);
+      const toLayer = layerOf(toMod, toFile);
+      if (fromLayer < 0 || toLayer < 0 || fromLayer === toLayer) continue;
+      if (fromLayer > toLayer) {
+        addViolation({
+          blueprintId,
+          kind: 'layer-violation',
+          severity: 'high',
+          title: `逆向分层依赖：${layers[fromLayer]} -> ${layers[toLayer]}`,
+          reason: `下层模块 ${fromMod} (${layers[fromLayer]}) 不应反向依赖上层模块 ${toMod} (${layers[toLayer]})`,
+          from: fromMod,
+          to: toMod,
+          affectedModules: [fromMod, toMod].sort(),
+          affectedFiles: [fromFile, toFile].sort(),
+          affectedEdges: [{ from: fromMod, to: toMod }],
+        });
+      } else if (strictLayers && toLayer - fromLayer > 1) {
+        addViolation({
+          blueprintId,
+          kind: 'layer-violation',
+          severity: 'high',
+          title: `跨层直连违规：${layers[fromLayer]} -> ${layers[toLayer]}`,
+          reason: `严格分层要求逐层调用，${fromMod} (${layers[fromLayer]}) 绕过中间层直连 ${toMod} (${layers[toLayer]})`,
+          from: fromMod,
+          to: toMod,
+          affectedModules: [fromMod, toMod].sort(),
+          affectedFiles: [fromFile, toFile].sort(),
+          affectedEdges: [{ from: fromMod, to: toMod }],
+        });
+      }
+    }
+  }
+
+  return violations;
+}
+
+export function compareBlueprintWithCode(planEntry, planDiagram, graph, treeFiles = [], options = {}) {
   if (!planDiagram || typeof planDiagram !== 'object') {
     throw new Error('Plan diagram object is required for blueprint comparison');
   }
@@ -530,7 +772,8 @@ export function compareBlueprintWithCode(planEntry, planDiagram, graph, treeFile
     if (!itemsById.has(item.id)) itemsById.set(item.id, item);
   }
 
-  const rawConnections = extractPlannedConnections(planDiagram);
+  const rawConnections = extractPlannedConnections(planDiagram).filter(conn =>
+    !(planDiagram?.connections || []).some(c => c && c.from === conn.from && c.to === conn.to && (c.forbidden === true || c.variant === 'forbidden')));
   const evaluatedConnections = rawConnections.map(conn => {
     const fromItem = itemsById.get(conn.from);
     const toItem = itemsById.get(conn.to);
@@ -571,6 +814,16 @@ export function compareBlueprintWithCode(planEntry, planDiagram, graph, treeFile
     }
   }
 
+  const blueprintId = planEntry?.id || planDiagram?.meta?.id || 'plan';
+  const violations = evaluateStructuralViolations({
+    blueprintId,
+    planDiagram,
+    evaluatedItems,
+    evaluatedConnections,
+    codeIndex,
+    extraRules: options?.extraRules || null,
+  });
+
   const totalItems = evaluatedItems.length;
   const implementedCount = evaluatedItems.filter(item => item.status === 'implemented').length;
   const partialCount = evaluatedItems.filter(item => item.status === 'partial').length;
@@ -582,7 +835,7 @@ export function compareBlueprintWithCode(planEntry, planDiagram, graph, treeFile
   const totalConnections = evaluatedConnections.length;
 
   return {
-    blueprintId: planEntry?.id || planDiagram?.meta?.id || 'plan',
+    blueprintId,
     title: planEntry?.title || planDiagram?.meta?.title || '',
     diagramType: planEntry?.type || planDiagram?.diagram_type || 'unknown',
     updatedAt: planEntry?.updatedAt || null,
@@ -595,9 +848,11 @@ export function compareBlueprintWithCode(planEntry, planDiagram, graph, treeFile
       verifiedConnections,
       totalConnections,
       unplannedModuleCount: unplannedModules.length,
+      violationCount: violations.length,
     },
     items: evaluatedItems,
     connections: evaluatedConnections,
     unplannedModules,
+    violations,
   };
 }

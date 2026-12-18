@@ -167,12 +167,154 @@ async function callTool(name, args = {}) {
     const response = await fetch(baseUrl + '/api/authored', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ id: String(args.id || ''), diagram: args.diagram, visible: args.visible !== false, mode: args.mode || 'snapshot', expectedDigest: args.expectedDigest, bindings: args.bindings || null, pinned: Boolean(args.pinned) }),
+      body: JSON.stringify({
+        id: String(args.id || ''),
+        diagram: args.diagram,
+        visible: args.visible !== false,
+        mode: args.mode || 'snapshot',
+        expectedDigest: args.expectedDigest,
+        bindings: args.bindings || null,
+        pinned: Boolean(args.pinned),
+        reason: args.reason || '',
+        summary: args.summary || '',
+      }),
       signal: AbortSignal.timeout(30_000),
     });
     const value = await response.json();
     if (!response.ok) throw new Error(value.error || 'Archify did not accept the diagram');
     return value;
+  }
+  if (name === 'archify_propose_plan_update') {
+    const response = await fetch(baseUrl + '/api/blueprints/proposals', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        id: String(args.id || ''),
+        diagram: args.diagram,
+        visible: args.visible !== false,
+        expectedDigest: args.expectedDigest,
+        bindings: args.bindings || null,
+        reason: args.reason || '',
+        summary: args.summary || '',
+        proposedBy: args.proposedBy || 'AI',
+      }),
+      signal: AbortSignal.timeout(30_000),
+    });
+    const value = await response.json();
+    if (!response.ok) throw new Error(value.error || 'Unable to create plan update proposal');
+    return value;
+  }
+  if (name === 'archify_list_plan_proposals') {
+    const status = args.status ? '?status=' + encodeURIComponent(String(args.status)) : '';
+    return getJson('/api/blueprints/proposals' + status);
+  }
+  if (name === 'archify_delete_diagram') {
+    const id = String(args.id || '');
+    if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(id)) throw new Error('Invalid diagram id');
+    const response = await fetch(baseUrl + '/api/authored/' + id, {
+      method: 'DELETE',
+      signal: AbortSignal.timeout(5000),
+    });
+    const value = await response.json();
+    if (!response.ok) throw new Error(value.error || 'Unable to delete diagram');
+    return value;
+  }
+  if (name === 'archify_get_alerts') {
+    return getJson('/api/drift');
+  }
+  if (name === 'archify_workspace_info') {
+    return getJson('/api/workspace');
+  }
+  if (name === 'archify_record_agent_step') {
+    const response = await fetch(baseUrl + '/api/workspace/agent-runs', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        agent: args.agent || 'AI',
+        action: args.action || 'analysis',
+        summary: args.summary || '',
+        steps: Array.isArray(args.steps) ? args.steps : [],
+        result: args.result ?? null,
+      }),
+      signal: AbortSignal.timeout(5000),
+    });
+    const value = await response.json();
+    if (!response.ok) throw new Error(value.error || 'Unable to record agent run');
+    return value;
+  }
+  if (name === 'archify_watch_logic') {
+    const response = await fetch(baseUrl + '/api/watches', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        id: args.id || null,
+        title: args.title,
+        kind: args.kind || 'logic',
+        paths: args.paths || [],
+        functions: args.functions || [],
+        diagramId: args.diagramId || null,
+        notes: args.notes || '',
+      }),
+      signal: AbortSignal.timeout(5000),
+    });
+    const value = await response.json();
+    if (!response.ok) throw new Error(value.error || 'Unable to subscribe watch');
+    return value;
+  }
+  if (name === 'archify_unwatch_logic') {
+    const id = String(args.id || '');
+    if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(id)) throw new Error('Invalid watch id');
+    const response = await fetch(baseUrl + '/api/watches/' + id, {
+      method: 'DELETE',
+      signal: AbortSignal.timeout(5000),
+    });
+    const value = await response.json();
+    if (!response.ok) throw new Error(value.error || 'Unable to unsubscribe watch');
+    return value;
+  }
+  if (name === 'archify_list_watches') {
+    return getJson('/api/watches');
+  }
+  if (name === 'archify_explain_architecture') {
+    const query = args.target ? '?target=' + encodeURIComponent(String(args.target)) : '';
+    return getJson('/api/explain' + query);
+  }
+  if (name === 'archify_workbench_slots') {
+    const clientId = String(args.clientId || 'default');
+    const action = String(args.action || 'list');
+    if (action === 'list') return getJson('/api/workbench?clientId=' + encodeURIComponent(clientId));
+    if (action === 'place') {
+      const res = await fetch(baseUrl + '/api/workbench/slots', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ clientId, slotId: args.slotId, diagramId: args.diagramId, title: args.title, pose: args.pose }),
+        signal: AbortSignal.timeout(5000),
+      });
+      const val = await res.json();
+      if (!res.ok) throw new Error(val.error || 'Unable to place slot');
+      return val;
+    }
+    if (action === 'freeze' || action === 'unfreeze') {
+      const res = await fetch(baseUrl + '/api/workbench/slots/' + encodeURIComponent(String(args.slotId || '')) + '/' + action, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ clientId, eventId: args.eventId || null }),
+        signal: AbortSignal.timeout(5000),
+      });
+      const val = await res.json();
+      if (!res.ok) throw new Error(val.error || 'Unable to ' + action + ' slot');
+      return val;
+    }
+    if (action === 'remove') {
+      const res = await fetch(baseUrl + '/api/workbench/slots/' + encodeURIComponent(String(args.slotId || '')) + '?clientId=' + encodeURIComponent(clientId), {
+        method: 'DELETE',
+        signal: AbortSignal.timeout(5000),
+      });
+      const val = await res.json();
+      if (!res.ok) throw new Error(val.error || 'Unable to remove slot');
+      return val;
+    }
+    throw new Error('Unsupported workbench action: ' + action);
   }
   if (name === 'archify_track_user_flow') {
     const response = await fetch(baseUrl + '/api/tracked', {
@@ -299,7 +441,18 @@ const tools = [
   { name: 'archify_diagram', description: '读取图表摘要，完整结构通过 detail=true 显式请求。创作新图前使用原版 Archify Skill。', inputSchema: { type: 'object', required: ['diagram'], properties: { diagram: { type: 'string', description: '内置图表 ID 或 custom:<id>。使用 archify_list_diagrams 获取。' }, detail: { type: 'boolean', description: '返回完整图表 JSON。' } } } },
   { name: 'archify_set_views', description: '选择要持续增量生成的内置代码视图。至少保留一张。多个窗口共享更新队列。', inputSchema: { type: 'object', required: ['enabledViews'], properties: { enabledViews: { type: 'array', items: { type: 'string', enum: ['dependency-3d', 'galaxy-3d', 'celesketch-3d', 'functional-architecture', 'file-tree', 'local-sequence'] }, minItems: 1 } } } },
   { name: 'archify_set_diagram_visibility', description: '显示或隐藏 Archify Skill 创作的独立图表，隐藏时保留文件。', inputSchema: { type: 'object', required: ['id', 'visible'], properties: { id: { type: 'string' }, visible: { type: 'boolean' } } } },
-  { name: 'archify_publish_diagram', description: '发布原版 Archify Skill 创作的 diagram JSON。未实现的理想蓝图使用 mode=plan 标记，并可通过 bindings 绑定预期源码路径与函数以便与真实代码对照。更新已有 ID 时须先读取当前图表 digest 并传为 expectedDigest，避免覆盖其他窗口的修改。', inputSchema: { type: 'object', required: ['id', 'diagram'], properties: { id: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{0,63}$' }, diagram: { type: 'object' }, mode: { type: 'string', enum: ['snapshot', 'plan'], default: 'snapshot' }, visible: { type: 'boolean', default: true }, expectedDigest: { type: 'string', description: '更新已存在图表时必填。使用 archify_list_diagrams 返回的 digest。' }, bindings: { type: 'object', description: '可选：理想蓝图节点/组件 ID 或标题到 { paths: string[], functions: string[] } 的映射，用于精确对比实现进度。' }, pinned: { type: 'boolean', description: '可选：在历史记录中置顶保护该里程碑快照。' } } } },
+  { name: 'archify_publish_diagram', description: '发布原版 Archify Skill 创作的 diagram JSON。未实现的理想蓝图使用 mode=plan 标记，并可通过 bindings 绑定预期源码路径与函数以便与真实代码对照。更新已有 plan 时会自动生成待用户本地确认的提案，不会直接覆盖。', inputSchema: { type: 'object', required: ['id', 'diagram'], properties: { id: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{0,63}$' }, diagram: { type: 'object' }, mode: { type: 'string', enum: ['snapshot', 'plan'], default: 'snapshot' }, visible: { type: 'boolean', default: true }, expectedDigest: { type: 'string', description: '更新已存在图表时必填。使用 archify_list_diagrams 返回的 digest。' }, bindings: { type: 'object', description: '可选：理想蓝图节点/组件 ID 或标题到 { paths: string[], functions: string[] } 的映射，用于精确对比实现进度。' }, pinned: { type: 'boolean', description: '可选：在历史记录中置顶保护该里程碑快照。' }, reason: { type: 'string', description: '可选：更新已有理想蓝图时说明变更原因。' } } } },
+  { name: 'archify_propose_plan_update', description: '向用户提交更新已有理想架构蓝图（mode=plan）的提案。提案需由用户在本地工作台确认后才会生效。', inputSchema: { type: 'object', required: ['id', 'diagram', 'expectedDigest'], properties: { id: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{0,63}$' }, diagram: { type: 'object' }, expectedDigest: { type: 'string' }, bindings: { type: 'object' }, reason: { type: 'string' }, summary: { type: 'string' }, proposedBy: { type: 'string' }, visible: { type: 'boolean', default: true } } } },
+  { name: 'archify_list_plan_proposals', description: '列出当前分支理想架构蓝图的待确认或历史更新提案。', inputSchema: { type: 'object', properties: { status: { type: 'string', enum: ['pending_approval', 'approved', 'rejected'] } } } },
+  { name: 'archify_delete_diagram', description: '删除或撤销一张自定义/追踪图表，撤销后不再参与后续增量更新。', inputSchema: { type: 'object', required: ['id'], properties: { id: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{0,63}$' } } } },
+  { name: 'archify_get_alerts', description: '读取当前分支的架构偏离台账、活跃告警（深红，不含已暂缓）及跨视图视觉叠加层（深红/浅红）。', inputSchema: { type: 'object', properties: {} } },
+  { name: 'archify_workspace_info', description: '读取当前工作区 .repospace/ 契约状态、Git 分支、分支说明 md 摘要与架构规则。', inputSchema: { type: 'object', properties: {} } },
+  { name: 'archify_record_agent_step', description: '将架构分析 Agent 的步骤与结果记录到 .repospace/.local/agent-runs/ 供追溯。', inputSchema: { type: 'object', required: ['summary'], properties: { agent: { type: 'string' }, action: { type: 'string' }, summary: { type: 'string' }, steps: { type: 'array', items: { type: 'object' } }, result: { type: 'object' } } } },
+  { name: 'archify_watch_logic', description: '订阅重点关注的逻辑区域（路径、函数或追踪图 ID）。后续每轮代码变更会自动评估影响并注入 AI 上下文，直到调用 archify_unwatch_logic 撤销。', inputSchema: { type: 'object', required: ['title'], properties: { id: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{0,63}$' }, title: { type: 'string' }, kind: { type: 'string' }, paths: { type: 'array', items: { type: 'string' } }, functions: { type: 'array', items: { type: 'string' } }, diagramId: { type: 'string' }, notes: { type: 'string' } } } },
+  { name: 'archify_unwatch_logic', description: '撤销一个已订阅的重点关注逻辑项。', inputSchema: { type: 'object', required: ['id'], properties: { id: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{0,63}$' } } } },
+  { name: 'archify_list_watches', description: '列出当前分支已订阅的重点关注逻辑项及最近受影响文件。', inputSchema: { type: 'object', properties: {} } },
+  { name: 'archify_explain_architecture', description: '调用 Archify 静态分析引擎生成当前仓库（或指定模块/文件）的一句话架构解释、热点模块、最强依赖边与结构诊断（0 Token）。', inputSchema: { type: 'object', properties: { target: { type: 'string', description: '可选：指定模块或文件路径，仅解释该目标及其上下游关系。' } } } },
+  { name: 'archify_workbench_slots', description: '管理 PICO/Web 工作台多面板槽位布局与历史快照冻结（list / place / freeze / unfreeze / remove）。', inputSchema: { type: 'object', properties: { action: { type: 'string', enum: ['list', 'place', 'freeze', 'unfreeze', 'remove'], default: 'list' }, clientId: { type: 'string', default: 'default' }, slotId: { type: 'string' }, diagramId: { type: 'string' }, title: { type: 'string' }, pose: { type: 'object' }, eventId: { type: 'string' } } } },
   { name: 'archify_compare_blueprint', description: '将已挂载的理想蓝图（mode=plan）与当前实时代码图谱（CodeGraph）进行确定性对照，输出已落地、部分落地、未落地模块及未规划新增模块，方便用户与 AI 讨论架构进展与偏差。', inputSchema: { type: 'object', properties: { id: { type: 'string', description: '可选：指定某张 plan 蓝图 ID；不传则对比所有已保存的理想蓝图。' } } } },
   { name: 'archify_begin_turn', description: '标记一轮 AI 对话修改开始。多文件修改期间暂存文件监听事件，等到 archify_end_turn 时一次性原子同步多张图并生成单条对话级历史记录。支持多 AI 窗口并发登记。', inputSchema: { type: 'object', properties: { turnId: { type: 'string' }, windowId: { type: 'string', description: '当前 AI 对话窗口标识。' }, sessionId: { type: 'string' }, agent: { type: 'string', description: 'AI 名称（如 Copilot、Codex、Claude）。' }, summary: { type: 'string', description: '本轮对话意图摘要。' } } } },
   { name: 'archify_end_turn', description: '结束一轮 AI 对话修改，一次性增量同步所有受影响的 2D/3D/追踪图，并将本轮对话摘要写入回放时间轴。', inputSchema: { type: 'object', required: ['turnId'], properties: { turnId: { type: 'string' }, windowId: { type: 'string' }, sessionId: { type: 'string' }, agent: { type: 'string' }, summary: { type: 'string', description: '本轮已完成工作的摘要。' }, files: { type: 'array', items: { type: 'string' }, description: '可选：显式补充本轮触碰的相对文件路径。' } } } },

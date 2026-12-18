@@ -4,10 +4,19 @@ import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { IncrementalIndex, VIEW_NAMES, build3dHtml, buildGalaxy3dHtml, buildCelesketch3dHtml } from './lib/incremental-index.mjs';
+import { resolveCelesketchDistDir } from './lib/celesketch-3d.mjs';
+import { CelesketchWorkspaceService, serveCelesketchStaticAsset } from './lib/celesketch-service.mjs';
 import { DiagramHistory } from './lib/diagram-history.mjs';
 import { emptyView } from './lib/empty-view.mjs';
 import { acquireWatcherLock, projectLockDirectory, releaseWatcherLock } from './lib/watcher-lock.mjs';
 import { AuthoredDiagrams } from './lib/authored-diagrams.mjs';
+import { WorkspaceStore } from './lib/workspace-store.mjs';
+import { DriftEngine, applyDriftOverlayToDiagram } from './lib/drift-engine.mjs';
+import { WatchlistStore } from './lib/watchlist.mjs';
+import { AutoTurnDetector } from './lib/auto-turn-detector.mjs';
+import { WorkbenchStore } from './lib/workbench-store.mjs';
+import { explainArchitecture } from './lib/archify-explainer.mjs';
+import { enrichGalaxyWithFunctionalLayer } from './lib/galaxy-3d.mjs';
 import { SessionActivityStore } from './lib/session-activity.mjs';
 import { AiWindowsMonitor } from './lib/ai-windows-monitor.mjs';
 import { TurnCoordinator, SYNC_MODES } from './lib/turn-coordinator.mjs';
@@ -25,6 +34,11 @@ function option(name, fallback) {
 }
 const sourceRoot = path.resolve(option('--source', './fixtures/checkout-app'));
 const dataRoot = path.resolve(option('--out', './data'));
+const repospaceOption = option('--repospace', process.env.REPOSPACE_DIR || '');
+const repospaceRoot = repospaceOption ? path.resolve(repospaceOption) : null;
+const driftGraceMsOption = option('--drift-grace-ms', process.env.ARCHIFY_DRIFT_GRACE_MS ?? '');
+const driftGraceTurnsOption = option('--drift-grace-turns', process.env.ARCHIFY_DRIFT_GRACE_TURNS ?? '');
+const authToken = String(option('--auth-token', process.env.ARCHIFY_AUTH_TOKEN || '')).trim();
 const flowFile = path.resolve(option('--flow', path.join(APP_ROOT, 'flows/checkout.json')));
 const host = String(option('--host', process.env.ARCHIFY_HOST || '127.0.0.1')).trim() || '127.0.0.1';
 const port = Number(option('--port', process.env.ARCHIFY_PORT || '4173'));
@@ -42,9 +56,55 @@ const publishHistory = summary => {
   const message = 'id: ' + summary.cursor + '\nevent: history\ndata: ' + JSON.stringify(summary) + '\n\n';
   for (const client of clients) client.write(message);
 };
+const workspaceStore = new WorkspaceStore({ projectRoot: sourceRoot, repospaceRoot });
 const diagramHistory = new DiagramHistory({ dataRoot, onRecord: publishHistory });
-const authored = new AuthoredDiagrams({ dataRoot, history: diagramHistory, onChange: change => publishEvent('authored', change) });
+const authored = new AuthoredDiagrams({ dataRoot, history: diagramHistory, workspaceStore, onChange: change => publishEvent('authored', change) });
+const driftEngine = new DriftEngine({
+  workspaceStore,
+  ...(driftGraceMsOption !== '' ? { gracePeriodMs: Number(driftGraceMsOption) } : {}),
+  ...(driftGraceTurnsOption !== '' ? { graceTurns: Number(driftGraceTurnsOption) } : {}),
+  onChange: event => publishEvent('drift', event),
+});
+const watchlistStore = new WatchlistStore({
+  workspaceStore,
+  onChange: event => publishEvent('watch', event),
+});
+const workbenchStore = new WorkbenchStore({
+  workspaceStore,
+  diagramHistory,
+  onChange: event => publishEvent('workbench', event),
+});
 const sessionActivity = new SessionActivityStore({ dataRoot, projectRoot: sourceRoot });
+let latestExplanation = null;
+async function refreshExplanation() {
+  try {
+    latestExplanation = await explainArchitecture({
+      graph: index.graph,
+      driftOverlays: driftEngine.getOverlays(),
+      branchSpec: workspaceStore.readBranchSpec(),
+    });
+    return latestExplanation;
+  } catch (error) {
+    console.error(`Architecture explanation failed: ${error.stack || error}`);
+    return latestExplanation;
+  }
+}
+async function evaluateDrift({ turn = null } = {}) {
+  try {
+    const extraRules = workspaceStore.readRules();
+    const reports = await authored.compareAllPlans(index.graph, index.state?.treeFiles || [], { extraRules });
+    return driftEngine.evaluate({
+      reports,
+      graph: index.graph,
+      treeFiles: index.state?.treeFiles || [],
+      turn,
+    });
+  } catch (error) {
+    console.error(`Drift evaluation failed: ${error.stack || error}`);
+    return { overlays: driftEngine.getOverlays(), newlyAlerted: [], newlyResolved: [], changed: false };
+  }
+}
+const celesketchService = new CelesketchWorkspaceService({ dataRoot });
 const readRequestBody = req => new Promise((resolve, reject) => {
   let body = '';
   req.setEncoding('utf8');
@@ -117,6 +177,12 @@ const index = new IncrementalIndex({
   enabledViews,
   history: diagramHistory,
   async onUpdate(result) {
+    if (result.rendered?.includes('celesketch-3d')) {
+      const summary = result.changed?.length
+        ? `Updated ${result.changed.length} source file${result.changed.length === 1 ? '' : 's'}`
+        : 'Synced live code graph';
+      celesketchService.syncWorkspaceFromDisk(summary);
+    }
     for (const client of clients) client.write(`event: update\ndata: ${JSON.stringify(result)}\n\n`);
     console.log(JSON.stringify({ event: 'update', changedCount: result.changed.length, treeAddedCount: result.treeAdded?.length || 0, treeDeletedCount: result.treeDeleted?.length || 0, rendered: result.rendered, changeSet: result.changeSet, turn: result.turn || null, counters: result.counters, files: result.files, projectFiles: result.projectFiles, indexMode: result.indexMode, sourceCandidates: result.sourceCandidates, pathCandidates: result.pathCandidates, settingsChanged: result.settingsChanged, noop: result.noop }));
     try { await authored.refreshTracked(index.graph, new Set([...result.changed, ...result.relinked]), result.changeSet, { turn: result.turn || null }); }
@@ -124,6 +190,14 @@ const index = new IncrementalIndex({
       const details = Array.isArray(error?.errors) ? ' [' + error.errors.map(e => e.message).join('; ') + ']' : '';
       console.error(`Tracked diagram refresh failed: ${error.stack || error}${details}`);
     }
+    await evaluateDrift({ turn: result.turn || null });
+    watchlistStore.evaluateImpact({
+      changedFiles: [...(result.changed || []), ...(result.relinked || [])],
+      graph: index.graph,
+      turn: result.turn || null,
+    });
+    const explanation = await refreshExplanation();
+    if (explanation) publishEvent('explain', { oneLiner: explanation.oneLiner, summary: explanation.summary });
   },
 });
 
@@ -146,6 +220,10 @@ const aiWindowsMonitor = new AiWindowsMonitor({
   projectRoot: sourceRoot,
   sessionActivityStore: sessionActivity,
   turnCoordinator,
+});
+const autoTurnDetector = new AutoTurnDetector({
+  turnCoordinator,
+  onAutoCommit: info => publishEvent('auto-turn', info),
 });
 
 const WEB_MEDIA_ROOT = path.join(APP_ROOT, 'frontends/web/media');
@@ -232,7 +310,7 @@ async function renderHistorySnapshot(eventId, diagramId, side, search = '') {
   if (empty) html = empty;
   else if (chart.type === 'custom-3d') html = await build3dHtml(diagram);
   else if (chart.type === 'galaxy-3d' || chart.id === 'galaxy-3d') html = await buildGalaxy3dHtml(diagram);
-  else if (chart.type === 'celesketch-3d' || chart.id === 'celesketch-3d') html = await buildCelesketch3dHtml(diagram);
+  else if (chart.type === 'celesketch-3d' || chart.id === 'celesketch-3d') html = await buildCelesketch3dHtml(diagram, { mode: 'snapshot' });
   else {
   if (!/^(?:architecture|workflow|sequence|dataflow|lifecycle|erd|class|tree|timeline|waterfall)$/.test(chart.type)) return null;
   const renderer = path.join(APP_ROOT, 'vendor/archify/renderers', chart.type, 'render-' + chart.type + '.mjs');
@@ -285,24 +363,47 @@ function decorateBlueprintReport(report) {
   };
 }
 
+function isTokenAuthorized(req, url) {
+  if (!authToken) return true;
+  const authHeader = String(req.headers.authorization || '').trim();
+  if (authHeader.toLowerCase().startsWith('bearer ') && authHeader.slice(7).trim() === authToken) return true;
+  const customHeader = String(req.headers['x-archify-token'] || '').trim();
+  if (customHeader === authToken) return true;
+  const queryToken = url?.searchParams?.get('token');
+  if (queryToken === authToken) return true;
+  return false;
+}
+
 function startServer(onShutdown = () => {}) {
   const server = http.createServer(async (req, res) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Last-Event-Id');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Last-Event-Id, Authorization, X-Archify-Token');
     if (req.method === 'OPTIONS') {
       res.writeHead(204);
       res.end();
       return;
     }
-    if (req.method !== 'GET' && req.method !== 'HEAD' && !localRequestAllowed(req)) {
+    const url = new URL(req.url, 'http://localhost');
+    if (authToken && (url.pathname.startsWith('/api/') || url.pathname === '/events') && !isTokenAuthorized(req, url)) {
+      res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ error: 'Unauthorized: valid auth token required' }));
+      return;
+    }
+    if (req.method !== 'GET' && req.method !== 'HEAD' && !localRequestAllowed(req) && !(authToken && isTokenAuthorized(req, url))) {
       res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify({ error: 'Request must come from the local Archify dashboard or MCP client' }));
       return;
     }
-    const url = new URL(req.url, 'http://localhost');
+    if (await serveCelesketchStaticAsset(url.pathname, req, res, resolveCelesketchDistDir())) {
+      return;
+    }
     if (url.pathname.startsWith('/media/')) {
       await serveMediaAsset(url.pathname, req, res);
+      return;
+    }
+    const apiBaseUrl = `http://${host === '0.0.0.0' ? '127.0.0.1' : host}:${port}`;
+    if (await celesketchService.handleApiRequest(req, res, { url, readBody: readRequestBody, baseUrl: apiBaseUrl })) {
       return;
     }
     if (url.pathname === '/connection/archify-client.js') {
@@ -331,6 +432,7 @@ function startServer(onShutdown = () => {}) {
         port,
         uiPort: activeUiPort,
         syncMode: turnCoordinator.syncMode,
+        authRequired: Boolean(authToken),
         ready: Boolean(index.state?.initialized),
         pid: process.pid,
       }));
@@ -339,6 +441,8 @@ function startServer(onShutdown = () => {}) {
     if (url.pathname === '/api/status') {
       const state = index.state;
       const pendingSemanticReviews = await authored.pendingReviewCount();
+      const pendingPlanProposals = await authored.pendingPlanProposalCount();
+      const driftOverlays = driftEngine.getOverlays();
       const lastUpdate = state?.lastUpdate;
       const turnStatus = turnCoordinator.status();
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -369,6 +473,12 @@ function startServer(onShutdown = () => {}) {
           turn: lastUpdate.turn || null,
         } : null,
         pendingSemanticReviews,
+        pendingPlanProposals,
+        workspace: workspaceStore.summary(),
+        oneLiner: latestExplanation?.oneLiner || null,
+        driftSummary: driftOverlays.summary,
+        driftAlerts: driftOverlays.activeAlerts,
+        activeWatches: watchlistStore.contextSummary(index.graph),
         featureCoverage: index.featureCoverage(),
         views: Object.keys(state?.views || {}),
         enabledViews: state?.enabledViews || VIEW_NAMES,
@@ -408,16 +518,178 @@ function startServer(onShutdown = () => {}) {
           payload.expectedDigest,
           {
             bindings: payload.bindings ?? null,
+            reason: payload.reason || '',
+            summary: payload.summary || '',
+            proposedBy: payload.proposedBy || activeTurn?.agent || 'AI',
             historyContext: {
               ...(payload.pinned ? { pinned: true } : {}),
               ...(activeTurn ? { turn: activeTurn } : {}),
             },
           },
         );
-        res.writeHead(201, { 'Content-Type': 'application/json; charset=utf-8' });
+        if (payload.mode === 'plan' && !result.pendingApproval) {
+          await evaluateDrift({ turn: activeTurn });
+        }
+        res.writeHead(result.pendingApproval ? 202 : 201, { 'Content-Type': 'application/json; charset=utf-8' });
         res.end(JSON.stringify(result));
       } catch (error) {
         res.writeHead(error.message.startsWith('Diagram already exists') || error.message.startsWith('Diagram changed') ? 409 : 400, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: error.message }));
+      }
+      return;
+    }
+    if (url.pathname === '/api/blueprints/proposals') {
+      if (req.method === 'GET') {
+        const status = url.searchParams.get('status') || null;
+        const proposals = await authored.listPlanProposals({ status });
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ proposals, total: proposals.length, pending: proposals.filter(p => p.status === 'pending_approval').length }));
+        return;
+      }
+      if (req.method === 'POST') {
+        try {
+          const payload = JSON.parse(await readRequestBody(req) || '{}');
+          const activeTurn = payload.turn || resolveCurrentTurnContext();
+          const result = await authored.proposePlanUpdate(String(payload.id || ''), payload.diagram, {
+            visible: payload.visible !== false,
+            expectedDigest: payload.expectedDigest,
+            bindings: payload.bindings ?? null,
+            reason: payload.reason || '',
+            summary: payload.summary || '',
+            proposedBy: payload.proposedBy || activeTurn?.agent || 'AI',
+          });
+          res.writeHead(result.pendingApproval ? 202 : 201, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify(result));
+        } catch (error) {
+          res.writeHead(error.message.startsWith('Diagram already exists') || error.message.startsWith('Diagram changed') ? 409 : 400, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify({ error: error.message }));
+        }
+        return;
+      }
+      res.writeHead(405, { Allow: 'GET, POST' });
+      res.end();
+      return;
+    }
+    const proposalDecisionRoute = /^\/api\/blueprints\/proposals\/(prop-[a-z0-9-]+)\/(approve|reject)$/.exec(url.pathname);
+    if (proposalDecisionRoute) {
+      if (req.method !== 'POST') { res.writeHead(405, { Allow: 'POST' }); res.end(); return; }
+      if (!req.headers.origin || !isLocalOriginOrAllowed(req.headers.origin)) {
+        res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: 'Blueprint updates must be confirmed by the user from the local workspace dashboard' }));
+        return;
+      }
+      try {
+        const payload = JSON.parse(await readRequestBody(req) || '{}');
+        const [, proposalId, action] = proposalDecisionRoute;
+        const result = action === 'approve'
+          ? await authored.approvePlanProposal(proposalId, payload)
+          : await authored.rejectPlanProposal(proposalId, payload);
+        if (action === 'approve') await evaluateDrift();
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify(result));
+      } catch (error) {
+        const status = /not found/i.test(error.message) ? 404 : /changed since|already/i.test(error.message) ? 409 : 400;
+        res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: error.message }));
+      }
+      return;
+    }
+    if (url.pathname === '/api/drift') {
+      if (req.method !== 'GET') { res.writeHead(405, { Allow: 'GET' }); res.end(); return; }
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify(driftEngine.getOverlays()));
+      return;
+    }
+    if (url.pathname === '/api/drift/evaluate') {
+      if (req.method !== 'POST') { res.writeHead(405, { Allow: 'POST' }); res.end(); return; }
+      const outcome = await evaluateDrift();
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify(outcome));
+      return;
+    }
+    const driftActionRoute = /^\/api\/drift\/(drift-[a-z0-9-]+)\/(defer|undefer)$/.exec(url.pathname);
+    if (driftActionRoute) {
+      if (req.method !== 'POST') { res.writeHead(405, { Allow: 'POST' }); res.end(); return; }
+      try {
+        const payload = JSON.parse(await readRequestBody(req) || '{}');
+        const [, driftId, action] = driftActionRoute;
+        const result = action === 'defer'
+          ? driftEngine.defer(driftId, payload)
+          : driftEngine.undefer(driftId);
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify(result));
+      } catch (error) {
+        const status = /not found/i.test(error.message) ? 404 : 400;
+        res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: error.message }));
+      }
+      return;
+    }
+    if (url.pathname === '/api/workspace') {
+      if (req.method !== 'GET') { res.writeHead(405, { Allow: 'GET' }); res.end(); return; }
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify({
+        ...workspaceStore.summary(),
+        spec: workspaceStore.readBranchSpec(),
+        recentAgentRuns: workspaceStore.listAgentRuns(10),
+      }));
+      return;
+    }
+    if (url.pathname === '/api/workspace/spec') {
+      if (req.method === 'GET') {
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify(workspaceStore.readBranchSpec()));
+        return;
+      }
+      if (req.method !== 'POST') { res.writeHead(405, { Allow: 'GET, POST' }); res.end(); return; }
+      try {
+        const payload = JSON.parse(await readRequestBody(req) || '{}');
+        const spec = workspaceStore.writeBranchSpec(String(payload.markdown ?? payload.raw ?? ''));
+        await evaluateDrift();
+        publishEvent('workspace', workspaceStore.summary());
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ spec, workspace: workspaceStore.summary() }));
+      } catch (error) {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: error.message }));
+      }
+      return;
+    }
+    if (url.pathname === '/api/workspace/rules') {
+      if (req.method === 'GET') {
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify(workspaceStore.readRules()));
+        return;
+      }
+      if (req.method !== 'POST') { res.writeHead(405, { Allow: 'GET, POST' }); res.end(); return; }
+      try {
+        const payload = JSON.parse(await readRequestBody(req) || '{}');
+        const rules = workspaceStore.writeRules(payload);
+        await evaluateDrift();
+        publishEvent('workspace', workspaceStore.summary());
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ rules, drift: driftEngine.getOverlays() }));
+      } catch (error) {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: error.message }));
+      }
+      return;
+    }
+    if (url.pathname === '/api/workspace/agent-runs') {
+      if (req.method === 'GET') {
+        const limit = Math.min(50, Math.max(1, Number(url.searchParams.get('limit') || 20)));
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ runs: workspaceStore.listAgentRuns(limit) }));
+        return;
+      }
+      if (req.method !== 'POST') { res.writeHead(405, { Allow: 'GET, POST' }); res.end(); return; }
+      try {
+        const payload = JSON.parse(await readRequestBody(req) || '{}');
+        const saved = workspaceStore.recordAgentRun(payload);
+        res.writeHead(201, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify(saved));
+      } catch (error) {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
         res.end(JSON.stringify({ error: error.message }));
       }
       return;
@@ -427,17 +699,19 @@ function startServer(onShutdown = () => {}) {
       try {
         const requestedId = (url.searchParams.get('id') || '').trim();
         const treeFiles = index.state?.treeFiles || [];
+        const extraRules = workspaceStore.readRules();
         if (requestedId) {
-          const report = decorateBlueprintReport(await authored.comparePlan(requestedId, index.graph, treeFiles));
+          const report = decorateBlueprintReport(await authored.comparePlan(requestedId, index.graph, treeFiles, { extraRules }));
           res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
           res.end(JSON.stringify({
             blueprint: report,
             blueprints: [report],
             unplannedLiveModules: report.unplannedModules,
+            drift: driftEngine.getOverlays(),
           }));
           return;
         }
-        const rawReports = await authored.compareAllPlans(index.graph, treeFiles);
+        const rawReports = await authored.compareAllPlans(index.graph, treeFiles, { extraRules });
         const blueprints = rawReports.map(decorateBlueprintReport);
         const coveredAcrossAll = new Set();
         for (const bp of blueprints) {
@@ -500,13 +774,163 @@ function startServer(onShutdown = () => {}) {
       }
       return;
     }
+    if (url.pathname === '/api/explain') {
+      if (req.method !== 'GET') { res.writeHead(405, { Allow: 'GET' }); res.end(); return; }
+      try {
+        const target = url.searchParams.get('target') || null;
+        const explanation = target
+          ? await explainArchitecture({
+            graph: index.graph,
+            driftOverlays: driftEngine.getOverlays(),
+            branchSpec: workspaceStore.readBranchSpec(),
+            target,
+          })
+          : (latestExplanation || await refreshExplanation());
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify(explanation));
+      } catch (error) {
+        res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: error.message }));
+      }
+      return;
+    }
+    if (url.pathname === '/api/workbench') {
+      if (req.method !== 'GET') { res.writeHead(405, { Allow: 'GET' }); res.end(); return; }
+      const clientId = url.searchParams.get('clientId') || 'default';
+      const userDiagrams = await authored.list();
+      const enabled = index.state?.enabledViews || VIEW_NAMES;
+      const titles = { 'dependency-3d': '整体代码 3D 依赖图', 'galaxy-3d': '功能-代码混合星云 3D', 'celesketch-3d': '空间架构工作台 3D', 'ai-windows-3d': 'AI 对话窗口 3D', 'functional-architecture': '功能架构图', 'file-tree': '源码目录概览', 'local-sequence': '局部时序图' };
+      const catalog = [
+        ...VIEW_NAMES.filter(id => enabled.includes(id)).map(id => ({ id, title: titles[id], type: id })),
+        { id: 'ai-windows-3d', title: titles['ai-windows-3d'], type: 'ai-windows-3d' },
+        ...userDiagrams.filter(item => item.visible).map(item => ({ id: 'custom:' + item.id, title: item.title, type: item.type })),
+      ];
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify(workbenchStore.getState(clientId, catalog)));
+      return;
+    }
+    if (url.pathname === '/api/workbench/slots') {
+      if (req.method !== 'POST') { res.writeHead(405, { Allow: 'POST' }); res.end(); return; }
+      try {
+        const payload = JSON.parse(await readRequestBody(req) || '{}');
+        const clientId = payload.clientId || url.searchParams.get('clientId') || 'default';
+        const slot = workbenchStore.placeSlot(clientId, payload);
+        res.writeHead(201, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ slot, state: workbenchStore.getState(clientId) }));
+      } catch (error) {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: error.message }));
+      }
+      return;
+    }
+    const workbenchSlotRoute = /^\/api\/workbench\/slots\/([a-z0-9][a-z0-9-]{0,63})(?:\/(freeze|unfreeze))?$/.exec(url.pathname);
+    if (workbenchSlotRoute) {
+      const [, slotId, subAction] = workbenchSlotRoute;
+      try {
+        if (subAction === 'freeze' || subAction === 'unfreeze') {
+          if (req.method !== 'POST') { res.writeHead(405, { Allow: 'POST' }); res.end(); return; }
+          const payload = JSON.parse(await readRequestBody(req) || '{}');
+          const clientId = payload.clientId || url.searchParams.get('clientId') || 'default';
+          const slot = subAction === 'freeze'
+            ? workbenchStore.freezeSlot(clientId, slotId, payload)
+            : workbenchStore.unfreezeSlot(clientId, slotId);
+          res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify({ slot }));
+          return;
+        }
+        if (req.method === 'PUT') {
+          const payload = JSON.parse(await readRequestBody(req) || '{}');
+          const clientId = payload.clientId || url.searchParams.get('clientId') || 'default';
+          const slot = workbenchStore.moveSlot(clientId, slotId, payload);
+          res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify({ slot }));
+          return;
+        }
+        if (req.method === 'DELETE') {
+          const clientId = url.searchParams.get('clientId') || 'default';
+          const removed = workbenchStore.removeSlot(clientId, slotId);
+          res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify(removed));
+          return;
+        }
+        res.writeHead(405, { Allow: 'PUT, DELETE' });
+        res.end();
+      } catch (error) {
+        const status = /not found/i.test(error.message) ? 404 : 400;
+        res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: error.message }));
+      }
+      return;
+    }
+    if (url.pathname === '/api/watches') {
+      if (req.method === 'GET') {
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({
+          watches: watchlistStore.list(),
+          context: watchlistStore.contextSummary(index.graph),
+        }));
+        return;
+      }
+      if (req.method === 'POST') {
+        try {
+          const payload = JSON.parse(await readRequestBody(req) || '{}');
+          const watch = watchlistStore.subscribe(payload);
+          res.writeHead(201, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify({ watch, watches: watchlistStore.list() }));
+        } catch (error) {
+          res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify({ error: error.message }));
+        }
+        return;
+      }
+      res.writeHead(405, { Allow: 'GET, POST' });
+      res.end();
+      return;
+    }
+    const watchItemRoute = /^\/api\/watches\/([a-z0-9][a-z0-9-]{0,63})$/.exec(url.pathname);
+    if (watchItemRoute) {
+      if (req.method !== 'DELETE') { res.writeHead(405, { Allow: 'DELETE' }); res.end(); return; }
+      try {
+        const result = watchlistStore.unsubscribe(watchItemRoute[1]);
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify(result));
+      } catch (error) {
+        res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: error.message }));
+      }
+      return;
+    }
+    if (url.pathname === '/api/hooks/turn') {
+      if (req.method !== 'POST') { res.writeHead(405, { Allow: 'POST' }); res.end(); return; }
+      try {
+        const payload = JSON.parse(await readRequestBody(req) || '{}');
+        const outcome = await autoTurnDetector.handleHook(payload, {
+          driftEngine,
+          watchlistStore,
+          workspaceStore,
+          graph: index.graph,
+        });
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify(outcome));
+      } catch (error) {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: error.message }));
+      }
+      return;
+    }
     if (url.pathname === '/api/turns/begin') {
       if (req.method !== 'POST') { res.writeHead(405, { Allow: 'POST' }); res.end(); return; }
       try {
         const payload = JSON.parse(await readRequestBody(req) || '{}');
         const turn = turnCoordinator.startTurn(payload);
+        const driftOverlays = driftEngine.getOverlays();
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-        res.end(JSON.stringify({ turn, status: turnCoordinator.status() }));
+        res.end(JSON.stringify({
+          turn,
+          status: turnCoordinator.status(),
+          driftAlerts: driftOverlays.activeAlerts,
+          activeWatches: watchlistStore.contextSummary(index.graph),
+        }));
       } catch (error) {
         res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
         res.end(JSON.stringify({ error: error.message }));
@@ -518,8 +942,15 @@ function startServer(onShutdown = () => {}) {
       try {
         const payload = JSON.parse(await readRequestBody(req) || '{}');
         const outcome = await turnCoordinator.endTurn(payload);
+        const driftOverlays = driftEngine.getOverlays();
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-        res.end(JSON.stringify({ ...outcome, status: turnCoordinator.status() }));
+        res.end(JSON.stringify({
+          ...outcome,
+          status: turnCoordinator.status(),
+          driftSummary: driftOverlays.summary,
+          driftAlerts: driftOverlays.activeAlerts,
+          activeWatches: watchlistStore.contextSummary(index.graph),
+        }));
       } catch (error) {
         res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
         res.end(JSON.stringify({ error: error.message }));
@@ -531,8 +962,15 @@ function startServer(onShutdown = () => {}) {
       try {
         const payload = JSON.parse(await readRequestBody(req) || '{}');
         const outcome = await turnCoordinator.commitTurn(payload);
+        const driftOverlays = driftEngine.getOverlays();
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-        res.end(JSON.stringify({ ...outcome, status: turnCoordinator.status() }));
+        res.end(JSON.stringify({
+          ...outcome,
+          status: turnCoordinator.status(),
+          driftSummary: driftOverlays.summary,
+          driftAlerts: driftOverlays.activeAlerts,
+          activeWatches: watchlistStore.contextSummary(index.graph),
+        }));
       } catch (error) {
         res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
         res.end(JSON.stringify({ error: error.message }));
@@ -691,9 +1129,14 @@ function startServer(onShutdown = () => {}) {
           const diagram = await authored.setVisible(id, payload.visible);
           res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
           res.end(JSON.stringify({ diagram }));
+        } else if (req.method === 'DELETE') {
+          const deleted = await authored.delete(id);
+          await evaluateDrift();
+          res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify(deleted));
         } else {
-          if (req.method !== 'GET') { res.writeHead(405, { Allow: 'GET' }); res.end(); return; }
-          const diagram = await authored.read(id);
+          if (req.method !== 'GET') { res.writeHead(405, { Allow: 'GET, DELETE' }); res.end(); return; }
+          const diagram = applyDriftOverlayToDiagram(await authored.read(id), driftEngine.getOverlays());
           res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
           res.end(JSON.stringify(diagram));
         }
@@ -743,9 +1186,22 @@ function startServer(onShutdown = () => {}) {
     const diagramMatch = /^\/api\/diagrams\/(dependency-3d|galaxy-3d|celesketch-3d|functional-architecture|file-tree|local-sequence)\.json$/.exec(url.pathname);
     if (diagramMatch) {
       try {
-        const body = await fs.promises.readFile(path.join(dataRoot, 'diagrams', diagramMatch[1] + '.json'));
+        const raw = await fs.promises.readFile(path.join(dataRoot, 'diagrams', diagramMatch[1] + '.json'), 'utf8');
+        const parsed = JSON.parse(raw);
+        const overlays = driftEngine.getOverlays();
+        let decorated = applyDriftOverlayToDiagram(parsed, overlays);
+        if (diagramMatch[1] === 'galaxy-3d') {
+          const extraRules = workspaceStore.readRules();
+          const blueprintReports = await authored.compareAllPlans(index.graph, index.state?.treeFiles || [], { extraRules });
+          decorated = enrichGalaxyWithFunctionalLayer(decorated, {
+            branchSpec: workspaceStore.readBranchSpec(),
+            blueprintReports,
+            watches: watchlistStore.list(),
+            driftOverlays: overlays,
+          });
+        }
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-        res.end(body);
+        res.end(JSON.stringify(decorated));
       } catch {
         res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
         res.end(JSON.stringify({ error: 'Diagram is not available yet' }));
@@ -832,7 +1288,7 @@ async function watchSource() {
   const reconcile = (rel, full = false, flowChanged = false) => {
     turnCoordinator.notifyFileChange(rel, { full, flowChanged });
   };
-  const ignored = new Set(['.git', '.archify-incremental', '.archify-live', 'node_modules', 'Library', 'Temp', 'Obj', 'Logs', 'Build', 'Builds', 'dist', 'coverage', 'vendor']);
+  const ignored = new Set(['.git', '.archify-incremental', '.archify-live', '.repospace', '.gradle', 'node_modules', 'Library', 'Temp', 'Obj', 'Logs', 'Build', 'Builds', 'dist', 'coverage', 'vendor']);
   const dataRelative = path.relative(sourceRoot, dataRoot).split(path.sep).join('/');
   if (dataRelative && dataRelative !== '..' && !dataRelative.startsWith('../') && !path.isAbsolute(dataRelative)) ignored.add(dataRelative.split('/')[0]);
   const toRelative = absolute => path.relative(sourceRoot, absolute).split(path.sep).join('/');
@@ -862,6 +1318,10 @@ async function watchSource() {
       }
       const changedPath = path.resolve(absolute, name);
       const rel = toRelative(changedPath);
+      if (rel === '.repospace' || rel.startsWith('.repospace/')) {
+        scheduleRepospaceSync();
+        return;
+      }
       if (rel.split('/').some(part => ignored.has(part))) return;
       // New directories need their own watcher. Deleted trees are detached.
       fs.promises.stat(changedPath).then(stat => stat.isDirectory()
@@ -880,6 +1340,49 @@ async function watchSource() {
       await registerTree(path.join(absolute, entry.name));
     }
   };
+  const repospaceWatchers = new Map();
+  let repospaceSyncTimer = null;
+  const watchRepospaceDirs = () => {
+    const dirs = [workspaceStore.root, path.join(workspaceStore.root, 'branches')];
+    for (const dir of dirs) {
+      if (repospaceWatchers.has(dir) || !fs.existsSync(dir)) continue;
+      try {
+        const w = fs.watch(dir, (_ev, filename) => {
+          const name = filename?.toString() || '';
+          if (name === '.local' || name.startsWith('.local')) return;
+          scheduleRepospaceSync();
+        });
+        w.on('error', () => {});
+        repospaceWatchers.set(dir, w);
+      } catch { /* ignore */ }
+    }
+  };
+  const scheduleRepospaceSync = () => {
+    watchRepospaceDirs();
+    if (repospaceSyncTimer) clearTimeout(repospaceSyncTimer);
+    repospaceSyncTimer = setTimeout(async () => {
+      repospaceSyncTimer = null;
+      watchRepospaceDirs();
+      await evaluateDrift();
+      const explanation = await refreshExplanation();
+      publishEvent('workspace', workspaceStore.summary());
+      if (explanation) publishEvent('explain', { oneLiner: explanation.oneLiner, summary: explanation.summary });
+    }, 120);
+    repospaceSyncTimer.unref?.();
+  };
+  watchRepospaceDirs();
+
+  let gitHeadWatcher = null;
+  const gitHeadFile = workspaceStore.currentBranch().headFile;
+  if (gitHeadFile && fs.existsSync(path.dirname(gitHeadFile))) {
+    try {
+      gitHeadWatcher = fs.watch(path.dirname(gitHeadFile), (_ev, filename) => {
+        if (!filename || filename.toString() === 'HEAD') scheduleRepospaceSync();
+      });
+      gitHeadWatcher.on('error', () => {});
+    } catch { /* ignore */ }
+  }
+
   await registerTree(sourceRoot);
   const flowWatcher = fs.watch(path.dirname(flowFile), (_event, filename) => {
     if (filename && filename.toString() !== path.basename(flowFile)) return;
@@ -889,9 +1392,11 @@ async function watchSource() {
   console.log(`Watching ${sourceRoot} in ${directoryWatchers.size} directories (syncMode=${turnCoordinator.syncMode})`);
   let lastMonitorFingerprint = '';
   const aiMonitorTimer = setInterval(() => {
-    if (clients.size === 0) return;
-    aiWindowsMonitor.collect().then(snapshot => {
-      if (aiWindowsMonitor.lastFingerprint !== lastMonitorFingerprint) {
+    const hasPending = (turnCoordinator.status().bufferedFileCount || 0) > 0;
+    if (clients.size === 0 && !hasPending) return;
+    aiWindowsMonitor.collect().then(async snapshot => {
+      await autoTurnDetector.processSessionSnapshot(snapshot).catch(() => {});
+      if (clients.size > 0 && aiWindowsMonitor.lastFingerprint !== lastMonitorFingerprint) {
         lastMonitorFingerprint = aiWindowsMonitor.lastFingerprint;
         publishEvent('session-activity', snapshot);
       }
@@ -901,7 +1406,11 @@ async function watchSource() {
 
   const close = () => {
     clearInterval(aiMonitorTimer);
+    if (repospaceSyncTimer) clearTimeout(repospaceSyncTimer);
+    for (const w of repospaceWatchers.values()) w.close();
+    if (gitHeadWatcher) gitHeadWatcher.close();
     turnCoordinator.close();
+    celesketchService.close();
     for (const watcher of directoryWatchers.values()) watcher.close();
     flowWatcher.close();
     if (frontendHandle) frontendHandle.close().catch(() => {});
@@ -912,6 +1421,9 @@ async function watchSource() {
   stopWatcher = close;
   process.on('SIGINT', close); process.on('SIGTERM', close);
   await index.initialize();
+  await evaluateDrift();
+  await refreshExplanation();
+  celesketchService.syncWorkspaceFromDisk('Initialized workspace from code index');
   console.log('Watch ready');
 }
 

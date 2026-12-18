@@ -963,6 +963,221 @@ export function buildGalaxyDiagram(atlasModel, options = {}) {
   };
 }
 
+function collectSystemLookup(clustersDef) {
+  const fileToSystem = new Map();
+  const walkGroups = (groups, galaxyId) => {
+    for (const group of groups || []) {
+      for (const sys of group.systems || []) {
+        if (sys?.star) fileToSystem.set(sys.star, { systemId: sys.id, galaxyId, groupId: group.id, sys });
+        for (const cf of sys?.companionFiles || []) {
+          if (cf && !fileToSystem.has(cf)) fileToSystem.set(cf, { systemId: sys.id, galaxyId, groupId: group.id, sys });
+        }
+      }
+      walkGroups(group.groups, galaxyId);
+    }
+  };
+  for (const gal of clustersDef || []) walkGroups(gal.groups, gal.id);
+  return fileToSystem;
+}
+
+function mergeDrift(a, b) {
+  if (a === 'red' || b === 'red') return 'red';
+  if (a === 'light_red' || b === 'light_red') return 'light_red';
+  return null;
+}
+
+/**
+ * Enrich a galaxy-3d diagram with a functional-code hybrid nebula layer
+ * sourced from branch spec .md, blueprint alignment bindings, user watches, and drift overlays.
+ */
+export function enrichGalaxyWithFunctionalLayer(diagram, {
+  branchSpec = null,
+  blueprintReports = [],
+  watches = [],
+  driftOverlays = null,
+} = {}) {
+  if (!diagram?.liveDataset) return diagram;
+  const decorated = structuredClone(diagram);
+  const byFile = driftOverlays?.byFile || {};
+  const byModule = driftOverlays?.byModule || {};
+
+  const driftForFile = file => {
+    if (!file) return null;
+    if (byFile[file]?.visualState) return byFile[file].visualState;
+    for (const [mod, info] of Object.entries(byModule)) {
+      if (file === mod || file.startsWith(mod + '/')) return info.visualState;
+    }
+    return null;
+  };
+
+  // Propagate driftState into nested groups and star systems
+  const decorateGroups = groups => {
+    let groupDrift = null;
+    for (const group of groups || []) {
+      let localDrift = null;
+      for (const sys of group.systems || []) {
+        let sysDrift = driftForFile(sys.star);
+        for (const cf of sys.companionFiles || []) sysDrift = mergeDrift(sysDrift, driftForFile(cf));
+        if (sysDrift) {
+          sys.driftState = sysDrift;
+          localDrift = mergeDrift(localDrift, sysDrift);
+        }
+      }
+      const childDrift = decorateGroups(group.groups);
+      localDrift = mergeDrift(localDrift, childDrift);
+      if (localDrift) group.driftState = localDrift;
+      groupDrift = mergeDrift(groupDrift, localDrift);
+    }
+    return groupDrift;
+  };
+  for (const gal of decorated.liveDataset.clustersDef || []) {
+    const galDrift = decorateGroups(gal.groups);
+    if (galDrift) gal.driftState = mergeDrift(gal.driftState || null, galDrift);
+  }
+
+  const fileToSystem = collectSystemLookup(decorated.liveDataset.clustersDef);
+  const featureNodes = [];
+  const hybridLinks = [];
+  const ghostSystems = [];
+
+  // 1. Blueprint items -> functional nodes + ghost systems for planned items
+  for (const report of blueprintReports || []) {
+    for (const item of report?.items || []) {
+      const featureId = `feat:bp:${report.blueprintId}:${item.id}`;
+      const matchedFiles = item.matchedFiles || [];
+      const targetSystemIds = [];
+      let nodeDrift = null;
+      for (const file of matchedFiles) {
+        const d = driftForFile(file);
+        nodeDrift = mergeDrift(nodeDrift, d);
+        const hit = fileToSystem.get(file);
+        if (hit) {
+          targetSystemIds.push(hit.systemId);
+          hybridLinks.push({
+            fromFeatureId: featureId,
+            toSystemId: hit.systemId,
+            file,
+            kind: 'implements',
+            ...(d ? { driftState: d } : {}),
+          });
+        }
+      }
+      if (item.status === 'planned') {
+        const ghostId = `ghost:${report.blueprintId}:${item.id}`;
+        ghostSystems.push({
+          id: ghostId,
+          featureId,
+          name: `${item.label}（规划）`,
+          blueprintId: report.blueprintId,
+          targetPaths: item.targetPaths || [],
+          isGhost: true,
+        });
+        hybridLinks.push({
+          fromFeatureId: featureId,
+          toSystemId: ghostId,
+          file: (item.targetPaths || [])[0] || null,
+          kind: 'planned-ghost',
+        });
+      }
+      featureNodes.push({
+        id: featureId,
+        label: item.label,
+        source: 'blueprint',
+        blueprintId: report.blueprintId,
+        status: item.status,
+        matchedFiles,
+        matchedModules: item.matchedModules || [],
+        targetSystemIds: [...new Set(targetSystemIds)],
+        ...(nodeDrift ? { driftState: nodeDrift } : {}),
+      });
+    }
+  }
+
+  // 2. Branch spec .md feature lines & focusPaths
+  if (branchSpec?.exists && (branchSpec.featureLines?.length || branchSpec.focusPaths?.length)) {
+    const matchedFiles = [];
+    const targetSystemIds = [];
+    let specDrift = null;
+    for (const [file, hit] of fileToSystem.entries()) {
+      const inFocus = (branchSpec.focusPaths || []).some(p => file === p || file.startsWith(p + '/'));
+      if (!inFocus) continue;
+      matchedFiles.push(file);
+      targetSystemIds.push(hit.systemId);
+      const d = driftForFile(file);
+      specDrift = mergeDrift(specDrift, d);
+      hybridLinks.push({
+        fromFeatureId: `feat:branch:${branchSpec.branchSlug}`,
+        toSystemId: hit.systemId,
+        file,
+        kind: 'branch-feature',
+        ...(d ? { driftState: d } : {}),
+      });
+    }
+    featureNodes.push({
+      id: `feat:branch:${branchSpec.branchSlug}`,
+      label: branchSpec.title || `分支功能线 · ${branchSpec.branch}`,
+      source: 'branch-spec',
+      branch: branchSpec.branch,
+      featureLines: branchSpec.featureLines || [],
+      focusPaths: branchSpec.focusPaths || [],
+      matchedFiles: matchedFiles.sort(),
+      targetSystemIds: [...new Set(targetSystemIds)],
+      ...(specDrift ? { driftState: specDrift } : {}),
+    });
+  }
+
+  // 3. User-subscribed watches
+  for (const watch of watches || []) {
+    const featureId = `feat:watch:${watch.id}`;
+    const matchedFiles = [];
+    const targetSystemIds = [];
+    let watchDrift = null;
+    for (const [file, hit] of fileToSystem.entries()) {
+      const hitPath = (watch.paths || []).some(p => file === p || file.startsWith(p + '/'));
+      if (!hitPath) continue;
+      matchedFiles.push(file);
+      targetSystemIds.push(hit.systemId);
+      const d = driftForFile(file);
+      watchDrift = mergeDrift(watchDrift, d);
+      hybridLinks.push({
+        fromFeatureId: featureId,
+        toSystemId: hit.systemId,
+        file,
+        kind: 'watches',
+        ...(d ? { driftState: d } : {}),
+      });
+    }
+    featureNodes.push({
+      id: featureId,
+      label: watch.title,
+      source: 'watch',
+      watchId: watch.id,
+      paths: watch.paths || [],
+      matchedFiles: matchedFiles.sort(),
+      targetSystemIds: [...new Set(targetSystemIds)],
+      ...(watchDrift ? { driftState: watchDrift } : {}),
+    });
+  }
+
+  decorated.liveDataset.functionalLayer = {
+    mode: 'functional-code-hybrid',
+    branch: branchSpec?.branch || driftOverlays?.branch || 'default',
+    featureNodes,
+    hybridLinks,
+    ghostSystems,
+  };
+  decorated.meta = {
+    ...decorated.meta,
+    title: '功能-代码混合星云 3D',
+    hybridFunctionalNodes: featureNodes.length,
+    hybridLinks: hybridLinks.length,
+    ghostCount: ghostSystems.length,
+    driftAlertCount: driftOverlays?.summary?.alert || 0,
+    driftDeferredCount: driftOverlays?.summary?.deferred || 0,
+  };
+  return decorated;
+}
+
 /**
  * Render self-contained offline HTML for galaxy-3d (inlines Three.js r128, CSS, live dataset + reference Nebula showcase dataset).
  */

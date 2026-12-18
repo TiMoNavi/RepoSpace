@@ -417,8 +417,35 @@ export class DiagramHistory {
     return references;
   }
 
+  #isProtected(item) {
+    return Boolean(item?.pinned || (Array.isArray(item?.frozenBySlots) && item.frozenBySlots.length > 0));
+  }
+
+  pinSlot(eventId, slotKey) {
+    if (!eventId || eventId === 'baseline' || !slotKey) return true;
+    const index = this.index();
+    const entry = index.events.find(item => item.id === eventId);
+    if (!entry) return false;
+    const slots = new Set(Array.isArray(entry.frozenBySlots) ? entry.frozenBySlots : []);
+    slots.add(String(slotKey));
+    entry.frozenBySlots = [...slots].sort();
+    atomicWrite(this.indexFile, stable(index));
+    return true;
+  }
+
+  unpinSlot(eventId, slotKey) {
+    if (!eventId || eventId === 'baseline' || !slotKey) return true;
+    const index = this.index();
+    const entry = index.events.find(item => item.id === eventId);
+    if (!entry || !Array.isArray(entry.frozenBySlots)) return false;
+    entry.frozenBySlots = entry.frozenBySlots.filter(s => s !== String(slotKey));
+    if (!entry.frozenBySlots.length) delete entry.frozenBySlots;
+    atomicWrite(this.indexFile, stable(index));
+    return true;
+  }
+
   #selectEvictionIndex(events) {
-    const unpinnedIdx = events.findIndex(item => !item.pinned);
+    const unpinnedIdx = events.findIndex(item => !this.#isProtected(item));
     return unpinnedIdx >= 0 ? unpinnedIdx : 0;
   }
 
@@ -441,9 +468,9 @@ export class DiagramHistory {
       try { return sum + fs.statSync(path.join(this.blobsRoot, name)).size; } catch { return sum; }
     }, 0);
     while (bytes > this.maxBlobBytes && index.events.length > 1) {
-      const unpinnedIdx = index.events.findIndex((item, idx) => !item.pinned && idx < index.events.length - 1);
+      const unpinnedIdx = index.events.findIndex((item, idx) => !this.#isProtected(item) && idx < index.events.length - 1);
       const evictIdx = unpinnedIdx >= 0 ? unpinnedIdx : 0;
-      if (index.events[evictIdx]?.pinned && unpinnedIdx < 0) break;
+      if (this.#isProtected(index.events[evictIdx]) && unpinnedIdx < 0) break;
       const [removed] = index.events.splice(evictIdx, 1);
       fs.rmSync(path.join(this.eventsRoot, removed.id + '.json'), { force: true });
       const remaining = this.#collectReferencedBlobs(index);

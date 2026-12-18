@@ -28,11 +28,13 @@ function rendererPath(type) {
 }
 
 export class AuthoredDiagrams {
-  constructor({ dataRoot, onChange = () => {}, history = null }) {
+  constructor({ dataRoot, onChange = () => {}, history = null, workspaceStore = null }) {
     this.root = path.resolve(dataRoot);
     this.registryFile = path.join(this.root, 'authored', 'registry.json');
+    this.fallbackProposalsFile = path.join(this.root, 'authored', 'proposals.json');
     this.onChange = onChange;
     this.history = history;
+    this.workspaceStore = workspaceStore;
     this.queue = Promise.resolve();
   }
 
@@ -137,7 +139,161 @@ export class AuthoredDiagrams {
 
   publish(id, diagram, visible = true, mode = 'snapshot', expectedDigest = undefined, options = {}) {
     const historyContext = { source: 'authored-diagram', ...(options?.historyContext || {}) };
-    return this.enqueue(() => this.save(id, diagram, visible, mode, null, expectedDigest, historyContext, options?.bindings ?? null));
+    return this.enqueue(() => this.save(
+      id,
+      diagram,
+      visible,
+      mode,
+      null,
+      expectedDigest,
+      historyContext,
+      options?.bindings ?? null,
+      {
+        requireApproval: options?.requireApproval !== false,
+        approvedByUser: Boolean(options?.approvedByUser),
+        reason: options?.reason || '',
+        summary: options?.summary || '',
+        proposedBy: options?.proposedBy || historyContext?.turn?.agent || 'AI',
+      },
+    ));
+  }
+
+  proposePlanUpdate(id, diagram, options = {}) {
+    return this.publish(id, diagram, options?.visible !== false, 'plan', options?.expectedDigest, {
+      ...options,
+      requireApproval: true,
+      approvedByUser: false,
+    });
+  }
+
+  #readProposalsStore() {
+    if (this.workspaceStore) return this.workspaceStore.readProposals();
+    try {
+      const value = JSON.parse(fs.readFileSync(this.fallbackProposalsFile, 'utf8'));
+      return Array.isArray(value.proposals) ? value : { version: 1, proposals: [] };
+    } catch (error) {
+      if (error.code === 'ENOENT' || error instanceof SyntaxError) return { version: 1, proposals: [] };
+      throw error;
+    }
+  }
+
+  #writeProposalsStore(store) {
+    if (this.workspaceStore) {
+      this.workspaceStore.writeProposals(store);
+      return;
+    }
+    atomicWrite(this.fallbackProposalsFile, stable({
+      version: 1,
+      updatedAt: new Date().toISOString(),
+      proposals: Array.isArray(store.proposals) ? store.proposals : [],
+    }));
+  }
+
+  #summarizePlanDiff(beforeDiagram, afterDiagram) {
+    const itemIds = d => {
+      const ids = [];
+      for (const key of ['components', 'nodes', 'participants', 'steps', 'types', 'states', 'entities']) {
+        if (Array.isArray(d?.[key])) {
+          for (const item of d[key]) ids.push(String(item?.id || item?.name || item?.label || ''));
+        }
+      }
+      return new Set(ids.filter(Boolean));
+    };
+    const connKeys = d => {
+      const keys = [];
+      for (const key of ['connections', 'edges', 'messages', 'flows', 'transitions']) {
+        if (Array.isArray(d?.[key])) {
+          for (const c of d[key]) if (c?.from && c?.to) keys.push(`${c.from} -> ${c.to}`);
+        }
+      }
+      return new Set(keys);
+    };
+    const oldItems = itemIds(beforeDiagram);
+    const newItems = itemIds(afterDiagram);
+    const oldConns = connKeys(beforeDiagram);
+    const newConns = connKeys(afterDiagram);
+    return {
+      itemsAdded: [...newItems].filter(x => !oldItems.has(x)),
+      itemsRemoved: [...oldItems].filter(x => !newItems.has(x)),
+      connectionsAdded: [...newConns].filter(x => !oldConns.has(x)),
+      connectionsRemoved: [...oldConns].filter(x => !newConns.has(x)),
+    };
+  }
+
+  async listPlanProposals({ status = null } = {}) {
+    const store = this.#readProposalsStore();
+    const list = status ? store.proposals.filter(p => p.status === status) : store.proposals;
+    return list.slice().reverse();
+  }
+
+  async pendingPlanProposalCount() {
+    const store = this.#readProposalsStore();
+    return store.proposals.filter(p => p.status === 'pending_approval').length;
+  }
+
+  approvePlanProposal(proposalId, { note = '' } = {}) {
+    return this.enqueue(async () => {
+      const store = this.#readProposalsStore();
+      const proposal = store.proposals.find(p => p.proposalId === proposalId);
+      if (!proposal) throw new Error('Plan proposal not found');
+      if (proposal.status !== 'pending_approval') throw new Error('Plan proposal is already ' + proposal.status);
+      const registry = await this.registry();
+      const current = registry.diagrams.find(item => item.id === proposal.planId);
+      if (!current) throw new Error('Target plan diagram no longer exists');
+      if (proposal.baseDigest && current.digest !== proposal.baseDigest) {
+        throw new Error('Plan diagram changed since proposal was created. Create a new proposal from the latest digest.');
+      }
+      const saved = await this.save(
+        proposal.planId,
+        proposal.proposedDiagram,
+        proposal.visible !== false,
+        'plan',
+        null,
+        current.digest,
+        { source: 'plan-proposal-approved', pinned: true },
+        proposal.proposedBindings ?? null,
+        { approvedByUser: true, requireApproval: false },
+      );
+      proposal.status = 'approved';
+      proposal.decidedAt = new Date().toISOString();
+      proposal.decisionNote = String(note || '').trim() || null;
+      proposal.resultDigest = saved.diagram?.digest || null;
+      this.#writeProposalsStore(store);
+      this.onChange({ action: 'plan-proposal-approved', proposal, diagram: saved.diagram });
+      return { proposal, ...saved };
+    });
+  }
+
+  rejectPlanProposal(proposalId, { reason = '' } = {}) {
+    return this.enqueue(async () => {
+      const store = this.#readProposalsStore();
+      const proposal = store.proposals.find(p => p.proposalId === proposalId);
+      if (!proposal) throw new Error('Plan proposal not found');
+      if (proposal.status !== 'pending_approval') throw new Error('Plan proposal is already ' + proposal.status);
+      proposal.status = 'rejected';
+      proposal.decidedAt = new Date().toISOString();
+      proposal.decisionNote = String(reason || '').trim() || '用户拒绝更新理想架构';
+      this.#writeProposalsStore(store);
+      this.onChange({ action: 'plan-proposal-rejected', proposal });
+      return { proposal };
+    });
+  }
+
+  delete(id) {
+    return this.enqueue(async () => {
+      if (!slugPattern.test(id)) throw new Error('Invalid diagram id');
+      const registry = await this.registry();
+      const existing = registry.diagrams.find(item => item.id === id);
+      if (!existing) throw new Error('Authored diagram not found');
+      registry.diagrams = registry.diagrams.filter(item => item.id !== id);
+      atomicWrite(this.registryFile, stable(registry));
+      fs.rmSync(this.jsonPath(id), { force: true });
+      fs.rmSync(this.htmlPath(id), { force: true });
+      fs.rmSync(this.flowPath(id), { force: true });
+      fs.rmSync(this.blueprintPath(id), { force: true });
+      this.onChange({ action: 'deleted', id, diagram: existing });
+      return { deleted: true, id, diagram: existing };
+    });
   }
 
   publishTracked(id, flow, graph, visible = true, expectedDigest = undefined, options = {}) {
@@ -161,7 +317,7 @@ export class AuthoredDiagrams {
     return { diagram, scope };
   }
 
-  async save(id, diagram, visible = true, mode = 'snapshot', tracking = null, expectedDigest = undefined, historyContext = {}, explicitBindings = null) {
+  async save(id, diagram, visible = true, mode = 'snapshot', tracking = null, expectedDigest = undefined, historyContext = {}, explicitBindings = null, approvalOptions = {}) {
     if (!slugPattern.test(id)) throw new Error('Diagram id must be a lowercase slug with letters, numbers, and hyphens');
     if (!diagram || !AUTHORED_TYPES.has(diagram.diagram_type)) throw new Error('Unsupported Archify diagram type');
     if (!diagram.meta || typeof diagram.meta.title !== 'string' || !diagram.meta.title.trim()) throw new Error('Diagram meta.title is required');
@@ -206,6 +362,41 @@ export class AuthoredDiagrams {
     try { previousDiagram = JSON.parse(await fs.promises.readFile(this.jsonPath(id), 'utf8')); }
     catch (error) { if (error.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error; }
 
+    // Updating an existing ideal plan requires explicit local user approval unless already approved.
+    if (old && old.mode === 'plan' && mode === 'plan' && approvalOptions.requireApproval !== false && !approvalOptions.approvedByUser) {
+      const store = this.#readProposalsStore();
+      const proposal = {
+        proposalId: 'prop-' + randomUUID().slice(0, 8),
+        planId: id,
+        title: finalDiagram.meta.title,
+        branch: this.workspaceStore ? this.workspaceStore.currentBranch().branch : 'default',
+        status: 'pending_approval',
+        baseDigest: old.digest,
+        proposedDigest: contentDigest,
+        visible: Boolean(visible),
+        reason: String(approvalOptions.reason || '').trim() || 'AI 提议更新理想架构蓝图',
+        summary: String(approvalOptions.summary || '').trim() || null,
+        proposedBy: approvalOptions.proposedBy || 'AI',
+        diff: this.#summarizePlanDiff(previousDiagram, finalDiagram),
+        proposedDiagram: finalDiagram,
+        proposedBindings: bindings,
+        createdAt: new Date().toISOString(),
+        decidedAt: null,
+        decisionNote: null,
+      };
+      store.proposals = [...store.proposals.filter(p => !(p.planId === id && p.status === 'pending_approval')), proposal].slice(-50);
+      this.#writeProposalsStore(store);
+      this.onChange({ action: 'plan-proposal-created', proposal });
+      return {
+        pendingApproval: true,
+        proposal,
+        diagram: old,
+        url: '/view/custom/' + id + '.html',
+        message: '已有理想架构不能直接覆盖，已创建更新提案等待用户在本地确认。',
+      };
+    }
+
+    fs.mkdirSync(this.root, { recursive: true });
     const stage = fs.mkdtempSync(path.join(this.root, '.stage-custom-'));
     try {
       const input = path.join(stage, id + '.' + finalDiagram.diagram_type + '.json');
@@ -231,6 +422,7 @@ export class AuthoredDiagrams {
           ? (old?.review?.status === 'pending' ? '代码追踪 · 待语义复核' : '代码追踪')
           : mode === 'plan' ? '规划 · 尚未实现' : '固定图表',
         digest: contentDigest,
+        ...(mode === 'plan' ? { version: (old?.version || 0) + 1 } : {}),
         ...(tracking ? { scope: [...tracking.scope].sort(), flowDigest } : {}),
         ...(mode === 'tracked' && old?.review ? { review: old.review } : {}),
         ...(bindings ? { blueprintFile: id + '.blueprint.json', bindings } : {}),
@@ -243,6 +435,11 @@ export class AuthoredDiagrams {
       else fs.rmSync(this.flowPath(id), { force: true });
       if (bindings) atomicWrite(this.blueprintPath(id), stable({ id, updatedAt: entry.updatedAt, bindings }));
       else fs.rmSync(this.blueprintPath(id), { force: true });
+      if (mode === 'plan' && this.workspaceStore) {
+        const mirrored = this.workspaceStore.mirrorPlan(id, finalDiagram, bindings, { version: entry.version, updatedAt: entry.updatedAt });
+        entry.workspacePlanFile = mirrored.planFile;
+        entry.branch = mirrored.branch;
+      }
       atomicWrite(this.registryFile, stable(registry));
       if (this.history) {
         try {
@@ -359,7 +556,7 @@ export class AuthoredDiagrams {
     return plans;
   }
 
-  comparePlan(id, graph, treeFiles = []) {
+  comparePlan(id, graph, treeFiles = [], options = {}) {
     return this.enqueue(async () => {
       if (!slugPattern.test(id)) throw new Error('Invalid diagram id');
       const registry = await this.registry();
@@ -368,11 +565,11 @@ export class AuthoredDiagrams {
       if (entry.mode !== 'plan') throw new Error('Diagram is not a plan blueprint');
       const diagram = JSON.parse(await fs.promises.readFile(this.jsonPath(id), 'utf8'));
       const bindings = entry.bindings || await this.readBlueprintBindings(id);
-      return compareBlueprintWithCode(bindings ? { ...entry, bindings } : entry, diagram, graph, treeFiles);
+      return compareBlueprintWithCode(bindings ? { ...entry, bindings } : entry, diagram, graph, treeFiles, options);
     });
   }
 
-  compareAllPlans(graph, treeFiles = []) {
+  compareAllPlans(graph, treeFiles = [], options = {}) {
     return this.enqueue(async () => {
       const registry = await this.registry();
       const plans = registry.diagrams.filter(item =>
@@ -382,7 +579,7 @@ export class AuthoredDiagrams {
       for (const entry of plans) {
         const diagram = JSON.parse(await fs.promises.readFile(this.jsonPath(entry.id), 'utf8'));
         const bindings = entry.bindings || await this.readBlueprintBindings(entry.id);
-        reports.push(compareBlueprintWithCode(bindings ? { ...entry, bindings } : entry, diagram, graph, treeFiles));
+        reports.push(compareBlueprintWithCode(bindings ? { ...entry, bindings } : entry, diagram, graph, treeFiles, options));
       }
       return reports;
     });

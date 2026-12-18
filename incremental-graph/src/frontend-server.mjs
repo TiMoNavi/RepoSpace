@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { resolveCelesketchDistDir } from './lib/celesketch-3d.mjs';
+import { serveCelesketchStaticAsset } from './lib/celesketch-service.mjs';
 
 const SRC_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)));
 const WEB_ROOT = path.resolve(SRC_ROOT, '..', 'frontends', 'web');
@@ -111,6 +113,10 @@ export async function startFrontendServer({
       return;
     }
 
+    if (await serveCelesketchStaticAsset(url.pathname, req, res, resolveCelesketchDistDir())) {
+      return;
+    }
+
     if (url.pathname.startsWith('/media/')) {
       const rel = url.pathname.slice('/media/'.length);
       if (!rel || rel.includes('..') || rel.includes('\\')) {
@@ -159,6 +165,25 @@ export async function startFrontendServer({
       } catch (error) {
         res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
         res.end('Frontend view load failed: ' + error.message);
+      }
+      return;
+    }
+
+    if (url.pathname === '/view/celesketch-3d.html') {
+      try {
+        const upstream = await fetch(`${effectiveApiBase}/view/celesketch-3d.html`);
+        if (!upstream.ok) {
+          res.writeHead(upstream.status, { 'Content-Type': 'text/plain; charset=utf-8' });
+          res.end(await upstream.text());
+          return;
+        }
+        const raw = await upstream.text();
+        const body = injectApiMeta(raw, effectiveApiBase);
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(req.method === 'HEAD' ? undefined : body);
+      } catch (error) {
+        res.writeHead(502, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end('Frontend Celesketch proxy failed: ' + error.message);
       }
       return;
     }
