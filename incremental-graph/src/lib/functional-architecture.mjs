@@ -199,6 +199,9 @@ function childName(kind, key) {
   return `${FA_ROOT_NAME}.${kind}-${sha(kind + ':' + key)}`;
 }
 
+// The drill-down page of one module (its files), for links from other views.
+export const moduleChildName = moduleId => childName('m', moduleId) + '.html';
+
 function diagramMeta({ title, subtitle, output, parentHref = null }) {
   const meta = {
     title,
