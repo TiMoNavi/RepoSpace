@@ -172,8 +172,13 @@ test('DriftEngine enforces grace -> red alert -> light_red defer -> resolved acr
   assert.equal(step1.overlays.summary.alert, 0);
   assert.equal(step1.overlays.activeAlerts.length, 0);
 
-  // Turn 2: graceTurns=2 exceeded -> transitions to alert (red)
-  const step2 = engine.evaluate({ reports: [report], graph, turn: { turnId: 'turn-2' }, now: new Date(t0.getTime() + 5000) });
+  // Turn 2: the drift was left alone for only one turn so far -> still in the buffer
+  const step1b = engine.evaluate({ reports: [report], graph, turn: { turnId: 'turn-2' }, now: new Date(t0.getTime() + 3000) });
+  assert.equal(step1b.overlays.summary.grace, 2);
+  assert.equal(step1b.overlays.summary.alert, 0);
+
+  // Turn 3: left alone for graceTurns=2 turns (no affected file touched) -> transitions to alert (red)
+  const step2 = engine.evaluate({ reports: [report], graph, turn: { turnId: 'turn-3' }, now: new Date(t0.getTime() + 5000) });
   assert.equal(step2.overlays.summary.alert, 2);
   assert.equal(step2.overlays.activeAlerts.length, 2);
   assert.equal(step2.overlays.byModule['src/a'].visualState, 'red');
@@ -204,7 +209,7 @@ test('DriftEngine enforces grace -> red alert -> light_red defer -> resolved acr
   files['src/a/index.ts'] = parseSourceFile('src/a/index.ts', `import { runB } from '../b/index.ts';\nexport function runA() { return runB(); }\n`);
   graph.apply(files, ['src/a/index.ts']);
   const fixedReport = compareBlueprintWithCode({ id: 'abc-plan', title: 'A-B-C 理想架构' }, plan, graph, Object.keys(files));
-  const step3 = engine.evaluate({ reports: [fixedReport], graph, turn: { turnId: 'turn-3' }, now: new Date(t0.getTime() + 10000) });
+  const step3 = engine.evaluate({ reports: [fixedReport], graph, turn: { turnId: 'turn-4' }, now: new Date(t0.getTime() + 10000) });
   assert.equal(step3.overlays.summary.alert, 0);
   assert.equal(step3.overlays.summary.deferred, 0);
   assert.equal(step3.overlays.summary.resolved, 2);

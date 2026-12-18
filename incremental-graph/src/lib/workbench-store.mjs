@@ -17,6 +17,17 @@ function normalizePose(pose) {
   };
 }
 
+// Slot diagram ids use the catalog form ("custom:<id>"); history stores authored diagrams as "custom-<id>".
+export function historyIdForDiagram(diagramId) {
+  const id = String(diagramId || '');
+  return id.startsWith('custom:') ? 'custom-' + id.slice('custom:'.length) : id;
+}
+
+function frozenUrlFor(slot) {
+  if (slot?.mode !== 'frozen' || !slot.frozenEventId || !slot.diagramId) return null;
+  return `/history/view/${encodeURIComponent(slot.frozenEventId)}/${encodeURIComponent(historyIdForDiagram(slot.diagramId))}/after`;
+}
+
 function normalizeClientId(clientId) {
   const clean = String(clientId || 'default').trim().toLowerCase().replace(/[^a-z0-9._-]+/g, '-').slice(0, 48);
   return clean || 'default';
@@ -64,7 +75,7 @@ export class WorkbenchStore {
     return {
       clientId: cid,
       updatedAt: client.updatedAt || null,
-      slots: client.slots || [],
+      slots: (client.slots || []).map(slot => ({ ...slot, frozenUrl: frozenUrlFor(slot) })),
       dock,
     };
   }
@@ -80,15 +91,21 @@ export class WorkbenchStore {
       : ('slot-' + randomUUID().slice(0, 8));
     const now = new Date().toISOString();
     const existing = client.slots.find(s => s.slotId === id);
+    // Re-pointing a frozen slot at another diagram would leave it showing the old diagram's snapshot.
+    const changedDiagram = Boolean(existing && existing.diagramId !== cleanDiagramId);
+    if (changedDiagram && existing.frozenEventId && this.diagramHistory?.unpinSlot) {
+      this.diagramHistory.unpinSlot(existing.frozenEventId, `${cid}:${id}`);
+    }
+    const keepFrozen = Boolean(existing && !changedDiagram);
     const slot = {
       slotId: id,
       diagramId: cleanDiagramId,
       title: String(title || existing?.title || cleanDiagramId).trim(),
       pose: normalizePose(pose || existing?.pose),
-      mode: existing?.mode || 'live',
-      frozenEventId: existing?.frozenEventId || null,
-      frozenCursor: existing?.frozenCursor ?? null,
-      frozenAt: existing?.frozenAt || null,
+      mode: keepFrozen ? (existing.mode || 'live') : 'live',
+      frozenEventId: keepFrozen ? (existing.frozenEventId || null) : null,
+      frozenCursor: keepFrozen ? (existing.frozenCursor ?? null) : null,
+      frozenAt: keepFrozen ? (existing.frozenAt || null) : null,
       createdAt: existing?.createdAt || now,
       updatedAt: now,
     };
@@ -140,13 +157,17 @@ export class WorkbenchStore {
 
     let targetEvent = null;
     if (this.diagramHistory) {
+      const historyDiagramId = historyIdForDiagram(slot.diagramId);
       if (eventId) {
         targetEvent = this.diagramHistory.read(eventId);
         if (!targetEvent) throw new Error('History event not found: ' + eventId);
+        if (!targetEvent.diagrams?.some(item => item.id === historyDiagramId && item.afterDigest)) {
+          throw new Error(`History event ${eventId} has no snapshot of ${slot.diagramId}`);
+        }
       } else {
-        const latest = this.diagramHistory.list(1)[0] || this.diagramHistory.readBaseline();
-        if (!latest) throw new Error('No history snapshot available to freeze');
-        targetEvent = latest;
+        // The newest event of ANY diagram is not necessarily one that holds this slot's diagram.
+        targetEvent = this.diagramHistory.latestEventWithDiagram(historyDiagramId);
+        if (!targetEvent) throw new Error('No history snapshot available to freeze for ' + slot.diagramId);
       }
       if (slot.frozenEventId && slot.frozenEventId !== targetEvent.id && this.diagramHistory.unpinSlot) {
         this.diagramHistory.unpinSlot(slot.frozenEventId, `${cid}:${slotId}`);

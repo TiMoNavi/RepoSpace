@@ -91,7 +91,7 @@ async function refreshExplanation() {
     return latestExplanation;
   }
 }
-async function evaluateDrift({ turn = null } = {}) {
+async function evaluateDrift({ turn = null, touchedFiles = [] } = {}) {
   try {
     const extraRules = workspaceStore.readRules();
     const reports = await authored.compareAllPlans(index.graph, index.state?.treeFiles || [], { extraRules });
@@ -100,6 +100,7 @@ async function evaluateDrift({ turn = null } = {}) {
       graph: index.graph,
       treeFiles: index.state?.treeFiles || [],
       turn,
+      touchedFiles,
     });
   } catch (error) {
     console.error(`Drift evaluation failed: ${error.stack || error}`);
@@ -192,7 +193,7 @@ const index = new IncrementalIndex({
       const details = Array.isArray(error?.errors) ? ' [' + error.errors.map(e => e.message).join('; ') + ']' : '';
       console.error(`Tracked diagram refresh failed: ${error.stack || error}${details}`);
     }
-    await evaluateDrift({ turn: result.turn || null });
+    await evaluateDrift({ turn: result.turn || null, touchedFiles: [...(result.changed || []), ...(result.relinked || [])] });
     watchlistStore.evaluateImpact({
       changedFiles: [...(result.changed || []), ...(result.relinked || [])],
       graph: index.graph,
@@ -1709,8 +1710,15 @@ async function watchSource() {
   }, 5000);
   aiMonitorTimer.unref?.();
 
+  // The buffer period is quiet time: drift must be able to turn red while nobody is editing.
+  const driftTickTimer = setInterval(() => {
+    try { driftEngine.tick(); } catch (error) { console.error(`Drift tick failed: ${error.stack || error}`); }
+  }, Math.max(1000, Number(process.env.ARCHIFY_DRIFT_TICK_MS) || 30_000));
+  driftTickTimer.unref?.();
+
   const close = () => {
     clearInterval(aiMonitorTimer);
+    clearInterval(driftTickTimer);
     if (repospaceSyncTimer) clearTimeout(repospaceSyncTimer);
     for (const w of repospaceWatchers.values()) w.close();
     if (gitHeadWatcher) gitHeadWatcher.close();

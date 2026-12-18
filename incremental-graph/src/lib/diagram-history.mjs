@@ -515,6 +515,20 @@ export class DiagramHistory {
     };
   }
 
+  // History only records the diagrams that changed in a given event, so "the newest event"
+  // usually does not contain a particular diagram. This finds the newest one that does,
+  // falling back to the baseline, so a frozen slot always points at that diagram's own version.
+  latestEventWithDiagram(diagramId) {
+    const events = this.index().events.slice().sort((a, b) => (b.cursor || 0) - (a.cursor || 0));
+    for (const entry of events) {
+      const event = this.read(entry.id);
+      if (event?.diagrams?.some(item => item.id === diagramId && item.afterDigest)) return event;
+    }
+    const baseline = this.readBaseline();
+    if (baseline?.diagrams?.some(item => item.id === diagramId && item.afterDigest)) return baseline;
+    return null;
+  }
+
   snapshot(id, diagramId, side) {
     if (!['before', 'after'].includes(side)) return null;
     if (id === 'baseline') {

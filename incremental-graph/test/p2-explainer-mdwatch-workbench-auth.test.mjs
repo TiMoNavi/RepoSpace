@@ -84,7 +84,7 @@ test('WorkbenchStore places, moves, freezes slots with DiagramHistory eviction p
     diagrams: [{ id: 'file-tree', title: 'Tree', type: 'tree', before: { nodes: [{ id: '1' }] }, after: { nodes: [{ id: '1' }, { id: '2' }] } }],
   });
 
-  const slot = wb.placeSlot('pico', { slotId: 'desk-left', diagramId: 'dependency-3d', pose: { x: -0.6, y: 1.1, z: -0.8, scale: 1.2 } });
+  const slot = wb.placeSlot('pico', { slotId: 'desk-left', diagramId: 'file-tree', pose: { x: -0.6, y: 1.1, z: -0.8, scale: 1.2 } });
   assert.equal(slot.mode, 'live');
 
   const frozen = wb.freezeSlot('pico', 'desk-left', { eventId: e1.id });
