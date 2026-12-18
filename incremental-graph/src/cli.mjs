@@ -841,7 +841,8 @@ function startServer(onShutdown = () => {}) {
           fs.mkdirSync(cacheDir, { recursive: true });
           const jsonFile = path.join(cacheDir, name + '.json');
           fs.writeFileSync(jsonFile, JSON.stringify(child.diagram, null, 2) + '\n');
-          const tmpHtml = htmlFile + '.tmp-' + process.pid + '-' + Math.random().toString(36).slice(2, 8);
+          // Archify's CLI requires the output path to end with .html, so stage under a hidden .html name.
+          const tmpHtml = path.join(cacheDir, `.tmp-${name}-${process.pid}-${Math.random().toString(36).slice(2, 8)}.html`);
           let repoRoot = null;
           if (child.diagram?.meta?.repository) {
             try { repoRoot = resolveGitEvidence(index.root, { linkMode: index.evidenceLinkMode })?.topLevel || null; } catch { repoRoot = null; }

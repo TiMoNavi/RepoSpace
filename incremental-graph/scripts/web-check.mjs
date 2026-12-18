@@ -82,51 +82,86 @@ try {
   });
   report.steps.push({ step: 'functional-top', ...topInfo });
 
-  // Click the first explained component and confirm the passport shows prose + sources.
+  // Click the first explained component: passport → 解释 button → prose; then the evidence list.
   const firstDomain = top.components.find(component => component.explanation && component.drilldowns?.length);
-  if (firstDomain) {
-    await topFrame.locator(`[data-node-id="${firstDomain.id}"]`).first().click();
-    await sleep(400);
-    await page.screenshot({ path: path.join(OUT, '02-passport.png') });
-    const frameText = await topFrame.locator('body').innerText();
-    report.steps.push({
-      step: 'passport',
-      node: firstDomain.id,
-      label: topFrame ? await topFrame.evaluate(id => document.querySelector(`[data-node-id="${id}"]`)?.textContent?.slice(0, 80) || '', firstDomain.id) : '',
-      explanationVisible: frameText.includes(String(firstDomain.explanation).slice(0, 16)),
-      sourcePathVisible: (firstDomain.sources || []).slice(0, 1).some(source => frameText.includes(source.path)),
-    });
-  }
+  const domainId = firstDomain?.id || (await topFrame.locator('[data-node-id]').first().getAttribute('data-node-id'));
+  // Single-target drilldown nodes are wrapped in <a data-archify-drilldown>: a plain click navigates.
+  // Alt+click focuses the node only (opens the Semantic Passport) -- same as the Archify viewer hint.
+  await topFrame.locator(`[data-node-id="${domainId}"]`).first().click({ modifiers: ['Alt'] });
+  await sleep(500);
+  const explainButton = topFrame.locator('#btn-focus-explain');
+  const explainVisible = await explainButton.isVisible().catch(() => false);
+  if (explainVisible) await explainButton.click();
+  await sleep(400);
+  await page.screenshot({ path: path.join(OUT, '02-passport-explanation.png') });
+  const readExplanation = async () => topFrame.evaluate(() => (document.querySelector('#focus-explanation-body')?.innerText || '').replace(/\s+/g, ' ').trim());
+  const explanationText = await readExplanation();
+  // The explanation face overlays the passport; close it (back link) to read the source evidence
+  // list and to click drilldown links again.
+  const explanationBack = topFrame.locator('#focus-explanation-back');
+  if (await explanationBack.isVisible().catch(() => false)) { await explanationBack.click(); await sleep(350); }
+  const passport = await topFrame.evaluate(() => {
+    const sources = [...document.querySelectorAll('.semantic-passport-source')].map(item => ({
+      text: item.textContent.replace(/\s+/g, ' ').trim(),
+      href: item.getAttribute('href') || '',
+    }));
+    const evidenceBox = document.querySelector('.semantic-passport-source')?.closest('section, div');
+    const repository = (document.querySelector('[data-source-evidence-repository], #focus-evidence-repository, .focus-evidence-repository')?.textContent || evidenceBox?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 160);
+    return { sources, repository, evidenceVisible: sources.length > 0 };
+  });
+  const expectedHead = String(firstDomain?.explanation || '').slice(0, 10);
+  report.steps.push({
+    step: 'passport',
+    node: domainId,
+    explainButtonVisible: explainVisible,
+    explanationShown: Boolean(explanationText) && explanationText.includes(expectedHead.slice(0, 6)),
+    explanationSample: explanationText.slice(0, 90),
+    sourcesShown: passport.sources.map(item => item.text),
+    sourceLinks: passport.sources.map(item => item.href).filter(Boolean),
+    evidenceVisible: passport.evidenceVisible,
+  });
 
-  // ---- Recursive drilldown: domain → module → file → functions ----
+  // ---- Recursive drilldown through the passport links: domain → module → file → functions ----
   const chain = [];
   let currentFrame = topFrame;
+  const stageNames = ['modules', 'files', 'functions'];
   for (let depth = 0; depth < 3; depth += 1) {
-    const href = await currentFrame.locator('svg a[href$=".html"]').first().getAttribute('href').catch(() => null);
-    if (!href) break;
-    await currentFrame.locator('svg a[href$=".html"]').first().click();
-    await sleep(800);
-    const nextPattern = new RegExp('/view/' + href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\.html$/, '') + '\\.html');
+    if (depth > 0) {
+      // Open the passport of a component that has a drilldown link.
+      const link = currentFrame.locator('[data-node-id][data-node-drilldowns]').first();
+      if (await link.count() === 0) break;
+      await link.click({ modifiers: ['Alt'] });
+      await sleep(350);
+    }
+    const passportLink = currentFrame.locator('.semantic-passport-drilldown').first();
+    if (await passportLink.count() === 0) break;
+    const beforeUrl = currentFrame.url();
+    await passportLink.click();
     let nextFrame = null;
     for (let i = 0; i < 80 && !nextFrame; i += 1) {
-      nextFrame = page.frames().find(item => nextPattern.test(item.url()));
-      if (!nextFrame) await sleep(250);
+      await sleep(250);
+      nextFrame = page.frames().find(item => item.url() !== beforeUrl && /\/view\/functional-architecture\.[a-z]-[0-9a-f]+\.html/.test(item.url())) || null;
     }
     if (!nextFrame) break;
     currentFrame = nextFrame;
+    await currentFrame.locator('[data-node-id]').first().waitFor({ state: 'attached', timeout: 15000 }).catch(() => {});
+    await sleep(600);
     const info = await currentFrame.evaluate(() => {
       const nodeIds = [...document.querySelectorAll('[data-node-id]')].map(node => node.getAttribute('data-node-id'));
+      const explanations = nodeIds.map(id => window.Archify?.explanations?.node?.(id)).filter(Boolean);
       return {
         url: location.pathname,
         title: document.title,
         nodes: nodeIds.length,
+        nodesWithExplanation: explanations.length,
         nodesWithSources: nodeIds.filter(id => (window.Archify?.sourceEvidence?.node?.(id) || []).length > 0).length,
+        drillableNodes: document.querySelectorAll('[data-node-id][data-node-drilldowns]').length,
         hasParentBack: Boolean(document.querySelector('svg[data-parent-href]')),
-        labels: nodeIds.slice(0, 4).map(id => document.querySelector(`[data-node-id="${id}"]`)?.textContent?.slice(0, 40) || ''),
+        labels: nodeIds.slice(0, 5).map(id => document.querySelector(`[data-node-id="${id}"]`)?.textContent?.replace(/\s+/g, ' ').trim().slice(0, 42) || ''),
       };
     });
-    chain.push(info);
-    await page.screenshot({ path: path.join(OUT, `0${3 + depth}-drilldown-${['domain', 'module', 'file'][depth]}.png`) });
+    chain.push({ level: stageNames[depth], ...info });
+    await page.screenshot({ path: path.join(OUT, `0${3 + depth}-drilldown-${stageNames[depth]}.png`) });
   }
   report.drilldown = chain;
 
