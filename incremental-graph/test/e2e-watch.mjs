@@ -181,13 +181,17 @@ try {
   assert.equal(historyPage.status, 200);
   const historyPageHtml = await historyPage.text();
   assert.match(historyPageHtml, /打开变化前的交互图/);
-  assert.match(historyPageHtml, /EventSource\("\/events\?since=/, 'the replay page subscribes to the live history stream');
+  const webClientJs = await fetch(`http://127.0.0.1:${port}/connection/archify-client.js`).then(response => response.text());
+  assert.match(webClientJs, /streamUrl = apiUrl\('\/events\?since=' \+/, 'the shared connection layer builds the persistent history stream URL');
+  assert.match(historyPageHtml, /connection\/archify-client\.js/, 'the replay page loads the shared connection layer');
+  assert.match(historyPageHtml, /connectEvents\(/, 'the replay page subscribes to the live history stream');
   assert.doesNotMatch(historyPageHtml, /api\/replay-report/, 'the live replay page does not depend on simulation output');
   const historyPageScript = historyPageHtml.split('<script>')[1]?.split('</script>')[0];
   assert.ok(historyPageScript);
   new vm.Script(historyPageScript);
   const dashboardHtml = await fetch(`http://127.0.0.1:${port}/`).then(response => response.text());
-  assert.match(dashboardHtml, /EventSource\("\/events\?since=/, 'the live dashboard timeline subscribes to the same persistent history stream');
+  assert.match(dashboardHtml, /connection\/archify-client\.js/, 'the dashboard loads the shared connection layer');
+  assert.match(dashboardHtml, /connectEvents\(/, 'the live dashboard timeline subscribes to the same persistent history stream');
   assert.doesNotMatch(dashboardHtml, /api\/replay-report/);
   new vm.Script(dashboardHtml.split('<script>')[1]?.split('</script>')[0]);
 

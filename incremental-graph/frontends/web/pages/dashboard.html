@@ -22,6 +22,7 @@ h1{font-size:18px;margin:0}
 .api-badge{background:#13253e;color:#9cc5ff;border:1px solid #2e4b73}
 .turn-pill{background:#2a200f;color:#ffd48a;border:1px solid #6b4e1e}
 .turn-pill.idle{background:#112622;color:#8be9c1;border-color:#245746}
+.ai-badge{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 10px;font-size:12px;white-space:nowrap;background:#13253e;color:#9cc5ff;border:1px solid #2e4b73}.ai-badge.ai-ready{background:#112622;color:#8be9c1;border-color:#245746}.ai-badge.ai-warn{background:#2b151a;color:#ffb0b0;border-color:#632e35}.ai-badge.ai-off{background:#1b2233;color:#a9b8cf;border-color:#344763}
 #sync-mode{background:#152239;color:#dbe8fa;border:1px solid #344763;border-radius:8px;padding:6px 9px;font-size:12px}
 #blueprint-drawer{margin:10px 18px 0;padding:14px 16px;background:#0d1828;border:1px solid #355078;border-radius:12px}
 .drawer-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px}
@@ -50,6 +51,7 @@ main{padding:12px 14px;height:calc(100vh - 232px);min-height:270px}iframe{width:
     <h1>Archify 增量代码图</h1>
     <span id="api-badge" class="api-badge" hidden></span>
     <span id="turn-pill" class="turn-pill" hidden></span>
+    <span id="ai-badge" class="ai-badge" hidden></span>
   </div>
   <div class="toplinks">
     <span class="status" id="status">索引已启动</span>
@@ -100,6 +102,7 @@ const live = document.querySelector('#live');
 const timelineTitle = document.querySelector('#timeline-title');
 const apiBadge = document.querySelector('#api-badge');
 const turnPill = document.querySelector('#turn-pill');
+const aiBadge = document.querySelector('#ai-badge');
 const syncBox = document.querySelector('#sync-box');
 const syncModeSelect = document.querySelector('#sync-mode');
 const syncFlushBtn = document.querySelector('#sync-flush');
@@ -316,6 +319,35 @@ function applyTurnStatus(turnState) {
   }
 }
 
+async function refreshAiBadge() {
+  if (!aiBadge) return;
+  try {
+    const res = await fetch(apiUrl('/api/understanding'), { cache: 'no-store' });
+    if (!res.ok) { aiBadge.hidden = true; return; }
+    const info = await res.json();
+    aiBadge.hidden = false;
+    aiBadge.classList.remove('ai-ready', 'ai-warn', 'ai-off');
+    if (!info.enabled) {
+      aiBadge.classList.add('ai-off');
+      aiBadge.textContent = 'AI 理解未启用';
+      aiBadge.title = '启动时加 --ai 可启用本地模型增量理解';
+      return;
+    }
+    const label = (info.resolvedProvider || info.provider || 'ai') + (info.model ? ' · ' + info.model : '');
+    if (info.ready) {
+      aiBadge.classList.add('ai-ready');
+      aiBadge.textContent = 'AI 理解 ' + (info.aiModules || 0) + '/' + (info.modules || 0) + ' 模块 · ' + label + (info.running ? ' · 更新中' : '');
+      aiBadge.title = '功能域、解释与关键函数来自本地模型；依赖边和源码证据来自静态分析';
+    } else {
+      aiBadge.classList.add('ai-warn');
+      aiBadge.textContent = 'AI 理解不可用 · 静态结构';
+      aiBadge.title = info.reason || '模型服务不可用';
+    }
+  } catch {
+    aiBadge.hidden = true;
+  }
+}
+
 async function loadTurnStatus() {
   try {
     const res = await fetch(apiUrl('/api/turns'), { cache: 'no-store' });
@@ -523,6 +555,7 @@ async function load() {
   historyCursor = Number(historyValue.cursor) || 0;
   if (historyValue.turnStatus || historyValue.turns) applyTurnStatus(historyValue.turnStatus || historyValue.turns);
   loadTurnStatus();
+  refreshAiBadge();
 
   nav.replaceChildren();
   for (const item of diagrams) {
@@ -560,6 +593,7 @@ async function load() {
           : '已更新 ' + x.changed.length + ' 个文件，重绘 ' + (x.rendered.join('、') || '无视图') + '，模型调用 ' + x.counters.tokenCalls + ' 次' + turnTag;
         if (x.turnStatus) applyTurnStatus(x.turnStatus);
         else if (turnsSupported) loadTurnStatus();
+        refreshAiBadge();
         if (x.settingsChanged) refreshCatalog().catch(error => { status.textContent = error.message; });
         if (!selectedEvent && x.rendered.includes(active)) frame.src = frame.src.split('?')[0] + '?v=' + Date.now();
         if (!blueprintDrawer.hidden) loadBlueprintAlignment();

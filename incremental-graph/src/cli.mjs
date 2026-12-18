@@ -3,7 +3,8 @@ import path from 'node:path';
 import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { IncrementalIndex, VIEW_NAMES, build3dHtml, buildGalaxy3dHtml, buildCelesketch3dHtml } from './lib/incremental-index.mjs';
+import { IncrementalIndex, VIEW_NAMES, build3dHtml, buildGalaxy3dHtml, buildCelesketch3dHtml, renderArchifyHtml } from './lib/incremental-index.mjs';
+import { resolveGitEvidence } from './lib/repo-evidence.mjs';
 import { DiagramHistory } from './lib/diagram-history.mjs';
 import { emptyView } from './lib/empty-view.mjs';
 import { acquireWatcherLock, projectLockDirectory, releaseWatcherLock } from './lib/watcher-lock.mjs';
@@ -32,6 +33,19 @@ const requestedUiPort = Number(option('--ui-port', process.env.ARCHIFY_UI_PORT |
 const rawSyncMode = String(option('--sync-mode', process.env.ARCHIFY_SYNC_MODE || 'hybrid')).trim();
 const initialSyncMode = SYNC_MODES.has(rawSyncMode) ? rawSyncMode : 'hybrid';
 const enabledViews = option('--views', VIEW_NAMES.join(',')).split(',').map(name => name.trim()).filter(Boolean);
+const aiRequested = args.includes('--ai')
+  || args.some(a => a === '--ai-provider' || a.startsWith('--ai-provider='))
+  || Boolean(process.env.ARCHIFY_AI_PROVIDER)
+  || args.some(a => a === '--ai-command' || a.startsWith('--ai-command='))
+  || Boolean(process.env.ARCHIFY_AI_COMMAND);
+const aiOptions = aiRequested ? {
+  provider: String(option('--ai-provider', process.env.ARCHIFY_AI_PROVIDER || 'auto')),
+  command: option('--ai-command', process.env.ARCHIFY_AI_COMMAND || null),
+  model: option('--ai-model', process.env.ARCHIFY_AI_MODEL || null),
+  endpoint: option('--ai-endpoint', process.env.ARCHIFY_AI_ENDPOINT || null),
+  timeoutMs: Number(option('--ai-timeout-ms', process.env.ARCHIFY_AI_TIMEOUT_MS || '120000')),
+} : null;
+const evidenceLinkMode = String(option('--evidence-link-mode', process.env.ARCHIFY_EVIDENCE_LINK_MODE || 'auto')).trim() || 'auto';
 let activeUiPort = requestedUiPort > 0 && requestedUiPort !== port ? requestedUiPort : 0;
 const clients = new Set();
 const publishEvent = (event, payload) => {
@@ -116,6 +130,8 @@ const index = new IncrementalIndex({
   flowFile,
   enabledViews,
   history: diagramHistory,
+  ai: aiOptions,
+  evidenceLinkMode,
   async onUpdate(result) {
     for (const client of clients) client.write(`event: update\ndata: ${JSON.stringify(result)}\n\n`);
     console.log(JSON.stringify({ event: 'update', changedCount: result.changed.length, treeAddedCount: result.treeAdded?.length || 0, treeDeletedCount: result.treeDeleted?.length || 0, rendered: result.rendered, changeSet: result.changeSet, turn: result.turn || null, counters: result.counters, files: result.files, projectFiles: result.projectFiles, indexMode: result.indexMode, sourceCandidates: result.sourceCandidates, pathCandidates: result.pathCandidates, settingsChanged: result.settingsChanged, noop: result.noop }));
@@ -372,7 +388,28 @@ function startServer(onShutdown = () => {}) {
         featureCoverage: index.featureCoverage(),
         views: Object.keys(state?.views || {}),
         enabledViews: state?.enabledViews || VIEW_NAMES,
+        ai: index.aiStatus(),
+        functionalStats: state?.functionalStats || null,
       }));
+      return;
+    }
+    if (url.pathname === '/api/understanding') {
+      if (req.method === 'POST') {
+        try {
+          const payload = JSON.parse(await readRequestBody(req) || '{}');
+          const summary = await index.refreshAi({ force: Boolean(payload.force), trigger: 'api' });
+          res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+          res.end(JSON.stringify({ summary, status: index.aiStatus() }));
+        } catch (error) {
+          res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify({ error: error.message }));
+        }
+        return;
+      }
+      const status = index.aiStatus();
+      const modules = index.ai ? Object.values(index.ai.load().modules) : [];
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify({ ...status, modules }));
       return;
     }
     if (url.pathname === '/api/catalog') {
@@ -788,6 +825,41 @@ function startServer(onShutdown = () => {}) {
       catch { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('视图尚未生成'); }
       return;
     }
+    const functionalChild = /^\/view\/(functional-architecture\.[a-z0-9-]+)\.html$/.exec(url.pathname);
+    if (functionalChild) {
+      try {
+        const name = functionalChild[1];
+        const artifact = JSON.parse(await fs.promises.readFile(path.join(dataRoot, 'diagrams', 'functional-architecture.children.json'), 'utf8'));
+        const child = (artifact.children || []).find(item => item.name === name);
+        if (!child) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('下钻图不存在'); return; }
+        const cacheDir = path.join(dataRoot, 'views', 'children');
+        const cacheIndexFile = path.join(cacheDir, 'index.json');
+        let cacheIndex = {};
+        try { cacheIndex = JSON.parse(await fs.promises.readFile(cacheIndexFile, 'utf8')); } catch { /* first render */ }
+        const htmlFile = path.join(cacheDir, name + '.html');
+        if (cacheIndex[name] !== child.digest || !fs.existsSync(htmlFile)) {
+          fs.mkdirSync(cacheDir, { recursive: true });
+          const jsonFile = path.join(cacheDir, name + '.json');
+          fs.writeFileSync(jsonFile, JSON.stringify(child.diagram, null, 2) + '\n');
+          const tmpHtml = htmlFile + '.tmp-' + process.pid + '-' + Math.random().toString(36).slice(2, 8);
+          let repoRoot = null;
+          if (child.diagram?.meta?.repository) {
+            try { repoRoot = resolveGitEvidence(index.root, { linkMode: index.evidenceLinkMode })?.topLevel || null; } catch { repoRoot = null; }
+          }
+          await renderArchifyHtml('architecture', jsonFile, tmpHtml, { repoRoot });
+          fs.renameSync(tmpHtml, htmlFile);
+          cacheIndex[name] = child.digest;
+          fs.writeFileSync(cacheIndexFile, JSON.stringify(cacheIndex, null, 2) + '\n');
+        }
+        const body = await fs.promises.readFile(htmlFile);
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(body);
+      } catch (error) {
+        res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end('下钻图渲染失败: ' + error.message);
+      }
+      return;
+    }
     const customView = /^\/view\/custom\/([a-z0-9][a-z0-9-]{0,63})\.html$/.exec(url.pathname);
     if (customView) {
       try {
@@ -918,12 +990,13 @@ async function watchSource() {
 if (command === 'build') {
   turnCoordinator.close();
   const result = await index.initialize();
-  console.log(JSON.stringify({ changedCount: result.changed.length, treeAddedCount: result.treeAdded?.length || 0, treeDeletedCount: result.treeDeleted?.length || 0, rendered: result.rendered, counters: result.counters, files: result.files, projectFiles: result.projectFiles, indexMode: result.indexMode, sourceCandidates: result.sourceCandidates, pathCandidates: result.pathCandidates, noop: result.noop }, null, 2));
+  if (index.aiJob) await index.aiJob;
+  console.log(JSON.stringify({ changedCount: result.changed.length, treeAddedCount: result.treeAdded?.length || 0, treeDeletedCount: result.treeDeleted?.length || 0, rendered: result.rendered, counters: result.counters, files: result.files, projectFiles: result.projectFiles, indexMode: result.indexMode, sourceCandidates: result.sourceCandidates, pathCandidates: result.pathCandidates, noop: result.noop, ai: index.aiStatus() }, null, 2));
   console.log(`Generated views in ${path.join(dataRoot, 'views')}`);
 } else if (command === 'watch') {
   await watchSource();
 } else {
   turnCoordinator.close();
-  console.error('Usage: node src/cli.mjs <build|watch> [--source <directory>] [--flow <json>] [--out <directory>] [--host <ip>] [--port <number>] [--ui-port <number>] [--sync-mode <hybrid|turn|save>]');
+  console.error('Usage: node src/cli.mjs <build|watch> [--source <directory>] [--flow <json>] [--out <directory>] [--host <ip>] [--port <number>] [--ui-port <number>] [--sync-mode <hybrid|turn|save>] [--ai] [--ai-provider auto|ollama|command|off] [--ai-model <name>] [--ai-command <executable>] [--ai-endpoint <url>] [--evidence-link-mode auto|web|local-only]');
   process.exitCode = 2;
 }

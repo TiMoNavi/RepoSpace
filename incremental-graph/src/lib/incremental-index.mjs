@@ -9,6 +9,9 @@ import { DiagramHistory } from './diagram-history.mjs';
 import { emptyView } from './empty-view.mjs';
 import { buildGalaxyDiagram, buildGalaxy3dHtml } from './galaxy-3d.mjs';
 import { buildCelesketchDiagram, buildCelesketch3dHtml } from './celesketch-3d.mjs';
+import { AiUnderstanding } from './ai-understanding.mjs';
+import { buildFunctionalArchitecture, buildChildrenArtifact, FA_ROOT_NAME } from './functional-architecture.mjs';
+import { resolveGitEvidence } from './repo-evidence.mjs';
 export { buildGalaxyDiagram, buildGalaxy3dHtml, buildCelesketchDiagram, buildCelesketch3dHtml };
 
 const hash = value => createHash('sha256').update(typeof value === 'string' ? value : JSON.stringify(value)).digest('hex');
@@ -127,10 +130,15 @@ function describeFactChange(file, before, after) {
 const counters = () => ({ parsedFiles: 0, renderedViews: 0, tokenCalls: 0 });
 
 export class IncrementalIndex {
-  constructor({ projectRoot, dataRoot, flowFile = null, render = true, enabledViews = VIEW_NAMES, onUpdate = () => {}, history = null }) {
+  constructor({ projectRoot, dataRoot, flowFile = null, render = true, enabledViews = VIEW_NAMES, onUpdate = () => {}, history = null, ai = null, evidenceLinkMode = 'auto' }) {
     this.root = path.resolve(projectRoot);
     this.dataRoot = path.resolve(dataRoot);
     this.render = render;
+    this.evidenceLinkMode = evidenceLinkMode;
+    this.evidenceRoot = null;
+    this.ai = ai && ai.provider !== 'off' ? new AiUnderstanding({ projectRoot: this.root, dataRoot: this.dataRoot, ...ai }) : null;
+    this.aiJob = null;
+    this.aiPending = null;
     this.initialViews = [...new Set(enabledViews)];
     if (!this.initialViews.length || this.initialViews.some(name => !VIEW_NAMES.includes(name))) throw new Error('Select one or more supported Archify views');
     this.onUpdate = onUpdate;
@@ -311,7 +319,7 @@ export class IncrementalIndex {
           this.forcedViews = new Set(enabledViews.filter(name => !previous.has(name)));
           this.settingsDirty = true;
         }
-        const result = await this.#update(requested, { turn: options.turn || null });
+        const result = await this.#update(requested, { turn: options.turn || null, aiRefresh: Boolean(options.aiRefresh) });
         this.retryPaths.clear();
         this.retryFull = false;
         return result;
@@ -330,8 +338,71 @@ export class IncrementalIndex {
     return task;
   }
 
+  /** Content identity of the current source facts (used for AI records and child artifacts). */
+  sourceDigest() {
+    if (!this.facts) return null;
+    const rows = Object.entries(this.facts)
+      .map(([file, fact]) => [file, fact.hash])
+      .sort((a, b) => a[0].localeCompare(b[0]));
+    return 'snap-' + hash(rows).slice(0, 16);
+  }
+
+  aiStatus() {
+    if (!this.ai) {
+      return { enabled: false, provider: 'off', resolvedProvider: null, model: null, ready: false, status: 'disabled', reason: null, health: null, modules: 0, aiModules: 0, lastRun: null, totals: null, running: false };
+    }
+    return { ...this.ai.status(), running: Boolean(this.aiJob) };
+  }
+
+  #resolveEvidence() {
+    if (!this.render) return null;
+    return resolveGitEvidence(this.root, { linkMode: this.evidenceLinkMode });
+  }
+
+  /** Runs one AI understanding pass over the changed modules and republishes the architecture. */
+  async refreshAi({ force = false, trigger = 'manual' } = {}) {
+    if (!this.ai) return { ok: false, skipped: true, reason: 'disabled', requested: [], generated: [], unchanged: [], removed: [], failed: [] };
+    await this.loadState();
+    const summary = await this.ai.refresh(this.graph, { trigger, snapshotId: this.sourceDigest(), force });
+    // Republish even when nothing was generated so availability changes reach the diagram.
+    await this.update([], { aiRefresh: true });
+    return summary;
+  }
+
+  /** Background AI pass triggered after code changes; serialized, coalescing pending triggers. */
+  scheduleAiRefresh(trigger = 'change') {
+    if (!this.ai) return;
+    if (this.aiJob) {
+      this.aiPending = trigger;
+      return;
+    }
+    this.aiJob = (async () => {
+      try {
+        const summary = await this.refreshAi({ trigger });
+        if (summary && !summary.skipped) {
+          console.log(JSON.stringify({
+            event: 'ai-understanding', ok: summary.ok, provider: summary.provider || null, model: summary.model || null,
+            trigger, requested: summary.requested?.length || 0, generated: summary.generated || [],
+            unchanged: summary.unchanged?.length || 0, failed: summary.failed || [],
+            usage: summary.usage || null, elapsedMs: summary.elapsedMs ?? null,
+            ...(summary.error ? { error: summary.error } : {}),
+          }));
+        }
+      } catch (error) {
+        console.error('AI understanding refresh failed: ' + (error?.stack || error));
+      } finally {
+        this.aiJob = null;
+        const pending = this.aiPending;
+        this.aiPending = null;
+        if (pending) this.scheduleAiRefresh(pending);
+      }
+    })();
+    this.aiJob.catch(() => {});
+  }
+
   async #update(paths, updateOptions = {}) {
     const turn = updateOptions.turn || null;
+    const aiDirty = Boolean(updateOptions.aiRefresh);
     const started = performance.now();
     const previous = await this.loadState();
     const initial = !previous.initialized;
@@ -492,7 +563,7 @@ export class IncrementalIndex {
       ? new Set([...Object.keys(this.facts), ...changed])
       : this.graph.apply(this.facts, changed);
     const flowDirty = flowConfigDirty || aliasesDirty || (previous.scope || []).some(file => affected.has(file));
-    const noop = !changed.length && !aliasesDirty && !treeDirty && !flowConfigDirty && !featuresDirty && !settingsDirty && !forcedViews.size;
+    const noop = !changed.length && !aliasesDirty && !treeDirty && !flowConfigDirty && !featuresDirty && !settingsDirty && !forcedViews.size && !aiDirty;
     state.counters.parsedFiles += parsed.length;
 
     const entries = [];
@@ -520,8 +591,7 @@ export class IncrementalIndex {
       });
       project('galaxy-3d', 'galaxy-3d', galaxyDiagram, await buildGalaxy3dHtml(galaxyDiagram));
     }
-    const archDiagram = ((atlasDirty || featuresDirty || forcedViews.has('functional-architecture') || forcedViews.has('celesketch-3d'))
-      && (state.enabledViews.includes('functional-architecture') || state.enabledViews.includes('celesketch-3d')))
+    const archDiagram = ((atlasDirty || featuresDirty || forcedViews.has('celesketch-3d')) && state.enabledViews.includes('celesketch-3d'))
       ? buildArchitectureDiagram(this.graph, features || [])
       : null;
     if ((atlasDirty || featuresDirty || forcedViews.has('celesketch-3d')) && state.enabledViews.includes('celesketch-3d')) {
@@ -532,7 +602,20 @@ export class IncrementalIndex {
       });
       project('celesketch-3d', 'celesketch-3d', celesketchDiagram, await buildCelesketch3dHtml(celesketchDiagram));
     }
-    if ((atlasDirty || featuresDirty || forcedViews.has('functional-architecture')) && state.enabledViews.includes('functional-architecture')) project('functional-architecture', 'architecture', archDiagram);
+    let functionalChildren = null;
+    if ((atlasDirty || featuresDirty || aiDirty || forcedViews.has('functional-architecture')) && state.enabledViews.includes('functional-architecture')) {
+      const evidence = this.#resolveEvidence();
+      this.evidenceRoot = evidence ? evidence.topLevel : null;
+      const built = buildFunctionalArchitecture(this.graph, {
+        features: features || [],
+        understanding: this.ai ? this.ai.view() : null,
+        evidence,
+        projectName: path.basename(this.root),
+      });
+      project('functional-architecture', 'architecture', built.diagram);
+      functionalChildren = buildChildrenArtifact(built.children, { snapshotId: this.sourceDigest() });
+      state.functionalStats = built.stats;
+    }
     if ((treeDirty || forcedViews.has('file-tree')) && state.enabledViews.includes('file-tree')) {
       project('file-tree', 'tree', buildTreeDiagram(state.treeFiles, { projectName: path.basename(this.root) }));
     }
@@ -563,6 +646,15 @@ export class IncrementalIndex {
       };
     }) : [];
     if (entries.length) await this.#publish(entries);
+    if (functionalChildren) {
+      const childrenContent = stable(functionalChildren);
+      const childrenDigest = hash(childrenContent);
+      if (childrenDigest !== previous.architectureChildrenDigest) {
+        atomicWrite(path.join(this.dataRoot, 'diagrams', `${FA_ROOT_NAME}.children.json`), childrenContent);
+      }
+      state.architectureChildrenDigest = childrenDigest;
+      state.architectureChildrenCount = functionalChildren.children.length;
+    }
 
     if (initial || !this.history.baseline()) {
       try {
@@ -602,7 +694,7 @@ export class IncrementalIndex {
           changeId: changeSet?.id || null,
           sequence: changeSet?.sequence ?? null,
           at: new Date().toISOString(),
-          source: changed.length || aliasesDirty ? 'code-index' : 'diagram-settings',
+          source: aiDirty && !changed.length && !aliasesDirty ? 'ai-understanding' : changed.length || aliasesDirty ? 'code-index' : 'diagram-settings',
           files: changed,
           turn,
           mergeByTurn: Boolean(turn?.turnId),
@@ -654,6 +746,9 @@ export class IncrementalIndex {
 
     const result = { ...metrics, counters: state.counters, noop };
     if (!noop) await this.onUpdate(result);
+    if (this.ai && !aiDirty && (initial || changed.length || aliasesDirty)) {
+      this.scheduleAiRefresh(initial ? 'baseline' : 'change');
+    }
     return result;
   }
 
@@ -695,19 +790,27 @@ export class IncrementalIndex {
   async #renderArchify(type, input, output) {
     const empty = emptyView(type, await readJson(input));
     if (empty) return fs.promises.writeFile(output, empty);
-    const { spawn } = await import('node:child_process');
-    const renderer = path.join(APP_ROOT, 'vendor/archify/renderers', type, 'render-' + type + '.mjs');
-    await new Promise((resolve, reject) => {
-      const child = spawn(process.execPath, [renderer, input, output], {
-        cwd: APP_ROOT, stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true,
-      });
-      let stderr = '';
-      child.stderr.on('data', chunk => { stderr += chunk.toString(); });
-      child.once('error', reject);
-      child.once('close', code => code === 0
-        ? resolve()
-        : reject(new Error('Archify ' + type + ' renderer failed (' + code + '): ' + stderr.trim())));
-    });
+    await renderArchifyHtml(type, input, output, { repoRoot: this.evidenceRoot });
   }
+}
+
+/** Renders one Archify diagram JSON to HTML. repoRoot enables verified source evidence. */
+export async function renderArchifyHtml(type, input, output, { repoRoot = null } = {}) {
+  const { spawn } = await import('node:child_process');
+  const renderer = path.join(APP_ROOT, 'vendor/archify/renderers', type, 'render-' + type + '.mjs');
+  const env = { ...process.env };
+  if (repoRoot) env.ARCHIFY_REPO_ROOT = repoRoot;
+  else delete env.ARCHIFY_REPO_ROOT;
+  await new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [renderer, input, output], {
+      cwd: APP_ROOT, stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true, env,
+    });
+    let stderr = '';
+    child.stderr.on('data', chunk => { stderr += chunk.toString(); });
+    child.once('error', reject);
+    child.once('close', code => code === 0
+      ? resolve()
+      : reject(new Error('Archify ' + type + ' renderer failed (' + code + '): ' + stderr.trim())));
+  });
 }
 
