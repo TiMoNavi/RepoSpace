@@ -1,0 +1,13 @@
+# Gradle
+.gradle/
+.kotlin/
+**/build/
+local.properties
+
+# Logs / OS
+*.log
+.DS_Store
+
+# Build outputs & local deliverables
+*.apk
+deliverables/

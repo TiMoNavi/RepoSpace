@@ -208,3 +208,22 @@ node scripts/local-model-agent.mjs --source . \
 4. **PICO 3D 工作台**：打开 volumetric 容器会让 PICO OS 淡化 2D 窗口，因此默认不自动打开，改为头部 `3D 工作台` 按钮按需开启。
 5. **小模型**：修复回合会增加延迟；`classify-billing` 与 `plan-coupon-extract` 各触发 1 次修复。评测基于合成 fixture（7 任务），真实仓库复杂问答的准确率还需更大样本。
 6. **后端回归**：`celesketch-pipeline.test.mjs` 依赖 `frontends/web/celesketch-dist` 构建产物，本机新克隆中不存在（队友本地产物，未入库），属既有环境问题。
+
+## 9. CI（vibelab）APK 构建失败修复记录
+
+**报错**：`APK 编译失败(exit=6): [build-apk] 工程无 gradlew,使用系统 gradle /opt/gradle/bin/gradle … Directory '/home/jenkins/agent/workspace/vibelab-android-build' does not contain a Gradle build.`
+
+**原因**：构建机把提交工程拷到工作目录根后，直接在**根目录**执行 `gradle assembleRelease`；而本仓库根目录没有 Gradle 构建文件（Android 工程在 `incremental-graph/frontends/android/` 子目录），也没有根级 `gradlew`，因此 Gradle 判定“不是 Gradle 构建”。第二个隐患：构建机回退使用系统 Gradle **8.11.1**，而原 AGP **8.13.2** 最低要求 Gradle 8.13，即使根目录补上 settings 也会在下一轮报 `Minimum supported Gradle version is 8.13`。
+
+**修复**：
+
+- 新增根级 `settings.gradle.kts`（`include(":app")`，`project(":app").projectDir = file("incremental-graph/frontends/android/app")`，并 `versionCatalogs` 复用 Android 子工程的 `libs.versions.toml`）、根级 `build.gradle.kts`、`gradle.properties`、`.gitignore`。
+- `incremental-graph/frontends/android/gradle/libs.versions.toml`：AGP `8.13.2 → 8.10.1`（官方兼容 Gradle ≥ 8.11.1，同时兼容本地 Wrapper 8.13）。
+- 不改动 Android 子工程自身结构（`cd frontends/android && ./gradlew` 仍可用）。
+
+**验证**：
+
+- 复刻 CI 命令（系统 Gradle 8.11.1，仓库根目录）：`gradle --no-daemon assembleRelease --no-parallel --max-workers=2 --no-configuration-cache -x lintVitalRelease` → `BUILD SUCCESSFUL in 1m 11s`，产出 `incremental-graph/frontends/android/app/build/outputs/apk/release/app-release-unsigned.apk`（约 9.3 MB）。
+- 根目录用 Gradle 8.13 构建 `:app:assembleRelease` → `BUILD SUCCESSFUL`。
+- Android 子工程 `./gradlew :app:testDebugUnitTest :app:assembleDebug` → `BUILD SUCCESSFUL`（单测 5/5）。
+- 局限：无法在本机运行 vibelab 的 `vibelab-versioncode.init.gradle` 注入脚本；若该脚本假定“单工程根项目就是 Android 应用插件”，可能与 `:app` 子工程形式不兼容（届时可在 `settings.gradle.kts` 方案与“提交 Android 子目录为工程根”之间切换，具体以平台实际报错为准）。

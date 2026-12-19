@@ -25,6 +25,18 @@ npm start
 npm test
 ```
 
+## Android APK 构建（仓库根目录 / 提交构建机）
+
+仓库根目录本身就是一个可构建的 Gradle 工程：`settings.gradle.kts` 把 `:app` 指向 `incremental-graph/frontends/android/app`，并复用 `incremental-graph/frontends/android/gradle/libs.versions.toml`。因此在仓库根目录直接执行即可（CI / vibelab 构建机使用系统 Gradle 8.11.1）：
+
+```bash
+gradle assembleRelease        # → incremental-graph/frontends/android/app/build/outputs/apk/release/app-release-unsigned.apk
+gradle assembleDebug
+```
+
+也可以进入 Android 子工程使用自带 Wrapper（Gradle 8.13）：`cd incremental-graph/frontends/android && ./gradlew :app:assembleDebug`。
+AGP 固定在 `8.10.1`（同时兼容 Gradle 8.11.1 与 8.13）；请勿单独升级 AGP 到 8.11+，否则系统 Gradle 8.11.1 会因最低版本要求（8.13）而报错。
+
 ## 文档导航
 
 - [架构总览与模块完成度报告](docs/architecture-and-status.md) — 系统拓扑、P0/P1/P2 能力现状与真实边界
